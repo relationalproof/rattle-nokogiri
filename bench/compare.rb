@@ -4,17 +4,27 @@ require "open3"
 require "rbconfig"
 
 unless ARGV.first == "worker"
-  results = %w[original rattle].map do |backend|
-    args = [RbConfig.ruby, __FILE__, "worker", backend]
-    out, err, status = Open3.capture3(*args)
-    abort err unless status.success?
-    JSON.parse(out)
+  order = %w[original rattle]
+  results = {"original" => [], "rattle" => []}
+  5.times do
+    order.each do |backend|
+      args = [RbConfig.ruby, __FILE__, "worker", backend]
+      out, err, status = Open3.capture3(*args)
+      abort err unless status.success?
+      results.fetch(backend) << JSON.parse(out)
+    end
+    order.reverse!
   end
   puts "Median microseconds/op (#{RUBY_DESCRIPTION})"
   printf "%-23s %11s %11s %10s %12s\n", "workload", "Nokogiri", "Rattle", "time ratio", "allocs N/R"
-  results.first.each do |key, (original, allocs, control)|
-    candidate, other, actual = results.last.fetch(key)
-    abort "result mismatch for #{key}" unless actual == control
+  results["original"].first.each do |key, (_, _, control)|
+    medians = results.values.map do |runs|
+      samples = runs.map { |r| r.fetch(key) }
+      abort "result mismatch for #{key}" unless samples.all? { |s| s.last == control }
+      samples.sort_by(&:first)[2]
+    end
+    original, allocs = medians.first
+    candidate, other = medians.last
     printf "%-23s %11.2f %11.2f %9.2fx %12s\n", key, original, candidate, candidate / original, "#{allocs}/#{other}"
   end
   exit
