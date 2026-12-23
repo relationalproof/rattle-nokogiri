@@ -17,3 +17,18 @@ module RattleNokogiri
     end
   end
 end
+
+module RattleNokogiri
+  module Native
+    extern "size_t rn_html(void*, size_t, void*, size_t)"
+
+    def self.tape(source)
+      raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
+      input = source.b
+      output = "\0".b * (input.bytesize * 4 + 32)
+      size = rn_html(input, input.bytesize, output, output.bytesize)
+      raise ArgumentError, "unsupported HTML fragment" if size.zero?
+      output.byteslice(0, size - 1).force_encoding("UTF-8")
+    end
+  end
+end

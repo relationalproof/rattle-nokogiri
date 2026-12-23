@@ -22,3 +22,32 @@ pub extern "C" fn rn_axis(input: &[u32], deep: u8, output: &mut [u8]) -> usize {
     }
     input.len()
 }
+
+mod fragment;
+
+// Payloads exclude NUL. An event is a type byte and a terminated field.
+// Start events include key/value pairs, followed by an empty key.
+fn field(tape: &mut Vec<u8>, bytes: &[u8]) {
+    tape.extend_from_slice(bytes);
+    tape.push(0);
+}
+
+fn event(tape: &mut Vec<u8>, kind: u8, bytes: &[u8]) {
+    tape.push(kind);
+    field(tape, bytes);
+}
+
+fn deliver(tape: Vec<u8>, output: &mut [u8]) -> usize {
+    if tape.len() > output.len() { return 0; }
+    output[..tape.len()].copy_from_slice(&tape);
+    tape.len() + 1
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_html(input: &[u8], output: &mut [u8]) -> usize {
+    if input.len() > 1048576 || xml::invalid_offset(input).is_some() { return 0; }
+    match fragment::parse(input) {
+        Some(tape) => deliver(tape, output),
+        None => 0,
+    }
+}

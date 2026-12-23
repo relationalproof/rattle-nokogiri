@@ -1,0 +1,126 @@
+//! Bounded HTML fragment grammar. Unknown tree construction modes fail closed.
+use super::{event, field};
+
+fn name(bytes: &[u8]) -> Option<(Vec<u8>, &[u8])> {
+    let mut n = 0;
+    while n < bytes.len() {
+        let b = bytes[n];
+        if !b.is_ascii_alphanumeric() && b != b'-' && b != b'_' { break; }
+        n += 1;
+    }
+    if n == 0 || n > 128 || !bytes[0].is_ascii_alphabetic() { return None; }
+    let mut key = bytes[..n].to_vec();
+    key.make_ascii_lowercase();
+    Some((key, &bytes[n..]))
+}
+
+fn trim(mut bytes: &[u8]) -> &[u8] {
+    while !bytes.is_empty() && bytes[0].is_ascii_whitespace() { bytes = &bytes[1..]; }
+    bytes
+}
+
+fn value(rest: &[u8]) -> Option<(&[u8], &[u8])> {
+    if rest.is_empty() { return None; }
+    let q = rest[0];
+    if q == 34 || q == 39 {
+        let i = rest[1..].iter().position(|&x| x == q)? + 1;
+        return Some((&rest[1..i], &rest[i + 1..]));
+    }
+    let n = rest.iter().position(|x| x.is_ascii_whitespace()).unwrap_or(rest.len());
+    if rest[..n].iter().any(|&b| b == 34 || b == 39 || b == b'=' || b == b'<' || b == 96) {
+        return None;
+    }
+    Some((&rest[..n], &rest[n..]))
+}
+
+fn attributes(mut rest: &[u8], tape: &mut Vec<u8>, budget: &mut usize) -> Option<bool> {
+    loop {
+        let part = trim(rest);
+        if part.is_empty() || part == b"/" {
+            tape.push(0);
+            return Some(!part.is_empty());
+        }
+        if part.len() == rest.len() || *budget == 0 { return None; }
+        *budget -= 1;
+        let (key, tail) = name(part)?;
+        field(tape, &key);
+        let after = trim(tail);
+        if after.starts_with(b"=") {
+            let (text, next) = value(trim(&after[1..]))?;
+            field(tape, text);
+            rest = next;
+        } else {
+            field(tape, &key);
+            rest = tail;
+        }
+    }
+}
+
+fn void(key: &[u8]) -> bool {
+    matches!(key, b"area" | b"base" | b"br" | b"col" | b"embed" | b"hr" | b"img" |
+        b"input" | b"link" | b"meta" | b"param" | b"source" | b"track" | b"wbr")
+}
+
+fn close(stack: &mut Vec<Vec<u8>>, tape: &mut Vec<u8>) {
+    stack.pop();
+    event(tape, 15, b"");
+}
+
+pub fn parse(mut rest: &[u8]) -> Option<Vec<u8>> {
+    let mut tape = Vec::new();
+    let mut stack: Vec<Vec<u8>> = Vec::new();
+    let mut budget = 65536usize;
+    while !rest.is_empty() {
+        if budget == 0 { return None; }
+        budget -= 1;
+        if rest[0] != b'<' {
+            let n = rest.iter().position(|&x| x == b'<').unwrap_or(rest.len());
+            event(&mut tape, 3, &rest[..n]);
+            rest = &rest[n..];
+        } else if rest.starts_with(b"<!--") {
+            let n = rest[4..].windows(3).position(|s| s == b"-->")? + 4;
+            if rest[4..n].windows(2).any(|s| s == b"--") { return None; }
+            event(&mut tape, 8, &rest[4..n]);
+            rest = &rest[n + 3..];
+        } else {
+            let n = htmlscan::tag_end(rest)?;
+            let tag = &rest[1..n];
+            rest = &rest[n + 1..];
+            if tag.starts_with(b"/") {
+                let (key, tail) = name(&tag[1..])?;
+                if !trim(tail).is_empty() { return None; }
+                if let Some(i) = stack.iter().rposition(|k| *k == key) {
+                    while stack.len() > i { close(&mut stack, &mut tape); }
+                }
+                continue;
+            }
+            let (key, tail) = name(tag)?;
+            if matches!(key.as_slice(), b"svg" | b"math" | b"textarea" | b"title" | b"xmp" |
+                b"iframe" | b"plaintext" | b"noscript" | b"noembed" | b"noframes" | b"template") {
+                return None;
+            }
+            if (key == b"li" || key == b"p") && stack.last() == Some(&key) {
+                close(&mut stack, &mut tape);
+            }
+            if stack.len() >= 128 { return None; }
+            event(&mut tape, 1, &key);
+            let empty = attributes(tail, &mut tape, &mut budget)?;
+            if empty || void(&key) {
+                event(&mut tape, 15, b"");
+            } else if key == b"script" || key == b"style" {
+                let size = rest.iter().position(|&x| x == b'<')?;
+                if !rest[size..].starts_with(b"</") { return None; }
+                let (end, tail) = name(&rest[size + 2..])?;
+                let after = trim(tail);
+                if end != key || !after.starts_with(b">") { return None; }
+                if size > 0 { event(&mut tape, 4, &rest[..size]); }
+                event(&mut tape, 15, b"");
+                rest = &after[1..];
+            } else {
+                stack.push(key);
+            }
+        }
+    }
+    while !stack.is_empty() { close(&mut stack, &mut tape); }
+    Some(tape)
+}
