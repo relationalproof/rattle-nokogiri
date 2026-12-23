@@ -56,6 +56,18 @@ pub fn document(input: &[u8]) -> Option<Vec<u8>> {
     use xml::NodeKind;
     let rows = xml::parse_dom(input)?;
     if rows.len() > 65536 { return None; }
+    // Resolve expanded names before exposing a single Ruby node. Keep
+    // lexical prefixes in the tape for namespace_definitions and display.
+    if input.contains(&b':') || input.windows(5).any(|s| s == b"xmlns") {
+        for row in &rows {
+            for (key, uri) in &row.3 {
+                if (key == b"xmlns" || key.starts_with(b"xmlns:")) && uri.len() > 1024 {
+                    return None;
+                }
+            }
+        }
+        xml::resolve_namespaces(&rows)?;
+    }
     let mut parents = Vec::new();
     let mut remaining = 65536 - rows.len();
     let mut tape = Vec::new();

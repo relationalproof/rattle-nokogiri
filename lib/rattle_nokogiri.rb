@@ -12,6 +12,7 @@ require_relative "rattle_nokogiri/events"
 require_relative "nokogiri/encoding"
 require_relative "nokogiri/tree"
 require_relative "nokogiri/reader"
+require_relative "rattle_nokogiri/namespaces"
 require_relative "nokogiri/entities"
 require_relative "nokogiri/xpath"
 $LOADED_FEATURES << extension

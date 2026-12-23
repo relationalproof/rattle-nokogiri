@@ -29,10 +29,11 @@ module Nokogiri
     class XPathContext
       def initialize(node)
         @node = node
+        @bindings = {}
       end
 
       def register_ns(prefix, href)
-        raise NotImplementedError, "XPath namespaces are not supported"
+        @bindings[prefix.to_s] = href.to_s.dup.freeze
       end
 
       def register_variable(name, value)
@@ -43,7 +44,7 @@ module Nokogiri
         raise NotImplementedError, "XPath handlers are not supported" if handler
         doc = @node.document
         cache = doc.send(:query_cache)
-        key = [@node, path.dup.freeze]
+        key = [@node, path.dup.freeze, @bindings.dup.freeze]
         unless (result = cache[key])
           result = select_path(path, cache)
           if path.bytesize <= 4096
@@ -73,7 +74,7 @@ module Nokogiri
             candidates = walk(root, [[false, [[true, name, []]]]])
             index = {}
             candidates.each do |node|
-              field = node[attr]
+              field = field_value(node, attr)
               (index[field] ||= []) << node if field
             end
             cache.shift while cache.length >= 8
@@ -92,7 +93,7 @@ module Nokogiri
           sources[0] = true
           steps.each do |deep, name, filters|
             tests = nodes.map do |node|
-              node.element? && (name == "*" || name == node.name) && matches_fields(node, filters)
+              node.element? && matches_name(node, name) && matches_fields(node, filters)
             end
             if deep == :self
               sources[0] = tests[0]
@@ -114,9 +115,6 @@ module Nokogiri
         until pending.empty?
           node, parent = pending.pop
           raise ArgumentError, "XPath tree too large" if nodes.length >= 65536
-          if node.element? && (!node.namespace_definitions.empty? || node.namespace)
-            raise NotImplementedError, "XPath namespaces are not supported"
-          end
           index = nodes.length
           nodes << node
           parents << parent
@@ -125,9 +123,19 @@ module Nokogiri
         [nodes, parents]
       end
 
+      def matches_name(node, name)
+        return true if name == "*"
+        return !node.namespace && node.name == name unless name.is_a?(Array)
+        node.namespace&.href == name[0] && (name[1] == "*" || node.name == name[1])
+      end
+
+      def field_value(node, key)
+        key.is_a?(Array) ? node.attribute_with_ns(key[1], key[0])&.value : node[key]
+      end
+
       def matches_fields(node, filters)
         filters.each do |op, key, expected|
-          value = node[key]
+          value = field_value(node, key)
           return false if value.nil?
           return false if op == :equal && value != expected
           return false if op == :word && !value.split(/[ \t\r\n]+/).include?(expected)
@@ -137,6 +145,18 @@ module Nokogiri
 
       def invalid_path
         raise Nokogiri::XML::XPath::SyntaxError, "invalid or unsupported XPath"
+      end
+
+      def qualified_name(input, element)
+        # Searchable rewrites the default "xmlns:" prefix to a bare colon
+        # when the native extension does not advertise libxml.
+        head = input.scan(/[A-Za-z_][A-Za-z0-9_.-]*/)
+        return head unless input.scan(":")
+        prefix = head || "xmlns"
+        uri = prefix == "xml" ? "http://www.w3.org/XML/1998/namespace" : @bindings[prefix]
+        local = (element && input.scan("*")) || input.scan(/[A-Za-z_][A-Za-z0-9_.-]*/)
+        invalid_path unless uri && local
+        [uri, local]
       end
 
       def compile_path(path)
@@ -152,7 +172,7 @@ module Nokogiri
           steps = []
           loop do
             input.scan(/[ \t\r\n]+/)
-            name = input.scan("*") || input.scan(/[A-Za-z_][A-Za-z0-9_.-]*/)
+            name = input.scan("*") || qualified_name(input, true)
             invalid_path unless name
             filters = []
             while input.scan(/[ \t\r\n]*\[/)
@@ -186,7 +206,7 @@ module Nokogiri
           return [:word, "class", word]
         end
         invalid_path unless input.scan("@")
-        key = input.scan(/[A-Za-z_][A-Za-z0-9_.-]*/)
+        key = qualified_name(input, false)
         invalid_path unless key
         return [:present, key, nil] unless input.scan(/[ \t\r\n]*=[ \t\r\n]*/)
         literal = input.scan(/'[^']*'/) || input.scan(/"[^"]*"/)

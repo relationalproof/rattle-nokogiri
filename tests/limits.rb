@@ -32,4 +32,11 @@ rejects(NotImplementedError) { Nokogiri::XML::XPathContext.new(doc).evaluate("//
 raise if Nokogiri::HTML4("  ").root
 raise unless Nokogiri::HTML4("<head><title>X</title></head>").title == "X"
 raise unless Nokogiri::HTML4.fragment("&unknown;").to_html == "&amp;unknown;"
+[
+  "<p:x/>", "<x xmlns:p=''/>", "<x xmlns:xml='urn:other'/>",
+  "<x xmlns:p='urn:a' xmlns:q='urn:a' p:a='1' q:a='2'/>",
+  "<x xmlns='#{'u' * 1025}'/>"
+].each do |source|
+  rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(source) }
+end
 puts "adapter limits passed"

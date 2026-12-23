@@ -17,6 +17,7 @@ module Nokogiri
         end
         doc = new
         parent = doc
+        namespaces = tape.include?("xmlns") || tape.include?(":")
         fields = tape.split("\0", -1)
         i = 0
         while i < fields.length - 1
@@ -36,10 +37,8 @@ module Nokogiri
               i += 2
             end
             i += 1
-            if value.include?(":") || attrs.keys.any? { |k| k.include?(":") || k == "xmlns" }
-              raise SyntaxError, "unsupported namespace"
-            end
             parent = parent.send(:append_parsed, Element.allocate, value, 1, nil, attrs)
+            parent.send(:bind_namespaces, value) if namespaces
           when 3
             parent.send(:append_parsed, Text.allocate, "text", 3, value, nil)
           when 4

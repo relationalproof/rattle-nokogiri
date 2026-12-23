@@ -7,8 +7,8 @@ module Nokogiri
 
       def initialize(document, prefix, href)
         @document = document
-        @prefix = prefix && prefix.dup
-        @href = href.dup
+        @prefix = prefix && prefix.dup.freeze
+        @href = href.dup.freeze
       end
     end
 
@@ -155,7 +155,7 @@ module Nokogiri
       def detach(node)
         document.send(:invalidate_queries)
         if node.node_type == ATTRIBUTE_NODE
-          @attrs.delete(node.node_name)
+          @attrs.delete(node.instance_variable_get(:@qualified_key) || node.node_name)
         else
           @nodes.delete(node)
         end

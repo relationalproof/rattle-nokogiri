@@ -11,10 +11,10 @@ doc = Nokogiri.XML("<r><a/></r>")
   end
 end
 begin
-  doc.xpath("//x:a", "x" => "urn:example")
-  raise "ignored namespace binding"
-rescue NotImplementedError
-  puts "no namespaces"
+  doc.xpath("//y:a", "x" => "urn:example")
+  raise "accepted unbound prefix"
+rescue Nokogiri::XML::XPath::SyntaxError
+  puts "unbound prefix"
 end
 begin
   doc.xpath("//a", {}, "key" => "value")
