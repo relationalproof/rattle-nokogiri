@@ -121,3 +121,45 @@ module Nokogiri
     end
   end
 end
+
+module Nokogiri
+  module HTML4
+    class Document
+      # Support explicit html/head/body and implied wrappers for body markup.
+      # A declaration is accepted only in the short HTML form.
+      def self.read_memory(source, url, encoding, options)
+        raise ArgumentError, "unsupported HTML options" unless options == XML::ParseOptions::DEFAULT_HTML
+        raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
+        doc = new
+        doc.encoding = encoding || "UTF-8"
+        source = source.sub(/\A\s*<!doctype\s+html\s*>\s*/i, "")
+        return doc if source.strip.empty?
+        fragment = DocumentFragment.new(doc, source)
+        nodes = fragment.children.to_a
+        if nodes.first.name == "html"
+          raise ArgumentError, "extra document content" if nodes.drop(1).any? { |n| !n.text? || !n.content.strip.empty? }
+          doc.root = nodes.first
+          if !doc.at_xpath("/html/body") && !doc.at_xpath("/html/head")
+            body = doc.create_element("body")
+            doc.root.children.each { |n| body.add_child(n) }
+            doc.root.add_child(body)
+          end
+        else
+          doc.root = doc.create_element("html")
+          doc.root.add_child(nodes.shift) if nodes.first.name == "head"
+          if nodes.first&.name == "body" && nodes.length == 1
+            doc.root.add_child(nodes.first)
+          elsif !nodes.empty?
+            body = doc.create_element("body")
+            doc.root.add_child(body)
+            if nodes.first.text? && !nodes.first.content.strip.empty?
+              body = body.add_child(doc.create_element("p"))
+            end
+            nodes.each { |n| body.add_child(n) }
+          end
+        end
+        doc
+      end
+    end
+  end
+end

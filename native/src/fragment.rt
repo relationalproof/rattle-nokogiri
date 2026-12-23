@@ -95,7 +95,7 @@ pub fn parse(mut rest: &[u8]) -> Option<Vec<u8>> {
                 continue;
             }
             let (key, tail) = name(tag)?;
-            if matches!(key.as_slice(), b"svg" | b"math" | b"textarea" | b"title" | b"xmp" |
+            if matches!(key.as_slice(), b"svg" | b"math" | b"textarea" | b"xmp" |
                 b"iframe" | b"plaintext" | b"noscript" | b"noembed" | b"noframes" | b"template") {
                 return None;
             }
@@ -107,13 +107,13 @@ pub fn parse(mut rest: &[u8]) -> Option<Vec<u8>> {
             let empty = attributes(tail, &mut tape, &mut budget)?;
             if empty || void(&key) {
                 event(&mut tape, 15, b"");
-            } else if key == b"script" || key == b"style" {
+            } else if key == b"script" || key == b"style" || key == b"title" {
                 let size = rest.iter().position(|&x| x == b'<')?;
                 if !rest[size..].starts_with(b"</") { return None; }
                 let (end, tail) = name(&rest[size + 2..])?;
                 let after = trim(tail);
                 if end != key || !after.starts_with(b">") { return None; }
-                if size > 0 { event(&mut tape, 4, &rest[..size]); }
+                if size > 0 { event(&mut tape, if key == b"title" { 3 } else { 4 }, &rest[..size]); }
                 event(&mut tape, 15, b"");
                 rest = &after[1..];
             } else {

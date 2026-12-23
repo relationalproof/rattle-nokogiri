@@ -1,0 +1,35 @@
+require "nokogiri"
+
+def rejects(error = ArgumentError)
+  yield
+  raise "expected #{error}"
+rescue error
+  true
+end
+
+rejects { Nokogiri::HTML4("<html></html><p>extra</p>") }
+rejects { Nokogiri::HTML4("<p>x", encoding: "ISO-8859-1") }
+rejects { Nokogiri::HTML4("<p>x", options: 0) }
+rejects { Nokogiri::HTML4("x" * 1_048_577) }
+rejects { Nokogiri::HTML4.fragment("<p>x", options: 0) }
+rejects { Nokogiri::HTML4.fragment("&#0;") }
+rejects { Nokogiri::HTML4.fragment("&#xD800;") }
+rejects { Nokogiri::HTML4.fragment("&#x110000;") }
+rejects { Nokogiri::XML("<r/>", options: 12345) }
+rejects { Nokogiri::XML::Reader.new("<r/>", encoding: "UTF-16") }
+rejects { Nokogiri::XML::Reader.new("<r/>", options: 12345) }
+rejects { Nokogiri::XML("<a/>").root.add_child(Nokogiri::XML("<b/>").root) }
+rejects(Nokogiri::XML::SyntaxError) { Nokogiri::XML("<r>" * 129 + "</r>" * 129) }
+rejects(Nokogiri::XML::SyntaxError) { Nokogiri::XML("<r>" + "<a/>" * 65535 + "</r>") }
+rejects(Nokogiri::XML::SyntaxError) { Nokogiri::XML("<!DOCTYPE r><r/>") }
+rejects { RattleNokogiri::Native.axis([0,1], [true,false], [true,true], true) }
+rejects { RattleNokogiri::Native.axis([0], [], [true], true) }
+rejects { RattleNokogiri::Native.axis([], [], [], true) }
+doc = Nokogiri.XML("<r><a/></r>")
+rejects { doc.at_css("a").add_child(doc.root) }
+rejects(NotImplementedError) { doc.root.to_xml }
+rejects(NotImplementedError) { Nokogiri::XML::XPathContext.new(doc).evaluate("//a", Object.new) }
+raise if Nokogiri::HTML4("  ").root
+raise unless Nokogiri::HTML4("<head><title>X</title></head>").title == "X"
+raise unless Nokogiri::HTML4.fragment("&unknown;").to_html == "&amp;unknown;"
+puts "adapter limits passed"

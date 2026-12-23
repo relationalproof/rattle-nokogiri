@@ -1,0 +1,9 @@
+require "nokogiri"
+[
+  "<!DOCTYPE html><html><head><title>Demo &amp; Test</title></head><body><p>x</p></body></html>",
+  "<html><body><div>x</div></body></html>", "<p>one<br>two</p>",
+  "<body>one</body>", "hello <b>hi</b>", "<html><p>open"
+].each do |markup|
+  doc = Nokogiri::HTML4(markup)
+  puts [doc.html?, doc.root.name, doc.root.children.map(&:name), doc.title, doc.at_css("body").inner_html].inspect
+end

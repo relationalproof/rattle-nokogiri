@@ -11,12 +11,12 @@ end
 coverage = {lines: {}, branches: {}}
 Dir.mktmpdir do |tmp|
   file = File.join(tmp, "coverage")
-  checks = %w[mutation tree encoding html nokogiri_stack rails nokogiri_reader nokogiri_document nokogiri_queries]
-  (checks + %w[nokogiri_query_limits axis tape]).each do |name|
+  checks = %w[mutation tree encoding html html_document nokogiri_stack rails nokogiri_reader nokogiri_document nokogiri_queries]
+  (checks + %w[nokogiri_query_limits axis tape limits]).each do |name|
     path = File.join(__dir__, "#{name}.rb")
     ref = run(path, "-rnokogiri") if checks.include?(name)
     ref = "rejected\n" * 15 + "no namespaces\nno variables\n" if name == "nokogiri_query_limits"
-    ref = nil if %w[axis tape].include?(name)
+    ref = nil if %w[axis tape limits].include?(name)
     out = run(path, "-r#{__dir__}/cover.rb", env: {"COVERAGE_PATH" => file})
     abort "empty output from #{name}" if out.empty?
     if ref && out != ref
