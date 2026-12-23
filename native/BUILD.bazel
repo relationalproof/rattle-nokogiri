@@ -1,0 +1,11 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rattle//bazel:rules.bzl", "rattle_exports", "rattle_join", "rattle_library")
+
+rattle_library(
+    name = "rnbridge",
+    cc_deps = [],
+    deps = ["@rattle//library/std", "//axis:xmlaxis", "@rattle_xml//xml"],
+)
+rattle_exports(name = "exports", crate = ":rnbridge")
+cc_binary(name = "image", linkshared = True, deps = [":exports"])
+rattle_join(name = "backend", crate = ":rnbridge", image = ":image", o3 = True)

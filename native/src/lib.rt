@@ -1,0 +1,24 @@
+//! Slice-based C ABI. Ruby owns both buffers for the duration of each call.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use std::alloc::Heap;
+
+#[global_allocator]
+static HEAP: Heap = Heap;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_axis(input: &[u32], deep: u8, output: &mut [u8]) -> usize {
+    if input.len() > 65536 || output.len() != input.len() { return 0; }
+    let mut rows = Vec::new();
+    for &word in input {
+        let parent = (word >> 2) as usize;
+        if parent >= rows.len() && !(rows.is_empty() && parent == 0) { return 0; }
+        rows.push((parent, word & 2 != 0, word & 1 != 0));
+    }
+    let flags = xmlaxis::select(&rows, deep != 0);
+    for (dst, value) in output.iter_mut().zip(flags) {
+        *dst = if value { 1 } else { 0 };
+    }
+    input.len()
+}
