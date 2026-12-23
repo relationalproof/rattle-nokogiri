@@ -1,0 +1,8 @@
+#[test]
+fn quotes() {
+    assert_eq!(super::tag_end(b"x>tail"), Some(1));
+    assert_eq!(super::tag_end(b"x a='>'>"), Some(7));
+    assert_eq!(super::tag_end(b"x a=\"' >\">"), Some(9));
+    assert_eq!(super::tag_end(b"x a='>"), None);
+    assert_eq!(super::tag_end(b""), None);
+}

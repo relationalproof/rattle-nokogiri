@@ -1,0 +1,8 @@
+from RattleGenerated.Prelude use List, None, Option, Some, [], cond, eqb, ℕ, ◌&&◌, ◌||◌, ◌+◌, ◌∷◌
+
+abbrev pub next : ℕ → ℕ → ℕ
+next q c = cond (eqb q 0) (cond (eqb c 34 || eqb c 39) c 0) (cond (eqb q c) 0 q)
+
+abbrev pub scan : ℕ → ℕ → List ℕ → Option ℕ
+scan _ _ [] = None
+scan i q (c ∷ cs) = cond (eqb q 0 && eqb c 62) (Some i) (scan (i + 1) (next q c) cs)

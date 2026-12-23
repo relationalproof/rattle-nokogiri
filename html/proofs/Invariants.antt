@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.htmlscan.crate.given use tag_end-given
+from RattleGenerated.Prelude use length, ◌+◌, ◌≡◌
+from Rattle.htmlscan.specs use scan
+
+abbrev pub tag_end {𝓁} : tag_end-given {𝓁, _}
+tag_end = record {
+  loop-byte = λ now. (now.i + length now.byte-iterator ≡ length now.bytes.now) ×
+    (scan now.i now.quote now.byte-iterator ≡ scan 0 0 now.bytes.now);
+}

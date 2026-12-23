@@ -1,0 +1,24 @@
+//! Find the first tag terminator outside single or double quoted fields.
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn tag_end(bytes: &[u8]) -> Option<usize>
+    ensures { result ≡ specs.scan 0 0 bytes.now }
+    ensures bound { (i : ℕ) → result ≡ Some i → i < length bytes.now }
+{
+    let mut quote = 0u8;
+    let mut i = 0;
+    for &byte in bytes {
+        if quote == 0 {
+            if byte == b'>' { return Some(i); }
+            if byte == 34 || byte == 39 { quote = byte; }
+        } else if quote == byte {
+            quote = 0;
+        }
+        i += 1;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests;

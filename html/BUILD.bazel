@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "htmlscan",
+    visibility = ["//native:__pkg__"],
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "html_test",
+    size = "small",
+    crate = ":htmlscan",
+)
