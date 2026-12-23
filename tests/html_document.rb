@@ -6,4 +6,5 @@ require "nokogiri"
 ].each do |markup|
   doc = Nokogiri::HTML4(markup)
   puts [doc.html?, doc.root.name, doc.root.children.map(&:name), doc.title, doc.at_css("body").inner_html].inspect
+  puts doc.to_html.inspect
 end

@@ -2,7 +2,9 @@
 # apply to each new node. Policy decisions stay in the installed scrubbers.
 module RattleNokogiri
   module HTML
-    BLOCK = %w[div ul ol li table tbody tr td blockquote dl dt dd form body html].freeze
+    BLOCK = %w[div ul ol li table tbody tr td blockquote dl dt dd form head body html].freeze
+    TRANSITIONAL = '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN" "http://www.w3.org/TR/REC-html40/loose.dtd">'.freeze
+    CONTENT_TYPE = '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">'.freeze
     VOID = %w[area base br col embed hr img input link meta param source track wbr].freeze
     BOOLEAN = %w[checked compact declare defer disabled ismap multiple nohref noresize noshade nowrap readonly selected].freeze
     REFERENCE = /&(#x[0-9a-fA-F]{1,8}|#\d{1,10}|[A-Za-z][A-Za-z0-9]{1,31});/
@@ -29,7 +31,11 @@ module RattleNokogiri
     end
 
     def self.write(io, node)
-      if node.element?
+      if node.document?
+        io << (node.short_doctype? ? "<!DOCTYPE html>" : TRANSITIONAL) << "\n"
+        write(io, node.root) if node.root
+        io << "\n"
+      elsif node.element?
         name = node.name
         raise ArgumentError, "invalid HTML name" unless name.match?(/\A[a-zA-Z][\w-]*\z/)
         io << "<" << name
@@ -45,6 +51,16 @@ module RattleNokogiri
         io << ">"
         unless VOID.include?(name)
           children = node.children
+          if name == "head" && node.parent&.name == "html" &&
+              children.none? { |n| n.name == "meta" && n["http-equiv"]&.casecmp?("Content-Type") }
+            io << "\n" unless children.empty?
+            io << CONTENT_TYPE
+            io << "\n" unless children.empty?
+            children.each { |child| write(io, child) }
+            io << "\n" unless children.empty?
+            io << "</head>"
+            return
+          end
           indent = children.length > 1 && BLOCK.include?(name)
           children.each_with_index do |child, i|
             previous = children[i - 1] if i > 0
@@ -106,6 +122,10 @@ end
 module Nokogiri
   module HTML4
     class Document
+      def short_doctype?
+        @short_doctype
+      end
+
       # Support explicit html/head/body and implied wrappers for body markup.
       # A declaration is accepted only in the short HTML form.
       def self.read_memory(source, url, encoding, options)
@@ -113,7 +133,9 @@ module Nokogiri
         raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
         doc = new
         doc.encoding = encoding || "UTF-8"
-        source = source.sub(/\A\s*<!doctype\s+html\s*>\s*/i, "")
+        declaration = /\A\s*<!doctype\s+html\s*>\s*/i
+        doc.instance_variable_set(:@short_doctype, declaration.match?(source))
+        source = source.sub(declaration, "")
         return doc if source.strip.empty?
         fragment = DocumentFragment.new(doc, source)
         nodes = fragment.children.to_a
