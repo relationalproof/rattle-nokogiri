@@ -11,7 +11,7 @@ end
 coverage = {lines: {}, branches: {}}
 Dir.mktmpdir do |tmp|
   file = File.join(tmp, "coverage")
-  checks = %w[positions namespaces mutation tree encoding html html_document nokogiri_stack rails nokogiri_reader nokogiri_document nokogiri_queries]
+  checks = %w[generated positions namespaces mutation tree encoding html html_document nokogiri_stack rails nokogiri_reader nokogiri_document nokogiri_queries]
   (checks + %w[nokogiri_query_limits axis tape limits]).each do |name|
     path = File.join(__dir__, "#{name}.rb")
     ref = run(path, "-rnokogiri") if checks.include?(name)
