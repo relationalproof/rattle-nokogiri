@@ -1,0 +1,48 @@
+"""Require proof failures at the modified function, not just a failed build."""
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+BAZEL = os.environ.get("BAZEL", "../rattle/rattle/build/bazel")
+
+
+def check(pkg, crate, mutations):
+    source = ROOT / pkg
+    with tempfile.TemporaryDirectory(prefix="mutant_", dir=ROOT) as tmp:
+        copy = Path(tmp)
+        shutil.copytree(source, copy, dirs_exist_ok=True)
+        target = f"//{copy.name}:{crate}"
+        path = copy / "src/lib.rt"
+        original = path.read_text()
+
+        def build():
+            return subprocess.run([BAZEL, "build", target], cwd=ROOT,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+        clean = build()
+        if clean.returncode:
+            raise SystemExit(clean.stdout)
+        for before, after, function in mutations:
+            if original.count(before) != 1:
+                raise SystemExit(f"mutation site changed: {before}")
+            path.write_text(original.replace(before, after))
+            result = build()
+            if (not result.returncode or f"error: `{function}` has goals" not in result.stdout
+                    or "goal loop-" not in result.stdout):
+                raise SystemExit(f"unexpected mutation result for {after}\n{result.stdout}")
+            print(f"PASS proof rejected {crate}: {before} -> {after}", flush=True)
+
+
+check("axis", "xmlaxis", [
+    ("deep && reached", "reached", "select"),
+    ("reached && row.2", "row.2", "select"),
+    ("row.1 ||", "row.2 ||", "select"),
+])
+check("html", "htmlscan", [
+    ("byte == 39", "byte == 38", "tag_end"),
+    ("byte == 34", "byte == 35", "tag_end"),
+    ("quote == byte", "quote != byte", "tag_end"),
+])
