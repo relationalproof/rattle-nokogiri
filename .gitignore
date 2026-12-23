@@ -1,0 +1,5 @@
+/bazel-*
+/build/
+/MODULE.bazel.lock
+/coverage/
+/mutant_*/
