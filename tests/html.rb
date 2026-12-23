@@ -1,6 +1,6 @@
 require "nokogiri"
 [
-  "", "just text", "<p>x<br>y</p>", "<b title='a > b'>A &amp; B</b>",
+  "", "just text", "2 < 3", "a < b &amp; c", "one <", "<p>1 < 2</p>", "<p>x<br>y</p>", "<b title='a > b'>A &amp; B</b>",
   "<p>a<p>b", "<!--hi--><span>ok</span>", "<input disabled>",
   "<B>一&#x4e8c; &copy;</B>", "<ul><li>red<li>blue</ul>", "<i><b>open",
   "<script>foo & bar</script>", "<p id=a class='red hot'>Hello</p>",

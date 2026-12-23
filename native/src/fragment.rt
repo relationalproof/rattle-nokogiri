@@ -66,6 +66,12 @@ fn close(stack: &mut Vec<Vec<u8>>, tape: &mut Vec<u8>) {
     event(tape, 15, b"");
 }
 
+// A comparison such as "1 < 2" stays inside one text node.
+fn starts_markup(bytes: &[u8]) -> bool {
+    bytes.len() > 1 && bytes[0] == b'<' &&
+        (bytes[1].is_ascii_alphabetic() || matches!(bytes[1], b'!' | b'/' | b'?'))
+}
+
 pub fn parse(mut rest: &[u8]) -> Option<Vec<u8>> {
     let mut tape = Vec::new();
     let mut stack: Vec<Vec<u8>> = Vec::new();
@@ -73,8 +79,9 @@ pub fn parse(mut rest: &[u8]) -> Option<Vec<u8>> {
     while !rest.is_empty() {
         if budget == 0 { return None; }
         budget -= 1;
-        if rest[0] != b'<' {
-            let n = rest.iter().position(|&x| x == b'<').unwrap_or(rest.len());
+        if !starts_markup(rest) {
+            let mut n = 1;
+            while n < rest.len() && !starts_markup(&rest[n..]) { n += 1; }
             event(&mut tape, 3, &rest[..n]);
             rest = &rest[n..];
         } else if rest.starts_with(b"<!--") {
