@@ -1,0 +1,14 @@
+require "nokogiri"
+[
+  "", "just text", "<p>x<br>y</p>", "<b title='a > b'>A &amp; B</b>",
+  "<p>a<p>b", "<!--hi--><span>ok</span>", "<input disabled>",
+  "<B>一&#x4e8c; &copy;</B>", "<ul><li>red<li>blue</ul>", "<i><b>open",
+  "<script>foo & bar</script>", "<p id=a class='red hot'>Hello</p>",
+  "<b title='first' title='second'>A</b>", "&amp;lt; &#65; &nbsp;"
+].each do |s|
+  f = Nokogiri::HTML4.fragment(s)
+  puts [f.to_html, f.text, f.children.map(&:type)].inspect
+end
+f = Nokogiri::HTML4.fragment("<p><b>one</b> and <b>two</b></p>")
+puts f.css("p > b").map(&:text).join("/")
+puts f.at_xpath(".//b").text

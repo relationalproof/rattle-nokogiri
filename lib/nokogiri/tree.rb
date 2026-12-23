@@ -100,6 +100,7 @@ module Nokogiri
         @nodes = []
         @attrs = {}
         @definitions = {}
+        document.decorate(self) unless equal?(document)
       end
 
       def set_namespace(ns)
@@ -175,9 +176,17 @@ module Nokogiri
     end
 
     class Document < Node
+      attr_reader :encoding
+
+      def encoding=(encoding)
+        raise ArgumentError, "only UTF-8 supported" unless [nil, "UTF-8", "US-ASCII"].include?(encoding)
+        @encoding = encoding
+      end
+
       def self.new(*args)
         doc = allocate
-        doc.send(:setup_node, nil, doc, DOCUMENT_NODE)
+        kind = doc.is_a?(Nokogiri::HTML4::Document) ? HTML_DOCUMENT_NODE : DOCUMENT_NODE
+        doc.send(:setup_node, nil, doc, kind)
         doc.send(:initialize, *args)
         doc
       end

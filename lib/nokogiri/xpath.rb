@@ -54,7 +54,11 @@ module Nokogiri
             tests = nodes.map do |node|
               node.element? && (name == "*" || name == node.name) && matches_fields(node, filters)
             end
-            sources = RattleNokogiri::Native.axis(parents, sources, tests, deep)
+            if deep == :self
+              sources[0] = tests[0]
+            else
+              sources = RattleNokogiri::Native.axis(parents, sources, tests, deep)
+            end
           end
           sources.each_with_index { |hit, i| selected[i] = true if hit }
         end
@@ -106,6 +110,7 @@ module Nokogiri
           slash = input.scan(/\/\/?/)
           invalid_path if relative && !slash
           absolute = !relative && !slash.nil?
+          self_axis = !relative && !slash && input.scan("self::")
           steps = []
           loop do
             input.scan(/[ \t\r\n]+/)
@@ -119,7 +124,8 @@ module Nokogiri
               end
               invalid_path unless input.scan(/[ \t\r\n]*\]/)
             end
-            steps << [slash == "//", name, filters]
+            steps << [self_axis ? :self : slash == "//", name, filters]
+            self_axis = false
             input.scan(/[ \t\r\n]+/)
             slash = input.scan(/\/\/?/)
             break unless slash

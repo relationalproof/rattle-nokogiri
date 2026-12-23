@@ -16,3 +16,4 @@ require_relative "nokogiri/entities"
 require_relative "nokogiri/xpath"
 $LOADED_FEATURES << extension
 require "nokogiri"
+require_relative "rattle_nokogiri/html"
