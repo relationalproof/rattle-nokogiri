@@ -41,10 +41,50 @@ module Nokogiri
 
       def evaluate(path, handler = nil)
         raise NotImplementedError, "XPath handlers are not supported" if handler
+        doc = @node.document
+        cache = doc.send(:query_cache)
+        key = [@node, path.dup.freeze]
+        unless (result = cache[key])
+          result = select_path(path, cache)
+          if path.bytesize <= 4096
+            cache.shift while cache.length >= 8
+            cache[key] = result
+          end
+        end
+        NodeSet.from_unique(doc, result)
+      end
+
+      private
+
+      def select_path(path, cache)
         # Compile the entire expression before inspecting the tree. A union
         # uses a single snapshot and combines flags in document order.
         paths = compile_path(path)
         root = paths[0][0] ? @node.document : @node
+        # Build an index lazily for a single descendant equality. Query
+        # different values without rescanning every element of a stable tree.
+        deep, name, filters = paths.first.last.first
+        if paths.length == 1 && paths.first.last.length == 1 && deep == true &&
+           filters.length == 1 && filters.first[0] == :equal && path.bytesize <= 4096
+          _, attr, value = filters.first
+          key = [:index, root, name, attr]
+          index = cache[key]
+          unless index
+            candidates = walk(root, [[false, [[true, name, []]]]])
+            index = {}
+            candidates.each do |node|
+              field = node[attr]
+              (index[field] ||= []) << node if field
+            end
+            cache.shift while cache.length >= 8
+            cache[key] = index
+          end
+          return index.fetch(value, [])
+        end
+        walk(root, paths)
+      end
+
+      def walk(root, paths)
         nodes, parents = snapshot(root)
         selected = Array.new(nodes.length, false)
         paths.each do |_absolute, steps|
@@ -64,10 +104,8 @@ module Nokogiri
         end
         result = []
         nodes.each_with_index { |node, i| result << node if selected[i] }
-        NodeSet.new(@node.document, result)
+        result
       end
-
-      private
 
       def snapshot(root)
         nodes = []

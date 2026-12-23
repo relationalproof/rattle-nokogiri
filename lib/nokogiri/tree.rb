@@ -32,6 +32,7 @@ module Nokogiri
       end
 
       def node_name=(name)
+        document.send(:invalidate_queries)
         @node_name = name.dup
       end
 
@@ -40,11 +41,11 @@ module Nokogiri
       end
 
       def children
-        NodeSet.new(document, @nodes)
+        NodeSet.from_unique(document, @nodes)
       end
 
       def element_children
-        NodeSet.new(document, @nodes.select { |node| node.element? })
+        NodeSet.from_unique(document, @nodes.select { |node| node.element? })
       end
 
       def next_sibling
@@ -81,6 +82,7 @@ module Nokogiri
       end
 
       def add_namespace_definition(prefix, href)
+        document.send(:invalidate_queries)
         ns = @definitions[prefix] ||= Namespace.new(document, prefix, href)
         @namespace = ns if prefix.nil?
         ns
@@ -104,6 +106,7 @@ module Nokogiri
       end
 
       def set_namespace(ns)
+        document.send(:invalidate_queries)
         @namespace = ns
       end
 
@@ -129,6 +132,7 @@ module Nokogiri
       end
 
       def detach(node)
+        document.send(:invalidate_queries)
         if node.node_type == ATTRIBUTE_NODE
           @attrs.delete(node.node_name)
         else
@@ -171,8 +175,12 @@ module Nokogiri
           ancestor = ancestor.parent
         end
         node.unlink
-        index = pivot ? @nodes.index(pivot) + offset : @nodes.length
-        @nodes[index, 0] = [node]
+        document.send(:invalidate_queries)
+        if pivot
+          @nodes.insert(@nodes.index(pivot) + offset, node)
+        else
+          @nodes << node
+        end
         node.send(:attach_to, self)
         node
       end
@@ -183,6 +191,14 @@ module Nokogiri
 
     class Document < Node
       attr_reader :encoding
+
+      private def invalidate_queries
+        @query_cache = nil
+      end
+
+      private def query_cache
+        @query_cache ||= {}
+      end
 
       def encoding=(encoding)
         raise ArgumentError, "only UTF-8 supported" unless [nil, "UTF-8", "US-ASCII"].include?(encoding)
@@ -254,14 +270,29 @@ module Nokogiri
       end
 
       def value=(value)
+        document.send(:invalidate_queries)
         @value = value.to_s.dup
       end
     end
 
     class NodeSet
+      # Tree children and axis results are already unique. Copy on write
+      # keeps the returned set independent of both source and cache.
+      def self.from_unique(document, nodes)
+        set = new(document)
+        set.instance_variable_set(:@members, nodes.dup)
+        set
+      end
+
       def push(node)
         @members ||= []
-        @members << node unless @members.include?(node)
+        if @members.length < 8
+          @members << node unless @members.include?(node)
+        else
+          @seen ||= @members.to_h { |n| [n.object_id, true] }
+          @members << node unless @seen[node.object_id]
+          @seen[node.object_id] = true
+        end
         self
       end
 
