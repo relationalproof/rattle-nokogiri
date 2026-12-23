@@ -20,11 +20,15 @@ module RattleNokogiri
 
     extern "size_t rn_xml(void*, size_t, void*, size_t)"
 
-    def self.tape(source, html: true)
+    extern "size_t rn_document(void*, size_t, void*, size_t)"
+
+    def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
       input = source.b
       output = "\0".b * (input.bytesize * 4 + 32)
-      size = if html
+      size = if document
+        rn_document(input, input.bytesize, output, output.bytesize)
+      elsif html
         rn_html(input, input.bytesize, output, output.bytesize)
       else
         rn_xml(input, input.bytesize, output, output.bytesize)

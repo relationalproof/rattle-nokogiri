@@ -62,3 +62,12 @@ pub extern "C" fn rn_xml(input: &[u8], output: &mut [u8]) -> usize {
         None => 0,
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_document(input: &[u8], output: &mut [u8]) -> usize {
+    if input.len() > 1048576 { return 0; }
+    match reader::document(input) {
+        Some(tape) => deliver(tape, output),
+        None => 0,
+    }
+}

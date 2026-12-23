@@ -74,7 +74,17 @@ module Nokogiri
       end
 
       def attribute_nodes
+        @attrs.each_key { |k| attribute(k) }
         @attrs.values
+      end
+
+      def attribute(name)
+        value = @attrs[name]
+        return value unless value.is_a?(String)
+        attr = Attr.new(document, name)
+        attr.send(:attach_to, self)
+        attr.instance_variable_set(:@value, value)
+        @attrs[name] = attr
       end
 
       def key?(name)
@@ -112,11 +122,11 @@ module Nokogiri
 
       def get(name)
         attr = @attrs[name]
-        attr.value if attr
+        attr.is_a?(String) ? attr.dup : attr&.value
       end
 
       def set(name, value)
-        attr = @attrs[name] ||= Attr.new(document, name)
+        attr = attribute(name) || (@attrs[name] = Attr.new(document, name))
         attr.send(:attach_to, self)
         attr.value = value
       end
@@ -125,6 +135,17 @@ module Nokogiri
         text = encoded.gsub("&#13;", "\r").gsub("&quot;", '"').gsub("&gt;", ">").gsub("&lt;", "<").gsub("&amp;", "&")
         @nodes.dup.each { |node| node.unlink }
         add_child_node(Text.new(text, document)) unless text.empty?
+      end
+
+      # Only used while unpacking a fresh, validated preorder tree.
+      # No sibling search, detach or reparenting is required.
+      def append_parsed(node, name, type, value, attrs)
+        node.send(:setup_node, name, document, type)
+        node.instance_variable_set(:@value, value) if value
+        node.instance_variable_set(:@attrs, attrs) if attrs
+        node.send(:attach_to, self)
+        @nodes << node
+        node
       end
 
       def attach_to(parent)

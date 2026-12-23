@@ -1,4 +1,3 @@
-
 module Nokogiri
   module XML
     class Document
@@ -10,25 +9,43 @@ module Nokogiri
         unless [ParseOptions::DEFAULT_XML, strict, ParseOptions::STRICT, ParseOptions::NONET].include?(options)
           raise ArgumentError, "unsupported XML options"
         end
+        raise ArgumentError, "only UTF-8 supported" if encoding && encoding.upcase != "UTF-8"
+        begin
+          tape = RattleNokogiri::Native.tape(source, document: true)
+        rescue ArgumentError => e
+          raise SyntaxError, e.message
+        end
         doc = new
-        parents = [doc]
-        Reader.from_memory(source, url, encoding, ParseOptions::STRICT).each do |entry|
-          parent = parents.last
-          case entry.node_type
-          when Reader::TYPE_ELEMENT
-            node = doc.create_element(entry.name, entry.attribute_hash)
-            parent.add_child(node)
-            parents << node unless entry.empty_element?
-          when Reader::TYPE_END_ELEMENT
-            parents.pop
-          when Reader::TYPE_TEXT, Reader::TYPE_SIGNIFICANT_WHITESPACE
-            parent.add_child(doc.create_text_node(entry.value))
-          when Reader::TYPE_COMMENT
-            parent.add_child(doc.create_comment(entry.value))
-          when Reader::TYPE_CDATA
-            parent.add_child(doc.create_cdata(entry.value))
-          else
-            raise ArgumentError, "unsupported XML event"
+        parent = doc
+        fields = tape.split("\0", -1)
+        i = 0
+        while i < fields.length - 1
+          field = fields[i]
+          i += 1
+          kind = field.getbyte(0)
+          if kind == 15
+            parent = parent.parent
+            next
+          end
+          value = field.byteslice(1..)
+          case kind
+          when 1
+            attrs = {}
+            until (name = fields[i]).empty?
+              attrs[name] = fields[i + 1]
+              i += 2
+            end
+            i += 1
+            if value.include?(":") || attrs.keys.any? { |k| k.include?(":") || k == "xmlns" }
+              raise SyntaxError, "unsupported namespace"
+            end
+            parent = parent.send(:append_parsed, Element.allocate, value, 1, nil, attrs)
+          when 3
+            parent.send(:append_parsed, Text.allocate, "text", 3, value, nil)
+          when 4
+            parent.send(:append_parsed, CDATA.allocate, "#cdata-section", 4, value, nil)
+          when 8
+            parent.send(:append_parsed, Comment.allocate, "comment", 8, value, nil)
           end
         end
         doc

@@ -49,3 +49,38 @@ pub fn parse(input: &[u8]) -> Option<Vec<u8>> {
     }
     Some(tape)
 }
+
+/// A document does not need the Reader's lexical distinction between <x/>
+/// and <x></x>. Encode the verified DOM once, without re-scanning any tags.
+pub fn document(input: &[u8]) -> Option<Vec<u8>> {
+    use xml::NodeKind;
+    let rows = xml::parse_dom(input)?;
+    if rows.len() > 65536 { return None; }
+    let mut parents = Vec::new();
+    let mut remaining = 65536 - rows.len();
+    let mut tape = Vec::new();
+    for (i, (kind, parent, data, attrs)) in rows.into_iter().enumerate() {
+        while parents.last().copied() != parent {
+            parents.pop()?;
+            event(&mut tape, 15, b"");
+        }
+        match kind {
+            NodeKind::Element => {
+                if parents.len() >= 128 || attrs.len() >= remaining { return None; }
+                remaining -= attrs.len() + 1;
+                parents.push(i);
+                event(&mut tape, 1, &data);
+                for (k, v) in attrs {
+                    field(&mut tape, &k);
+                    field(&mut tape, &v);
+                }
+                tape.push(0);
+            }
+            NodeKind::CommentNode => event(&mut tape, 8, &data),
+            NodeKind::CDataNode => event(&mut tape, 4, &data),
+            NodeKind::TextNode => event(&mut tape, 3, &data),
+            NodeKind::ProcessingInstruction(_) => return None,
+        }
+    }
+    Some(tape)
+}
