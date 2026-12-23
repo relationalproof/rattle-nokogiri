@@ -1,7 +1,7 @@
 # The XPath subset must reject unsupported requests, even on an empty result.
 require "nokogiri"
 doc = Nokogiri.XML("<r><a/></r>")
-["", "/", "//", "//a/", "///a", "//a[", "//a[1]", "//a[@x=2]", "//a[@x='a']tail",
+["", "/", "//", "//a/", "///a", "//a[", "//a[-1]", "//a[@x=2]", "//a[@x='a']tail",
  "//missing/text()", "/r/..", "//a|", "//a | ./r", "//x:a", "count(//a)"].each do |path|
   begin
     doc.xpath(path)

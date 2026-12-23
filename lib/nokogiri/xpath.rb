@@ -93,7 +93,17 @@ module Nokogiri
           sources[0] = true
           steps.each do |deep, name, filters|
             tests = nodes.map do |node|
-              node.element? && matches_name(node, name) && matches_fields(node, filters)
+              node.element? && matches_name(node, name)
+            end
+            filters.each do |op, key, expected|
+              case op
+              when :position, :last, :before, :after
+                select_position!(tests, parents, op, expected, deep == :self)
+              else
+                tests.each_index do |i|
+                  tests[i] &&= matches_field(nodes[i], op, key, expected)
+                end
+              end
             end
             if deep == :self
               sources[0] = tests[0]
@@ -133,14 +143,39 @@ module Nokogiri
         key.is_a?(Array) ? node.attribute_with_ns(key[1], key[0])&.value : node[key]
       end
 
-      def matches_fields(node, filters)
-        filters.each do |op, key, expected|
-          value = field_value(node, key)
-          return false if value.nil?
-          return false if op == :equal && value != expected
-          return false if op == :word && !value.split(/[ \t\r\n]+/).include?(expected)
+      def matches_field(node, op, key, expected)
+        value = field_value(node, key)
+        return false if value.nil?
+        case op
+        when :equal then value == expected
+        when :word then value.split(/[ \t\r\n]+/).include?(expected)
+        when :contains then value.include?(expected)
+        when :prefix then value.start_with?(expected)
+        when :present then true
         end
-        true
+      end
+
+      # XPath positions count the result of earlier predicates per parent.
+      # CSS child selectors count all element siblings, even of other types.
+      def select_position!(tests, parents, op, expected, self_axis)
+        siblings = op == :before || op == :after
+        counts = Hash.new(0)
+        indexes = (1...tests.length)
+        indexes = indexes.reverse_each if op == :after || op == :last
+        indexes.each do |i|
+          next unless siblings || tests[i]
+          p = parents[i]
+          counts[p] += 1
+          tests[i] &&= counts[p] == expected
+        end
+        return unless self_axis && tests[0]
+        if siblings && @node.parent
+          list = @node.parent.element_children.to_a
+          at = list.index(@node)
+          tests[0] = (op == :after ? list.length - at : at + 1) == expected
+        else
+          tests[0] = expected == 1
+        end
       end
 
       def invalid_path
@@ -176,6 +211,14 @@ module Nokogiri
             invalid_path unless name
             filters = []
             while input.scan(/[ \t\r\n]*\[/)
+              input.scan(/[ \t\r\n]+/)
+              if input.scan(/(?:position\(\)\s*=\s*)?(\d{1,8})\s*\]/)
+                filters << [:position, nil, input[1].to_i]
+                next
+              elsif input.scan(/last\(\)\s*\]/)
+                filters << [:last, nil, 1]
+                next
+              end
               filters << predicate(input)
               while input.scan(/[ \t\r\n]+and[ \t\r\n]+/)
                 filters << predicate(input)
@@ -204,6 +247,15 @@ module Nokogiri
           word = input.scan(/[A-Za-z0-9_-]+/)
           invalid_path unless word && input.scan(" ')")
           return [:word, "class", word]
+        end
+        if input.scan(/count\((preceding|following)-sibling::\*\)=(\d{1,8})/)
+          return [input[1] == "preceding" ? :before : :after, nil, input[2].to_i + 1]
+        end
+        if input.scan(/(starts-with|contains)\(@/)
+          op = input[1] == "contains" ? :contains : :prefix
+          key = qualified_name(input, false)
+          invalid_path unless key && input.scan(/,\s*('[^']+'|"[^"]+")\)/)
+          return [op, key, input[1][1...-1]]
         end
         invalid_path unless input.scan("@")
         key = qualified_name(input, false)
