@@ -1,11 +1,88 @@
 # Nokogiri in Rattle
 
-An experimental Rattle backend for the Nokogiri Ruby API on x86-64 Linux.
-This project is independent of the Nokogiri maintainers. It uses the installed
-gem's Ruby code and checks behavior against its native extension.
+[![verify](https://github.com/relationalproof/rattle-nokogiri/actions/workflows/verify.yml/badge.svg)](https://github.com/relationalproof/rattle-nokogiri/actions/workflows/verify.yml)
 
-The initial focus is HTML4 fragments, Rails HTML sanitization compatibility,
-CSS and XPath queries, and integration with [RattleXML](https://github.com/relationalproof/rattle-xml).
-Do not rely on this prototype to sanitize untrusted input.
+An experimental native backend for the Nokogiri Ruby API on x86-64 Linux.
+The installed Nokogiri 1.19.7 gem provides its Ruby classes, CSS parser,
+XPath visitor and search methods. CRuby calls a Rattle shared library through
+Fiddle. The loader checks out no code at runtime and leaves the gem on disk
+unchanged. This independent project is unaffiliated with the Nokogiri maintainers.
 
-Licensed under Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+**Use for evaluation only.** HTML support is a bounded subset. Passing the
+Rails compatibility fixtures does not establish safe sanitization of untrusted
+markup. Keep the upstream sanitizer stack for production.
+
+## Build and verify
+
+Use sibling checkouts of this project and Rattle. The [CI workflow](.github/workflows/verify.yml)
+pins Rattle sources, checks the Linux compiler archive by SHA-256, and installs
+the matching Ruby gems. The preview compiler needs x86-64-v3. Use Bazel 9.3.1,
+a C toolchain, Python 3 and CRuby 3.4.13 with Fiddle.
+
+```sh
+git clone https://github.com/RattleNative/rattle.git
+git -C rattle checkout --detach 7c0765227a32f948c446ee9b950e872c74937faf
+git clone --recurse-submodules https://github.com/relationalproof/rattle-nokogiri.git
+cd rattle-nokogiri
+# Install the pinned compiler as ../rattle/rattle/build/rattle following the workflow.
+gem install nokogiri:1.19.7 loofah:2.25.3 rails-html-sanitizer:1.7.2 --no-document
+BAZEL=bazel ./verify.sh
+```
+
+In a fresh process, require the backend before any gem that loads Nokogiri.
+It supplies the extension interface and skips loading the original shared object.
+The two backends run in separate processes during testing.
+
+```sh
+ruby -Ilib -rrattle_nokogiri -e '
+  doc = Nokogiri.XML(%q{<r><item id="7">Tea</item></r>})
+  puts doc.at_css("item").text
+  puts doc.at_xpath("//item[@id=\"7\"]").text
+  require "rails-html-sanitizer"
+  puts Rails::HTML4::SafeListSanitizer.new.sanitize(
+    "<p><b>note</b> <em>A &amp; B</em></p>", tags: %w[p b])
+'
+```
+
+The output is two lines containing `Tea` followed by `<p><b>note</b> A &amp; B</p>`.
+This repository targets CRuby directly. It requires no RattleRuby VM changes.
+
+## Compatibility boundary
+
+| Area | Implemented here | Current limits |
+| --- | --- | --- |
+| HTML4 | Documents, fragments, implied wrappers, common void tags, quoted and unquoted attributes, entities, comments, simple optional end tags, UTF-8 HTML output | Partial recovery and formatting. No HTML5, general raw-text handling, foreign-content parsing or context fragments. |
+| Rails | Real Loofah HTML4 fragments, Rails full and safe-list scrubbers, custom tag and attribute lists in fixtures | No production sanitizer guarantee. No full application boot in this suite. |
+| XML | [RattleXML](https://github.com/relationalproof/rattle-xml) DOM, elements, text, comments, CDATA, attributes, namespace declarations and prefix shadowing | No DTD, processing instructions, XML output, general recovery, transcoding or cross-document moves. Reader buffers all events and rejects namespaces. |
+| Queries | CSS and XPath element paths, children and descendants, union within a common scope, attribute tests, class and ID, selected string and sibling predicates, numeric positions and last(), prefix bindings | ASCII query names and a subset of XPath functions. No variables, user handlers or arbitrary XPath expressions. |
+
+The adapters cap input at 1 MiB and element depth at 128. XML DOM construction
+budgets 65,536 entries, charging two per element plus attributes and character
+nodes. HTML and Reader have their own 65,536 event and attribute budgets.
+DOM namespace URIs are limited to 1,024 bytes. Search snapshots can contain
+65,536 rows. The XML DOM is parsed before the adapter checks its row budget.
+These limits do not bound the whole process's memory use or runtime.
+
+Queries reuse at most eight entries per document, including indexes for simple
+descendant attribute equality. Tree edits invalidate the cache. Each call
+returns a separate NodeSet retaining the original node identities.
+
+## Evidence
+
+- [Verification](verify.sh) checks Rattle test verdicts against the exact harnesses, builds the native bridge theorem and loads the optimized shared object.
+- [AnTT specifications](axis/specs/Lib.antt) cover child and descendant selection and the output length. The [HTML scanner](html/src/lib.rt) proves its quote-aware tag boundary and byte bound. The [pinned XML core](vendor/rattle-xml) has separate contracts and proofs.
+- [Six mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards.
+- [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
+- Coverage gates apply to Ruby adapter code under `lib/` at 95% line and 80% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
+
+The functional proofs cover specific Rattle kernels. The native bridge uses the
+Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle, Ruby
+tree construction, selector parsing, HTML recovery and sanitization policy lie
+outside those proofs. There is no end-to-end correctness or security claim.
+
+Run `ruby bench/compare.rb` after the build. See [measurements and methodology](bench/README.md).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The installed gems
+and submodule retain their respective licenses.
