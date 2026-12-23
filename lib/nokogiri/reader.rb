@@ -15,9 +15,16 @@ module Nokogiri
         rescue ArgumentError => e
           raise SyntaxError, e.message
         end
-        doc = new
-        parent = doc
-        namespaces = tape.include?("xmlns") || tape.include?(":")
+        new.send(:unpack_tree, tape, html: false)
+      end
+    end
+
+    class Node
+      # Both parsers emit preorder rows. The Reader uses a different path
+      # because an event cursor must also retain lexical empty tags.
+      private def unpack_tree(tape, html:)
+        parent = self
+        namespaces = !html && (tape.include?("xmlns") || tape.include?(":"))
         fields = tape.split("\0", -1)
         i = 0
         while i < fields.length - 1
@@ -33,13 +40,14 @@ module Nokogiri
           when 1
             attrs = {}
             until (name = fields[i]).empty?
-              attrs[name] = fields[i + 1]
+              attrs[name] ||= html ? RattleNokogiri::HTML.decode(fields[i + 1]) : fields[i + 1]
               i += 2
             end
             i += 1
             parent = parent.send(:append_parsed, Element.allocate, value, 1, nil, attrs)
             parent.send(:bind_namespaces, value) if namespaces
           when 3
+            value = RattleNokogiri::HTML.decode(value) if html
             parent.send(:append_parsed, Text.allocate, "text", 3, value, nil)
           when 4
             parent.send(:append_parsed, CDATA.allocate, "#cdata-section", 4, value, nil)
@@ -47,7 +55,7 @@ module Nokogiri
             parent.send(:append_parsed, Comment.allocate, "comment", 8, value, nil)
           end
         end
-        doc
+        self
       end
     end
 

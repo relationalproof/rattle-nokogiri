@@ -24,25 +24,6 @@ module RattleNokogiri
       end
     end
 
-    def self.populate(root, source)
-      doc = root.document
-      parents = [root]
-      Native.each_event(source, html: true) do |type, value, attrs|
-        case type
-        when 1
-          node = doc.create_element(value)
-          attrs.each { |key, raw| node[key] = decode(raw) }
-          parents.last.add_child(node)
-          parents << node
-        when 3 then parents.last.add_child(doc.create_text_node(decode(value)))
-        when 4 then parents.last.add_child(doc.create_cdata(value))
-        when 8 then parents.last.add_child(doc.create_comment(value))
-        when 15 then parents.pop
-        end
-      end
-      root
-    end
-
     def self.escape(text)
       text.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
     end
@@ -66,9 +47,9 @@ module RattleNokogiri
           children = node.children
           indent = children.length > 1 && BLOCK.include?(name)
           children.each_with_index do |child, i|
-            if child.element? && ((i.zero? && indent) || (i > 0 && children[i - 1].element? && (BLOCK.include?(children[i - 1].name) || children[i - 1].name == "p")))
-              io << "\n"
-            end
+            previous = children[i - 1] if i > 0
+            after_block = previous&.element? && (BLOCK.include?(previous.name) || previous.name == "p")
+            io << "\n" if child.element? && ((i.zero? && indent) || after_block)
             write(io, child)
           end
           io << "\n" if indent && children.last.element?
@@ -103,7 +84,7 @@ module Nokogiri
         fragment = allocate
         fragment.send(:setup_node, nil, doc, DOCUMENT_FRAG_NODE)
         fragment.instance_variable_set(:@parse_options, options)
-        RattleNokogiri::HTML.populate(fragment, input || "")
+        fragment.send(:unpack_tree, RattleNokogiri::Native.tape(input || ""), html: true)
       end
     end
   end

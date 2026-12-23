@@ -22,6 +22,8 @@ module RattleNokogiri
 
     extern "size_t rn_document(void*, size_t, void*, size_t)"
 
+    private_class_method :rn_axis, :rn_html, :rn_xml, :rn_document
+
     def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
       input = source.b
