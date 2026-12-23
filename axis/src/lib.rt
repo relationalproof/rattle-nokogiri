@@ -1,0 +1,30 @@
+//! One XPath child or descendant step over a snapshot of the mutable tree.
+#![targets("x86_64-linux")]
+
+#[total]
+fn inherited(scope: &[bool], parent: usize) -> bool
+    ensures { result ≡ specs.inherited scope.now parent }
+{
+    if parent < scope.len() { scope[parent] } else { false }
+}
+
+/// Each row carries its parent index, membership in the previous result,
+/// and the current node test. A root uses its own index as a sentinel.
+/// A row cannot qualify itself. Multiple matching ancestors produce one hit.
+#[total]
+pub fn select(rows: &[(usize, bool, bool)], deep: bool) -> Vec<bool>
+    ensures { result ≡ specs.hits deep [] rows.now }
+    ensures size { length result ≡ length rows.now }
+{
+    let mut flags = Vec::new();
+    let mut scope = Vec::new();
+    for row in rows {
+        let reached = inherited(&scope, row.0);
+        flags.push(reached && row.2);
+        scope.push(row.1 || (deep && reached));
+    }
+    flags
+}
+
+#[cfg(test)]
+mod tests;

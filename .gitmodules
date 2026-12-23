@@ -1,0 +1,3 @@
+[submodule "vendor/rattle-xml"]
+	path = vendor/rattle-xml
+	url = https://github.com/relationalproof/rattle-xml.git

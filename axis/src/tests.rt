@@ -1,0 +1,16 @@
+#[test]
+fn child_and_descendant() {
+    let rows = [(0, true, true), (0, false, true), (1, false, true), (0, false, false)];
+    let child = super::select(&rows, false);
+    assert!(child.len() == 4 && !child[0] && child[1] && !child[2] && !child[3]);
+    let deep = super::select(&rows, true);
+    assert!(deep.len() == 4 && !deep[0] && deep[1] && deep[2] && !deep[3]);
+}
+
+#[test]
+fn overlapping_scopes_and_unrelated_roots() {
+    let rows = [(0, true, true), (0, true, true), (1, false, true), (9, false, true)];
+    let deep = super::select(&rows, true);
+    assert!(deep.len() == 4 && !deep[0] && deep[1] && deep[2] && !deep[3]);
+    assert!(super::select(&[], true).len() == 0);
+}
