@@ -1,0 +1,88 @@
+require "nokogiri"
+doc = Nokogiri::XML::Document.new
+puts doc.root.nil?
+puts doc.type
+root = Nokogiri::XML::Node.new("notes", doc)
+doc.root = root
+puts doc.root.equal?(root)
+puts root.parent.equal?(doc)
+puts root.class.name
+puts root.element?
+puts root.line
+a = doc.create_element("note", "A & B", id: 7)
+b = doc.create_element("after")
+c = doc.create_element("middle")
+root.add_child(a)
+puts a.document.equal?(doc)
+puts a.name
+puts a[:id]
+puts a.has_attribute?("id")
+puts a.text
+puts a.children.first.text?
+puts a.children.first.content
+puts a.elements.empty?
+puts root.element_children.first.equal?(a)
+puts root.content
+root << b
+snapshot = root.children
+a.add_next_sibling(c)
+puts a.next.equal?(c)
+puts b.previous.equal?(c)
+puts c.next_sibling.equal?(b)
+puts snapshot.length
+puts root.elements.length
+puts root.children.last.node_name
+puts (snapshot | root.elements).length
+puts c.unlink.equal?(c)
+puts c.parent.nil?
+puts c.next.nil?
+puts b.previous.equal?(a)
+b.add_previous_sibling(c)
+puts c.previous_sibling.equal?(a)
+c.name = "title"
+c.content = " <b>"
+puts root.inner_text
+puts root.children[1].name
+b.add_child(c)
+puts root.elements.size
+puts c.parent.equal?(b)
+puts b.text
+puts b.children.first.equal?(c)
+a["id"] = "8"
+puts a.attribute_nodes.length
+puts a.delete("id").value
+puts a["id"].nil?
+ns = a.add_namespace("p", "urn:test")
+puts ns.prefix
+puts ns.href
+puts ns.document.equal?(doc)
+puts a.namespace.nil?
+a.namespace = ns
+puts a.namespace.href
+puts a.namespace_definitions.length
+puts doc.errors.empty?
+puts root.previous.nil?
+puts root.next.nil?
+puts root.elements[0, 1].first.equal?(a)
+puts root.elements[-1].equal?(b)
+puts root.elements[2].nil?
+puts root.elements[3, 1].nil?
+temp = doc.create_element("temp")
+temp.content = "&amp; <tag> \"Q\""
+puts temp.content
+puts temp.encode_special_chars(temp.content)
+temp.content = ""
+puts temp.children.length
+temp.add_namespace_definition(nil, "urn:temp")
+puts temp.namespace.href
+temp["id"] = "123"
+puts temp.remove_attribute("id").parent.nil?
+puts temp.attribute_nodes.empty?
+root.add_child(temp)
+puts root.children.length
+puts root.children.unlink.length
+puts root.children.empty?
+puts temp.parent.nil?
+doc.root = nil
+puts doc.root.nil?
+puts root.parent.nil?
