@@ -147,6 +147,12 @@ module Nokogiri
         insert_relative(node, nil, 0)
       end
 
+      def replace_node(node)
+        return self if node.equal?(self)
+        add_previous_sibling_node(node)
+        unlink
+      end
+
       def add_next_sibling_node(node)
         @parent.send(:insert_relative, node, self, 1)
       end

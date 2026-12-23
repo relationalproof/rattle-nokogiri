@@ -79,8 +79,12 @@ module RattleNokogiri
       elsif node.comment?
         raise ArgumentError, "invalid HTML comment" if node.content.include?("--")
         io << "<!--" << node.content << "-->"
-      elsif node.cdata? && %w[script style].include?(node.parent&.name)
-        io << node.content
+      elsif node.cdata?
+        data = node.content
+        if !%w[script style].include?(node.parent&.name) && data.match?(/[<>]/)
+          raise ArgumentError, "unescaped CDATA outside raw text"
+        end
+        io << data
       else
         raise NotImplementedError, "unsupported HTML node"
       end
