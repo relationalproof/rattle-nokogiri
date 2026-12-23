@@ -1,0 +1,154 @@
+# The installed gem handles Searchable, the CSS parser and the XPath visitor.
+# This file supplies only the missing native context for an XML element subset.
+require "strscan"
+
+module Nokogiri
+  module XML
+    class Node
+      def namespace_scopes
+        scopes = {}
+        current = self
+        while current && !current.document?
+          current.namespace_definitions.each do |ns|
+            scopes[ns.prefix] ||= ns
+          end
+          current = current.parent
+        end
+        scopes.values
+      end
+
+      private
+
+      # Avoid constructing a NodeSet and checking for duplicates for each
+      # sibling while taking a snapshot. The tree already owns unique nodes.
+      def xpath_children
+        @nodes.select { |node| node.element? }
+      end
+    end
+
+    class XPathContext
+      def initialize(node)
+        @node = node
+      end
+
+      def register_ns(prefix, href)
+        raise NotImplementedError, "XPath namespaces are not supported"
+      end
+
+      def register_variable(name, value)
+        raise NotImplementedError, "XPath variables are not supported"
+      end
+
+      def evaluate(path, handler = nil)
+        raise NotImplementedError, "XPath handlers are not supported" if handler
+        # Compile the entire expression before inspecting the tree. A union
+        # uses a single snapshot and combines flags in document order.
+        paths = compile_path(path)
+        root = paths[0][0] ? @node.document : @node
+        nodes, parents = snapshot(root)
+        selected = Array.new(nodes.length, false)
+        paths.each do |_absolute, steps|
+          sources = Array.new(nodes.length, false)
+          sources[0] = true
+          steps.each do |deep, name, filters|
+            tests = nodes.map do |node|
+              node.element? && (name == "*" || name == node.name) && matches_fields(node, filters)
+            end
+            sources = RattleNokogiri::Native.axis(parents, sources, tests, deep)
+          end
+          sources.each_with_index { |hit, i| selected[i] = true if hit }
+        end
+        result = []
+        nodes.each_with_index { |node, i| result << node if selected[i] }
+        NodeSet.new(@node.document, result)
+      end
+
+      private
+
+      def snapshot(root)
+        nodes = []
+        parents = []
+        pending = [[root, 0]]
+        until pending.empty?
+          node, parent = pending.pop
+          raise ArgumentError, "XPath tree too large" if nodes.length >= 65536
+          if node.element? && (!node.namespace_definitions.empty? || node.namespace)
+            raise NotImplementedError, "XPath namespaces are not supported"
+          end
+          index = nodes.length
+          nodes << node
+          parents << parent
+          node.send(:xpath_children).reverse_each { |child| pending << [child, index] }
+        end
+        [nodes, parents]
+      end
+
+      def matches_fields(node, filters)
+        filters.each do |op, key, expected|
+          value = node[key]
+          return false if value.nil?
+          return false if op == :equal && value != expected
+          return false if op == :word && !value.split(/[ \t\r\n]+/).include?(expected)
+        end
+        true
+      end
+
+      def invalid_path
+        raise Nokogiri::XML::XPath::SyntaxError, "invalid or unsupported XPath"
+      end
+
+      def compile_path(path)
+        input = StringScanner.new(path)
+        branches = []
+        loop do
+          input.scan(/[ \t\r\n]+/)
+          relative = input.scan(".")
+          slash = input.scan(/\/\/?/)
+          invalid_path if relative && !slash
+          absolute = !relative && !slash.nil?
+          steps = []
+          loop do
+            input.scan(/[ \t\r\n]+/)
+            name = input.scan("*") || input.scan(/[A-Za-z_][A-Za-z0-9_.-]*/)
+            invalid_path unless name
+            filters = []
+            while input.scan(/[ \t\r\n]*\[/)
+              filters << predicate(input)
+              while input.scan(/[ \t\r\n]+and[ \t\r\n]+/)
+                filters << predicate(input)
+              end
+              invalid_path unless input.scan(/[ \t\r\n]*\]/)
+            end
+            steps << [slash == "//", name, filters]
+            input.scan(/[ \t\r\n]+/)
+            slash = input.scan(/\/\/?/)
+            break unless slash
+          end
+          invalid_path if !branches.empty? && absolute != branches[0][0]
+          branches << [absolute, steps]
+          break unless input.scan("|")
+        end
+        invalid_path unless input.eos?
+        branches
+      end
+
+      def predicate(input)
+        input.scan(/[ \t\r\n]+/)
+        # The gem emits this exact XPath 1.0 idiom for a CSS class when
+        # uses_libxml? is false. No general function evaluation is exposed.
+        if input.scan("contains(concat(' ',normalize-space(@class),' '),' ")
+          word = input.scan(/[A-Za-z0-9_-]+/)
+          invalid_path unless word && input.scan(" ')")
+          return [:word, "class", word]
+        end
+        invalid_path unless input.scan("@")
+        key = input.scan(/[A-Za-z_][A-Za-z0-9_.-]*/)
+        invalid_path unless key
+        return [:present, key, nil] unless input.scan(/[ \t\r\n]*=[ \t\r\n]*/)
+        literal = input.scan(/'[^']*'/) || input.scan(/"[^"]*"/)
+        invalid_path unless literal
+        [:equal, key, literal[1...-1]]
+      end
+    end
+  end
+end

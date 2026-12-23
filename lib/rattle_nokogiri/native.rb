@@ -15,19 +15,21 @@ module RattleNokogiri
       raise ArgumentError, "invalid parents" unless rn_axis(input, n, deep ? 1 : 0, output, n) == n
       output.bytes.map! { |b| b == 1 }
     end
-  end
-end
 
-module RattleNokogiri
-  module Native
     extern "size_t rn_html(void*, size_t, void*, size_t)"
 
-    def self.tape(source)
+    extern "size_t rn_xml(void*, size_t, void*, size_t)"
+
+    def self.tape(source, html: true)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
       input = source.b
       output = "\0".b * (input.bytesize * 4 + 32)
-      size = rn_html(input, input.bytesize, output, output.bytesize)
-      raise ArgumentError, "unsupported HTML fragment" if size.zero?
+      size = if html
+        rn_html(input, input.bytesize, output, output.bytesize)
+      else
+        rn_xml(input, input.bytesize, output, output.bytesize)
+      end
+      raise ArgumentError, "invalid or unsupported markup" if size.zero?
       output.byteslice(0, size - 1).force_encoding("UTF-8")
     end
   end

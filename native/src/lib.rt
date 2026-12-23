@@ -51,3 +51,14 @@ pub extern "C" fn rn_html(input: &[u8], output: &mut [u8]) -> usize {
         None => 0,
     }
 }
+
+mod reader;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_xml(input: &[u8], output: &mut [u8]) -> usize {
+    if input.len() > 1048576 { return 0; }
+    match reader::parse(input) {
+        Some(tape) => deliver(tape, output),
+        None => 0,
+    }
+}

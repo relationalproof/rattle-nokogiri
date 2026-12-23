@@ -1,0 +1,51 @@
+//! Retain lexical empty tags for XML::Reader. Use the same tag, text and
+//! attribute scanners as RattleXML. Validate the complete document first.
+use super::{event, field};
+use xml::{ContentKind, TagKind};
+
+pub fn parse(input: &[u8]) -> Option<Vec<u8>> {
+    if !xml::is_document(input) { return None; }
+    let mut rest = input.strip_prefix(b"\xef\xbb\xbf").unwrap_or(input);
+    if rest.starts_with(b"<?xml") && rest.len() > 5 && rest[5].is_ascii_whitespace() {
+        rest = &rest[rest.windows(2).position(|s| s == b"?>")? + 2..];
+    }
+    let mut depth = 0usize;
+    let mut budget = 65536usize;
+    let mut tape = Vec::new();
+    while !rest.is_empty() {
+        if budget == 0 { return None; }
+        budget -= 1;
+        if rest.starts_with(b"<") && !rest.starts_with(b"<!") {
+            let (kind, key, fields, next) = xml::split_tag_with_attributes(rest)?;
+            if fields.len() > budget { return None; }
+            budget -= fields.len();
+            match kind {
+                TagKind::End => {
+                    depth = depth.checked_sub(1)?;
+                    event(&mut tape, 15, b"");
+                }
+                TagKind::Start | TagKind::Empty => {
+                    if depth >= 128 { return None; }
+                    let empty = matches!(kind, TagKind::Empty);
+                    if !empty { depth += 1; }
+                    event(&mut tape, if empty { 16 } else { 1 }, key);
+                    for (k, v) in fields {
+                        field(&mut tape, &k);
+                        field(&mut tape, &v);
+                    }
+                    tape.push(0);
+                }
+            }
+            rest = next;
+        } else {
+            let (kind, text, next) = xml::split_content(rest)?;
+            match kind {
+                ContentKind::Text => if depth != 0 { event(&mut tape, 3, &text); },
+                ContentKind::CData => event(&mut tape, 4, &text),
+                ContentKind::Comment => event(&mut tape, 8, &text),
+            }
+            rest = next;
+        }
+    }
+    Some(tape)
+}

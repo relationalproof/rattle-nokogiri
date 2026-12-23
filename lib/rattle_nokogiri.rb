@@ -1,0 +1,18 @@
+# Opt in before requiring Nokogiri. Only replace the extension loader.
+raise LoadError, "load rattle_nokogiri before nokogiri" if defined?(Nokogiri)
+gem "nokogiri", "= 1.19.7"
+spec = Gem.loaded_specs.fetch("nokogiri")
+extension = File.join(spec.full_gem_path, "lib/nokogiri/extension.rb")
+raise LoadError, "unknown Nokogiri layout" unless File.file?(extension)
+
+require "strscan"
+require "stringio"
+require_relative "rattle_nokogiri/native"
+require_relative "rattle_nokogiri/events"
+require_relative "nokogiri/encoding"
+require_relative "nokogiri/tree"
+require_relative "nokogiri/reader"
+require_relative "nokogiri/entities"
+require_relative "nokogiri/xpath"
+$LOADED_FEATURES << extension
+require "nokogiri"
