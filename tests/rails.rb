@@ -142,3 +142,13 @@ union.scrub!(Loofah::Scrubber.new do |node|
 end)
 puts [visits, left.size, right.size, union.size, union.first.equal?(items[8])].inspect
 puts [(items[0, 0] | left).map(&:text), (right | right).length].inspect
+
+# Editing during a scrub must detach the child list even on decorated nodes.
+fragment = Loofah.html4_fragment("<p><i>one</i><b>two</b></p>")
+parent = fragment.children.first
+before = parent.children
+fragment.scrub!(Loofah::Scrubber.new do |node|
+  node.unlink if node.name == "i"
+  Loofah::Scrubber::CONTINUE
+end)
+puts [before.map(&:text), parent.children.map(&:text), before.last.equal?(parent.children.first)].inspect

@@ -55,7 +55,7 @@ module Nokogiri
 
       def children
         return NodeSet.from_snapshot(document, NO_CHILDREN) if @value && !@nodes
-        NodeSet.from_snapshot(document, child_list.freeze)
+        NodeSet.from_snapshot(document, (@nodes || child_list).freeze)
       end
 
       def element_children
@@ -216,7 +216,7 @@ module Nokogiri
       # Both sides of a children snapshot copy on the first mutation.
       # Read-only scrubber visits need no duplicate arrays.
       def writable_children
-        list = child_list
+        list = @nodes || child_list
         list.frozen? ? (@nodes = list.dup) : list
       end
 
