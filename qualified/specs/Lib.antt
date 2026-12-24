@@ -1,3 +1,5 @@
+from RattleGenerated.Prelude use ◌++◌, ◌+◌
+from Rattle.xml.specs use NsAttrs, NsRow
 from Rattle.core.specs.Numbers.Bits use little_endian
 from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, eqb, ◌&&◌, ◌||◌
@@ -22,3 +24,24 @@ attribute uri local value wanted key expected present =
 
 abbrev pub word : ℕ → List ℕ
 word index = little_endian 4 index
+
+abbrev pub field : List ℕ → List ℕ
+field xs = xs ++ [ 0 ]
+
+abbrev pub uri_field : Option (List ℕ) → List ℕ
+uri_field None = [ 0 ]
+uri_field (Some uri) = field uri
+
+abbrev pub fields : NsAttrs → List ℕ
+fields [] = []
+fields (a ∷ rest) = field a.1 ++ uri_field a.0 ++ field a.2 ++ fields rest
+
+abbrev pub entry : ℕ → NsRow → List ℕ
+entry i row = elim row.2 [
+  | None ↦ []
+  | Some uri ↦ word i ++ field uri ++ field row.3 ++ fields row.4 ++ [ 0 ]
+]
+
+abbrev pub index : ℕ → NsNodes → List ℕ
+index _ [] = []
+index i (row ∷ rest) = entry i row ++ index (i + 1) rest

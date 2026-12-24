@@ -24,3 +24,16 @@ fn index_word() {
     super::append_word(&mut v, 0x04030201);
     assert_eq!(v.as_slice(), &[9, 1, 2, 3, 4]);
 }
+
+#[test]
+fn bounded_index() {
+    let rows = xml::parse_dom_ns(b"<r xmlns:p='u'>a<p:i k='v'/></r>").unwrap();
+    let mut out = Vec::new();
+    out.push(5);
+    let expected = b"\x05\x02\0\0\0u\0i\0k\0\0v\0\0";
+    assert!(super::append_index(&mut out, rows.as_slice(), expected.len()));
+    assert_eq!(out.as_slice(), expected);
+    let mut short = Vec::new();
+    short.push(5);
+    assert!(!super::append_index(&mut short, rows.as_slice(), expected.len() - 1));
+}

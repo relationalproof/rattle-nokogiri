@@ -80,23 +80,9 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8]) -> Option<usize> {
 /// including text and comments, just like the Ruby wrapper table.
 pub fn index(rows: &xml::NsNodes, tape: &mut Vec<u8>, capacity: usize) {
     let base = tape.len();
-    if base + 5 > capacity { return; }
-    for (i, row) in rows.iter().enumerate() {
-        let Some(uri) = &row.2 else { continue };
-        qualified::append_word(tape, i as u32);
-        super::field(tape, uri);
-        super::field(tape, &row.3);
-        for (ns, key, value) in &row.4 {
-            super::field(tape, key);
-            super::field(tape, ns.as_deref().unwrap_or(b""));
-            super::field(tape, value);
-            if tape.len() + 5 > capacity { break; }
-        }
-        tape.push(0);
-        if tape.len() + 5 > capacity {
-            tape.truncate(base);
-            return;
-        }
+    if capacity < 5 || !qualified::append_index(tape, rows.as_slice(), capacity - 5) {
+        tape.truncate(base);
+        return;
     }
     qualified::append_word(tape, base as u32);
     tape.push(255);
