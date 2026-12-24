@@ -107,3 +107,23 @@ rejects { node.to_html }
 comment = Nokogiri::XML::Comment.new(node.document, "bad--comment")
 rejects { comment.to_html }
 puts "unsupported document subclasses, qualified reader events and invalid HTML output"
+
+# An edited tree can exceed the parser budget. Include the document and root
+# in the count, then exceed the snapshot limit by one node.
+doc = Nokogiri.XML("<r/>")
+root = doc.root
+65_534.times { root.add_child(Nokogiri::XML::Node.new("a", doc)) }
+raise unless doc.xpath("//a[1]").length == 1
+root.add_child(Nokogiri::XML::Node.new("a", doc))
+begin
+  doc.xpath("//a[1]")
+  raise "accepted oversized XPath snapshot"
+rescue ArgumentError => e
+  raise unless e.message == "XPath tree too large"
+end
+puts "XPath snapshot bounds apply after edits"
+
+# Re-entry must fail before any extension or API definitions are replaced.
+rejects(LoadError) { load File.expand_path("../lib/rattle_nokogiri.rb", __dir__) }
+raise if Nokogiri.uses_libxml?
+puts "adapter refuses to load over an initialized Nokogiri"

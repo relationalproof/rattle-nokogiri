@@ -1,5 +1,6 @@
 require "nokogiri"
 [
+  "<html><head><meta name='author' content='test'></head><body></body></html>",
   "<html><head></head><body></body></html>",
   "<html><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8'></head><body></body></html>",
   "<!DOCTYPE html><html><head><title>Demo &amp; Test</title></head><body><p>x</p></body></html>",

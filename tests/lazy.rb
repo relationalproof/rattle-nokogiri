@@ -489,3 +489,11 @@ puts "packed path, direct scan and lazy children share wrappers across edits"
   end
 end
 puts "only contiguous sibling snapshots can supply all children"
+
+doc = Nokogiri.XML("<r><a/><b/></r>")
+item = doc.root.element_children.first
+item.replace(item)
+item.add_previous_sibling(item)
+item.add_next_sibling(item)
+raise unless doc.root.children.map(&:name) == %w[a b] && item.parent.equal?(doc.root)
+puts "self-replacement and self-insertion leave both siblings attached"
