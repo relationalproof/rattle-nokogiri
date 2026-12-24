@@ -97,8 +97,8 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Batched catalog | 15,166 | 15,166 | 18,000 |
 | Feed | 5,079 | 5,079 | 5,500 |
 | Batched feed | 3,589 | 3,589 | 4,000 |
-| Drawing | 2,163 | 2,163 | 2,500 |
-| Article | 43,256 | 42,655 | 44,000 |
+| Drawing | 2,163 | 1,656 | 1,900 |
+| Article | 43,256 | 41,575 | 42,500 |
 
 These counts exclude native allocations. The baseline comes from the
 [previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51533615576).
@@ -106,9 +106,10 @@ These counts exclude native allocations. The baseline comes from the
 ## Locating the cost of a query
 
 Run `ruby bench/stages.rb` for cumulative SVG and RSS costs on the Rattle
-adapter. Each stage starts from the same frozen input and parses a fresh
+adapter. Each SVG or RSS stage starts from the same frozen input and parses a fresh
 document. The first SVG measurement stops after the native tape is built.
 The selection stages include parsing. The full cases also read fields.
+The final mixed-subtree stage times repeated reads of a pre-parsed root with 256 groups of text, comments, elements and CDATA.
 The script reports the median of seven batches of 100 operations and the
 Ruby object count in that batch. Independent samples can fluctuate, so the
 stage differences are estimates. The end-to-end comparison above checks

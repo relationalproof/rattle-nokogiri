@@ -75,6 +75,7 @@ For namespaced XML, Rattle resolves names before returning the document.
 Ruby creates top-level wrappers immediately and materializes descendants
 on demand. A four-byte offset per row maps index hits to records. Reading
 a qualified attribute uses the scope captured when wrapping its owner.
+Only matching attribute wrappers are built for namespace lookups. Each arena caches up to 128 lexical names and resolves prefixes against the current element.
 If only the root declares namespaces and no descendant element has a
 prefix, descendants inherit the root's bindings and defer name and
 attribute decoding. Prefixed attributes can still use those bindings.
@@ -99,6 +100,7 @@ existing output buffer, uncached searches reparse a frozen source snapshot.
 On an unchanged, undecorated XML document without namespaces, NodeSet text
 reads can join ordered, disjoint element ranges in one native call. Overlapping
 or reordered sets use the gem's iteration order and preserve repeated text.
+Individual mixed-content reads also use the native walker for ranges of at least 4 KiB when there are no decorators or edits inside the range.
 
 The adapter also provides `NodeSet#element_text_rows` for feeds and tables.
 Each row contains the descendant text of each direct element child, in order.
