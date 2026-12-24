@@ -25,7 +25,7 @@ git -C rattle checkout --detach 7c0765227a32f948c446ee9b950e872c74937faf
 git clone --recurse-submodules https://github.com/relationalproof/rattle-nokogiri.git
 cd rattle-nokogiri
 # Install the pinned compiler as ../rattle/rattle/build/rattle following the workflow.
-gem install nokogiri:1.19.7 loofah:2.25.3 rails-html-sanitizer:1.7.2 --no-document
+gem install nokogiri:1.19.7 loofah:2.25.3 rails-html-sanitizer:1.7.2 railties:8.1.4.1 --no-document
 BAZEL=bazel ./verify.sh
 ```
 
@@ -52,7 +52,7 @@ This repository targets CRuby directly. It requires no RattleRuby VM changes.
 | Area | Implemented here | Current limits |
 | --- | --- | --- |
 | HTML4 | Documents, fragments, implied wrappers, common void tags, quoted and unquoted attributes, entities, comments, textarea, script and style text, simple optional end tags, UTF-8 HTML output | Partial recovery and formatting. No HTML5, foreign-content parsing or context fragments. Unterminated script and style content is rejected. |
-| Rails | Real Loofah HTML4 fragments, Rails full and safe-list scrubbers, custom tag and attribute lists in fixtures | No production sanitizer guarantee. No full application boot in this suite. |
+| Rails | Real Loofah HTML4 fragments, Rails full and safe-list scrubbers, custom tag and attribute lists in fixtures | No production sanitizer guarantee. A [minimal Rails app](tests/rails_app.rb) exercises routing, controllers, ERB and HTML4 helpers without a database or network listener. |
 | XML | [RattleXML](https://github.com/relationalproof/rattle-xml) DOM, elements, text, comments, CDATA, attributes, namespace declarations and prefix shadowing | No DTD, processing instructions, XML output, general recovery, transcoding or cross-document moves. Reader buffers all events and rejects namespaces. |
 | Queries | CSS and XPath element paths, children and descendants, union within a common scope, attribute tests, class and ID, selected string and sibling predicates, numeric positions and last(), prefix bindings | ASCII query names and a subset of XPath functions. No variables, user handlers or arbitrary XPath expressions. |
 

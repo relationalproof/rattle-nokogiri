@@ -58,6 +58,7 @@ jobs:
           gem install nokogiri -v "$NOKOGIRI_VERSION" --no-document
           gem install loofah -v 2.25.3 --no-document
           gem install rails-html-sanitizer -v 1.7.2 --no-document
+          gem install railties -v 8.1.4.1 --no-document --conservative
           ruby -rnokogiri -e 'abort unless Nokogiri::VERSION == ENV.fetch("NOKOGIRI_VERSION")'
 
       - name: Download and verify the pinned Linux Rattle compiler
