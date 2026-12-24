@@ -14,3 +14,12 @@ full = Rails::HTML4::FullSanitizer.new
   puts full.sanitize(s).inspect
 end
 puts Loofah.html4_fragment("<p><b>one</b> two</p>").scrub!(:strip).to_s
+
+fragment = Loofah.html4_fragment("<b data-x='1'>a</b><i>文</i><!--ok-->")
+italic = fragment.at_css("i")
+puts italic.attribute_nodes.empty?
+italic["title"] = "a & b"
+puts fragment.to_html
+text = italic.children.first
+puts text.children.respond_to?(:scrub!)
+puts text.children.empty?

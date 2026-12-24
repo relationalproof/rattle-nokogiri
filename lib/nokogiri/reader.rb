@@ -22,6 +22,9 @@ module Nokogiri
     end
 
     class Node
+      EVENT_PREFIX = {1 => "\1", 3 => "\3", 4 => "\4", 8 => "\10"}.freeze
+      private_constant :EVENT_PREFIX
+
       # Both parsers emit preorder rows. The Reader uses a different path
       # because an event cursor must also retain lexical empty tags.
       private def unpack_tree(tape, html:)
@@ -37,10 +40,12 @@ module Nokogiri
             parent = parent.parent
             next
           end
-          value = field.byteslice(1, field.bytesize - 1)
+          # split owns each field. Strip the event code in place.
+          value = field
+          value.delete_prefix!(EVENT_PREFIX.fetch(kind))
           case kind
           when 1
-            attrs = {}
+            attrs = (namespaces || !fields[i].empty?) ? {} : nil
             until (name = fields[i]).empty?
               attrs[name] ||= html ? RattleNokogiri::HTML.decode(fields[i + 1]) : fields[i + 1]
               i += 2

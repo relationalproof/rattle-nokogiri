@@ -41,7 +41,11 @@ module Nokogiri
         object_id
       end
 
+      NO_CHILDREN = [].freeze
+      private_constant :NO_CHILDREN
+
       def children
+        return NodeSet.new(document, NO_CHILDREN) if @value && !@nodes
         NodeSet.from_unique(document, child_list)
       end
 
@@ -199,7 +203,7 @@ module Nokogiri
 
       def sibling(offset)
         return unless @parent
-        list = @parent.children.to_a
+        list = @parent.send(:child_list)
         index = list.index(self) + offset
         list[index] if index >= 0
       end
