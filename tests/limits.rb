@@ -50,3 +50,9 @@ begin
   raise "accepted over-budget catalog"
 rescue Nokogiri::XML::SyntaxError
 end
+
+html = Nokogiri::HTML4.fragment("<p id='x'>text</p>")
+paragraph = html.children.first
+paragraph.add_child(Nokogiri::XML::CDATA.new(html.document, "<unsafe>"))
+rejects { html.to_html }
+rejects(NotImplementedError) { RattleNokogiri::HTML.write(+"", paragraph.attribute("id")) }
