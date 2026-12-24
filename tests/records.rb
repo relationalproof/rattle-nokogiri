@@ -1,0 +1,72 @@
+# Check native bytes against the tree that generated the XML. Walk that
+# tree to advance the cursor, never seek to an offset under test.
+require_relative "../lib/rattle_nokogiri/native"
+Native = RattleNokogiri::Native
+
+def tree(rng, depth)
+  name = %w[a b c].sample(random: rng)
+  attrs = {}
+  attrs["id"] = ["", "é", "7"].sample(random: rng) if rng.rand(2).zero?
+  attrs["class"] = ["hi", "this", "x  hi y", "hi hi"].sample(random: rng)
+  children = Array.new(rng.rand(1..3)) { tree(rng, depth - 1) } unless depth == 1
+  [1, name, attrs, children || [[3, "字", {}, []], [8, "ok", {}, []], [4, "x<y", {}, []]]]
+end
+
+def markup(node)
+  kind, data, attrs, children = node
+  case kind
+  when 1
+    fields = attrs.map { |k, v| " #{k}='#{v}'" }.join
+    "<#{data}#{fields}>#{children.map { |child| markup(child) }.join}</#{data}>"
+  when 3 then data
+  when 4 then "<![CDATA[#{data}]]>"
+  when 8 then "<!--#{data}-->"
+  end
+end
+
+def check(bytes, cursor, parent, node, elements)
+  kind, data, attrs, children = node
+  start = cursor
+  tag, owner, limit = bytes.unpack("CVV", offset: start)
+  raise "wrong type or owner" unless tag == kind && owner == parent
+  cursor += 9
+  payload = data + "\0"
+  if kind == 1
+    first = bytes.unpack1("V", offset: cursor)
+    cursor += 4
+    attrs.each { |k, v| payload << k << "\0" << v << "\0" }
+    payload << "\0"
+    elements[start] = [data, attrs]
+    raise "wrong first child" unless cursor + payload.bytesize == first
+  end
+  raise "payload" unless bytes.byteslice(cursor, payload.bytesize) == payload.b
+  cursor += payload.bytesize
+  children.each { |child| cursor = check(bytes, cursor, start, child, elements) }
+  raise "wrong subtree end" unless cursor == limit
+  cursor
+end
+
+rng = Random.new(983)
+queries = [["*", "", "", 0], ["b", "", "", 0], ["*", "id", "", 1],
+           ["a", "id", "", 2], ["*", "id", "é", 2], ["*", "class", "hi", 3]]
+128.times do |i|
+  root = i.zero? ? [1, "empty", {}, []] : tree(rng, 1 + rng.rand(5))
+  bytes = Native.tape(markup(root), document: true)
+  elements = {}
+  raise unless bytes.frozen? && bytes.getbyte(0).zero?
+  raise unless check(bytes, 1, 0, root, elements) == bytes.bytesize
+  queries.each do |name, key, value, mode|
+    expected = elements.filter_map do |start, (tag, attrs)|
+      next unless name == "*" || tag == name
+      hit = case mode
+            when 0 then true
+            when 1 then attrs.key?(key)
+            when 2 then attrs[key] == value
+            when 3 then attrs[key]&.split&.include?(value)
+            end
+      start if hit
+    end
+    raise "query #{i} #{name} #{mode}" unless Native.find(bytes, name, key, value, mode) == expected
+  end
+end
+puts "128 DOM layouts and #{128 * queries.length} direct offset queries"
