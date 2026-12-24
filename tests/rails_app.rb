@@ -17,6 +17,22 @@ Dir.mktmpdir do |root|
   FixtureApp.initialize!
 
   class PagesController < ActionController::Base
+    def preview
+      cleaner = Loofah::Scrubber.new(direction: :bottom_up) do |node|
+        if node.element?
+          node.attribute_nodes.each { |attr| attr.remove unless attr.name == "title" }
+          node.remove if node.name == "aside"
+        end
+        Loofah::Scrubber::CONTINUE
+      end
+      render inline: <<~ERB, locals: {body: params.fetch(:body), cleaner: cleaner}
+        <% cleaned = sanitize(body, scrubber: cleaner) %>
+        <%= content_tag(:section, cleaned, class: "preview") %>
+        <%= link_to(strip_tags(body), "/page") %>
+        <%= cleaned.html_safe? %>
+      ERB
+    end
+
     def show
       render inline: <<~ERB, locals: {body: params.fetch(:body)}
         <article><%= sanitize(body, tags: %w[p a b], attributes: %w[href]) %></article>
@@ -27,12 +43,23 @@ Dir.mktmpdir do |root|
     end
   end
 
-  FixtureApp.routes.draw { get "/page", to: "pages#show" }
+  FixtureApp.routes.draw do
+    get "/page", to: "pages#show"
+    get "/preview", to: "pages#preview"
+  end
   client = Rack::MockRequest.new(FixtureApp)
   ["<p title='x'>茶 &amp; 水 <b>文</b></p>", "<a href='/page'>go</a> <i>now</i>", "", "plain"].each do |body|
     response = client.get("/page", params: {body: body})
     raise "unexpected status #{response.status}" unless response.status == 200
     raise unless response.media_type == "text/html"
+    puts response.body
+  end
+
+  inputs = ["<p class='body' title='茶 &amp; 水'>文<b>字</b></p><aside>note</aside>",
+            "<b id='x'>A &amp; B</b>", "plain", ""]
+  (inputs + [inputs.first]).each do |body|
+    response = client.get("/preview", params: {body: body})
+    raise "unexpected preview response" unless response.status == 200 && response.media_type == "text/html"
     puts response.body
   end
 end
