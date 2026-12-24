@@ -29,11 +29,10 @@ module Nokogiri
     class XPathContext
       def initialize(node)
         @node = node
-        @bindings = {}
       end
 
       def register_ns(prefix, href)
-        @bindings[prefix.to_s] = href.to_s.dup.freeze
+        (@bindings ||= {})[prefix.to_s] = href.to_s.dup.freeze
       end
 
       def register_variable(name, value)
@@ -44,11 +43,13 @@ module Nokogiri
         raise NotImplementedError, "XPath handlers are not supported" if handler
         doc = @node.document
         cache = doc.send(:query_cache)
-        key = [@node, path.dup.freeze, @bindings.dup.freeze]
+        key = [@node, path, @bindings]
         unless (result = cache[key])
           result = select_path(path, cache)
           if path.bytesize <= 4096
             cache.shift while cache.length >= 8
+            key[1] = path.dup.freeze
+            key[2] = @bindings.dup.freeze if @bindings
             cache[key] = result
           end
         end
@@ -192,7 +193,7 @@ module Nokogiri
         head = input.scan(/[A-Za-z_][A-Za-z0-9_.-]*/)
         return head unless input.scan(":")
         prefix = head || "xmlns"
-        uri = prefix == "xml" ? "http://www.w3.org/XML/1998/namespace" : @bindings[prefix]
+        uri = prefix == "xml" ? "http://www.w3.org/XML/1998/namespace" : @bindings&.[](prefix)
         local = (element && input.scan("*")) || input.scan(/[A-Za-z_][A-Za-z0-9_.-]*/)
         invalid_path unless uri && local
         [uri, local]
