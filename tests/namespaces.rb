@@ -88,3 +88,13 @@ puts [doc.root.namespace.href, a.namespace, b.namespace.href, a.attribute_with_n
       b.attribute_with_ns("k", "urn:p").value].inspect
 b.unlink
 puts [b.namespace.href, b.attribute_with_ns("k", "urn:p").namespace.href, b.parent].inspect
+
+doc = Nokogiri.XML("<r xmlns:x='urn:x'><a x:k='1'/><a x:k='2' foo='3'/></r>")
+observed = []
+decorator = Module.new
+decorator.define_singleton_method(:extended) do |node|
+  observed << [node.name, node.namespace&.href, node.value, node.parent.name]
+end
+doc.decorators(Nokogiri::XML::Attr) << decorator
+doc.root.element_children.each { |n| n.attribute_with_ns("k", "urn:x") }
+p observed

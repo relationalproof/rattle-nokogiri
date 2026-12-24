@@ -374,12 +374,10 @@ module Nokogiri
     class Attr < Node
       private def setup_attribute(owner, key, value, local, namespace)
         @value_source = owner.instance_variable_get(:@storage) if value.is_a?(Integer)
-        setup_parsed(owner, key, ATTRIBUTE_NODE, value, nil)
+        # setup_parsed invokes document decorators, which can read the Attr.
         @qualified_key = key
-        if namespace
-          @node_name = local
-          @namespace = namespace
-        end
+        @namespace = namespace if namespace
+        setup_parsed(owner, local || key, ATTRIBUTE_NODE, value, nil)
       end
 
       def content
