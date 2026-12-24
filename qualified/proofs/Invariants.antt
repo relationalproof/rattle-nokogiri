@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.qualified.crate.given use search-given, append_hit-given, match_row-given, field-given, append_attrs-given, append_index-given, same_shape-given, candidate-given, copy_bytes-given, copy_fields-given
+from Rattle.qualified.crate.given use search-given, append_hit-given, match_row-given, field-given, append_attrs-given, append_index-given, same_shape-given, candidate-given, copy_bytes-given, copy_fields-given, sample_table-given
 from RattleGenerated.Prelude use ◌<◌, ◌++◌, ◌≡◌, ◌+◌, length, ◌≤◌, true
 use Rattle.qualified.specs as specs
 
@@ -61,4 +61,10 @@ copy_bytes = record {
 abbrev pub copy_fields {𝓁} : copy_fields-given {𝓁, _}
 copy_fields = record {
   loop-attr = λ now. now.fields ++ now.attr-iterator ≡ now.input.now;
+}
+
+abbrev pub sample_table {𝓁} : sample_table-given {𝓁, _}
+sample_table = record {
+  loop-row = λ now. (length now.ids + length now.row-iterator ≡ length now.input.now + 1) ×
+    specs.Table now.root.now now.input.now now.row-iterator now.samples now.ids;
 }

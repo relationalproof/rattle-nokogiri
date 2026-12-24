@@ -31,7 +31,7 @@ def check(pkg, crate, mutations):
                 raise SystemExit(f"mutation site changed: {before}")
             path.write_text(original.replace(before, after))
             result = build()
-            constructor_types = {"emit": "Ordered", "opened": "Prefix", "leaf": "Step"}
+            constructor_types = {"emit": "Ordered", "opened": "Prefix", "leaf": "Step", "add_row": "Table"}
             if goal in constructor_types:
                 # A hand-written proof fails at the corresponding constructor.
                 rejected = (f"error: this `{goal}` lands at index" in result.stdout
@@ -87,6 +87,8 @@ check("records", "records", [
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
 check("qualified", "qualified", [
+    ("ids.push(id);", "ids.push(0);", "sample_table", "add_row"),
+    ("else { Some(0) }", "else { Some(1) }", "observe", "returns"),
     ("if id > 16", "if id >= 16", "intern", "returns"),
     ("copy_bytes(attr.1.as_slice())", "copy_bytes(attr.0.as_slice())", "copy_fields"),
     ("return slot;", "return 0;", "candidate", "returns"),

@@ -1,7 +1,7 @@
 from Rattle.records.specs use Pair, Field
 from RattleGenerated.Prelude use take, drop, length, cond, ◌≢◌
 from RattleGenerated.Prelude use ◌++◌, ◌+◌
-from Rattle.xml.specs use NsAttrs, NsRow, Fields, Nodes, Row
+from Rattle.xml.specs use NsAttrs, NsRow, Fields, Nodes, Row, element_kind
 from Rattle.core.specs.Numbers.Bits use little_endian
 from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, eqb, ltb, ◌&&◌, ◌||◌
@@ -117,3 +117,13 @@ insertion samples row id =
 abbrev pub intern : Nodes → Row → (Nodes × Option ℕ)
 intern [] _ = ([], None)
 intern (root ∷ rest) row = insertion (root ∷ rest) row (1 + candidate 0 rest row)
+
+abbrev pub observe : Nodes → Row → (Nodes × Option ℕ)
+observe samples row = cond (element_kind row.0) (intern samples row) (samples, Some 0)
+
+pub data Table (root : Row) (input : Nodes) : Nodes → Nodes → List ℕ → Type 0 where
+  start_table : Table root input input [ (Element, None, root.2, root.3) ] [ 0 ]
+  add_row : (row : Row) (rest before after : Nodes) (ids : List ℕ) (id : ℕ) →
+    Table root input (row ∷ rest) before ids →
+    (after, Some id) ≡ observe before row →
+    Table root input rest after (ids ++ [ id ])

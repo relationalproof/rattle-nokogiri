@@ -6,7 +6,7 @@ from std.List use append-nil, append_assoc
 from RattleGenerated.Prelude use Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
 from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs, Fields
 from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
-from Rattle.qualified.specs use accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry
+from Rattle.qualified.specs use accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry, start_table, add_row
 use Rattle.qualified.crate.needs as needs
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
@@ -83,3 +83,18 @@ pub same_entry : (i : ℕ) (parent : Option ℕ) (uri : Option (List ℕ)) (tag 
   (xs : NsAttrs) (ys : Fields) (zs : NsAttrs) → Aligned xs ys zs →
   entry i (Element, parent, uri, tag, rebound xs ys) ≡ entry i (Element, parent, uri, tag, zs)
 same_entry i parent uri tag xs ys zs h = rw (same_attrs xs ys zs h) (grind)
+
+pub sample_table-loop-row-init {𝓁} : needs.sample_table-loop-row-init-goal {𝓁}
+sample_table-loop-row-init known =
+  let rows : known.into_iter.result ≡ known.args.input.now = grind (auto) in
+  (grind (auto), rw (rows, known.push.ensures.value, known.push-2.ensures.value,
+    known.new-samples.ensures.value, known.with_capacity-ids.ensures.value,
+    known.copy_bytes.ensures.value, known.copy_fields.ensures.value,
+    known.as_slice.ensures.value, known.as_slice-2.ensures.value) start_table)
+
+pub sample_table-loop-row-preserved {𝓁} : needs.sample_table-loop-row-preserved-goal {𝓁}
+sample_table-loop-row-preserved known =
+  let rows : known.loop-row.row-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new = grind (auto) in
+  let step = rw known.in_ok-id.is at known.observe-id.ensures.value in
+  (grind (auto), rw known.push-3.ensures.value
+    (add_row _ _ _ _ _ _ (rw rows at known.loop-row.invariant.1) step))

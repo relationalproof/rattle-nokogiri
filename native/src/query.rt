@@ -203,18 +203,7 @@ pub enum Shared {
 /// Return None to use the ordinary resolver on more diverse documents.
 pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Shared> {
     if rows.len() < 32 || !matches!(rows[0].0, xml::NodeKind::Element) { return None; }
-    let mut samples = Vec::new();
-    let mut ids = Vec::with_capacity(rows.len());
-    samples.push((xml::NodeKind::Element, None, rows[0].2.clone(), rows[0].3.clone()));
-    ids.push(0);
-    for row in &rows[1..] {
-        if !matches!(row.0, xml::NodeKind::Element) {
-            ids.push(0);
-            continue;
-        }
-        let id = qualified::intern(&mut samples, row)?;
-        ids.push(id);
-    }
+    let (samples, ids) = qualified::sample_table(&rows[0], &rows[1..])?;
     let mut names = xml::resolve_namespaces(&samples)?;
     let mut index = Vec::with_capacity(capacity.min(rows.len() * 64));
     for (i, row) in rows.iter_mut().enumerate() {

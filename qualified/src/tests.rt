@@ -122,3 +122,15 @@ fn bounded_sample_table() {
     assert_eq!(super::intern(&mut samples, rows.get(3).unwrap()), Some(2));
     assert_eq!(samples.len(), 17);
 }
+
+#[test]
+fn sample_ordinals() {
+    let rows = xml::parse_dom(b"<r><a x='1'/><!--c--><b/><a x='2'/>z</r>").unwrap();
+    let (root, rest) = rows.as_slice().split_first().unwrap();
+    let (samples, ids) = super::sample_table(root, rest).unwrap();
+    assert_eq!(samples.len(), 3);
+    assert_eq!(ids.as_slice(), &[0, 1, 0, 2, 1, 0]);
+    let (single, first) = super::sample_table(root, &[]).unwrap();
+    assert_eq!(single.len(), 1);
+    assert_eq!(first.as_slice(), &[0]);
+}
