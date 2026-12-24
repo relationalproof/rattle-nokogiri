@@ -26,6 +26,7 @@ if ARGV.first == "worker"
   exit
 end
 
+budgets = {"catalog" => 70_000, "feed" => 12_000, "drawing" => 10_000, "article" => 50_000}
 runs = %w[original rattle].map do |backend|
   out, err, status = Open3.capture3(RbConfig.ruby, __FILE__, "worker", backend)
   abort err unless status.success?
@@ -35,6 +36,7 @@ puts "Synthetic workloads, median ms and Ruby objects (Nokogiri / Rattle)"
 runs.first.each do |kind, (bytes, (original, objects), control)|
   size, (current, allocations), result = runs.last.fetch(kind)
   abort "workload mismatch for #{kind}" unless bytes == size && control == result
+  abort "allocation regression for #{kind}: #{allocations}" if allocations > budgets.fetch(kind)
   printf "%-10s %7d bytes %8.2f / %8.2f ms %6.2fx %d / %d objects\n",
          kind, bytes, original, current, current / original, objects, allocations
 end

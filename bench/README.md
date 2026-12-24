@@ -63,8 +63,8 @@ or predict memory use on larger workloads.
 Run `ruby bench/workloads.rb` for four generated workloads. The runner
 compares complete results from separate processes and reports the median
 of five runs per backend after warmup. GC runs before each sample. Input
-generation is excluded. CI requires matching output and reports times
-without a speed threshold for these larger workloads.
+generation is excluded. CI requires matching output and checks Ruby allocation budgets. It reports
+times without a speed threshold for these larger workloads.
 
 | Input | Included operations |
 | --- | --- |
@@ -74,7 +74,19 @@ without a speed threshold for these larger workloads.
 | 120-paragraph HTML article | Run Rails HTML4 safe-list sanitization with tag and attribute restrictions |
 
 These synthetic examples include costs that the small benchmarks omit.
-The catalog forces full tree expansion after editing. SVG uses eager namespace
-resolution. All four took longer than upstream in local testing. The
+A catalog deletion materializes the affected sibling list. An uncached SVG
+query reparses the preserved source to resolve expanded names. All four
+took longer than upstream in local testing. The
 8,000-product catalog exceeds the combined node and attribute budget even
 though its input fits in 1 MiB. The limits suite checks its rejection.
+
+
+| Ruby objects per operation | Before (`aa5e0a9`) | Local measurement | CI maximum |
+| --- | ---: | ---: | ---: |
+| Catalog | 258,144 | 57,148 | 70,000 |
+| Feed | 31,159 | 8,580 | 12,000 |
+| Drawing | 17,542 | 7,671 | 10,000 |
+| Article | 51,179 | 47,339 | 50,000 |
+
+These counts exclude native allocations. The baseline comes from the
+[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51510548331).
