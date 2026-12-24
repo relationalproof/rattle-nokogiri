@@ -218,3 +218,14 @@ raise unless Native.ns_find(hits, query, 3, true) == [5, 19, 90]
   end
 end
 puts "qualified search rejects short destinations and malformed suffixes"
+
+# Qualifying an attribute does not require decoding the owner's local name.
+# A prefixed element or even a late nested declaration changes the scope flag.
+["<g p:id='a'/>", "<p:g/>", "<g xmlns:p='urn:b'/>"].each_with_index do |last, i|
+  source = "<r xmlns:p='urn:a'>#{'<g/>' * 40}#{last}</r>"
+  tape = Native.tape(source, document: true)
+  raise unless tape.getbyte(-1) == 255
+  base = tape.unpack1("V", offset: tape.bytesize - 5)
+  raise unless tape.getbyte(base - 1) == (i.zero? ? 253 : 254)
+end
+puts "scope flags distinguish attribute prefixes, element prefixes and late declarations"

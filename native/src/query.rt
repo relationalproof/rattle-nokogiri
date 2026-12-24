@@ -186,7 +186,7 @@ pub enum Shared {
     TooLarge,
 }
 
-/// Without descendant declarations, a tag and its ordered attribute keys
+/// Caller has excluded descendant declarations. In this scope, a tag and its ordered attribute keys
 /// determine all expanded names. Ask RattleXML to validate each combination
 /// once, including collisions after expansion and the reserved xml prefix.
 /// Return None to use the ordinary resolver on more diverse documents.
@@ -200,9 +200,6 @@ pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Shared> {
         if !matches!(row.0, xml::NodeKind::Element) {
             ids.push(0);
             continue;
-        }
-        if row.3.iter().any(|a| a.0 == b"xmlns" || a.0.starts_with(b"xmlns:")) {
-            return None;
         }
         let mut id = 1;
         while id < samples.len() {

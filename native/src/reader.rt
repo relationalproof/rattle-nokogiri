@@ -62,25 +62,32 @@ pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
         && (row.2.contains(&b':') || row.3.iter().any(|a| a.0 == b"xmlns" || a.0.contains(&b':'))));
     if !qualified {
         let capacity = input.len() + rows.len() * 14;
-        return super::arena::encode(rows, capacity, false);
+        return super::arena::encode(rows, capacity, None);
     }
-    {
-        for row in &rows {
-            for (key, uri) in &row.3 {
-                if (key == b"xmlns" || key.starts_with(b"xmlns:")) && uri.len() > 1024 {
-                    return None;
-                }
+    // Collect scope facts during the mandatory URI bound check. A prefixed
+    // element needs local name decoding even when the binding is inherited.
+    let mut nested = false;
+    let mut prefixed = false;
+    for row in &rows {
+        if !matches!(row.0, NodeKind::Element) { continue; }
+        if row.1.is_some() && row.2.contains(&b':') { prefixed = true; }
+        for (key, uri) in &row.3 {
+            if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                if uri.len() > 1024 { return None; }
+                if row.1.is_some() { nested = true; }
             }
         }
     }
+    let root_scope = Some(!nested && !prefixed);
     if capacity > 0 {
         let reserve = input.len() + rows.len() * 18;
-        if let Some(shared) = super::query::shared_index(&mut rows, capacity) {
+        let shared = if nested { None } else { super::query::shared_index(&mut rows, capacity) };
+        if let Some(shared) = shared {
             let super::query::Shared::Ready(index) = shared else {
-                return super::arena::encode(rows, reserve, true);
+                return super::arena::encode(rows, reserve, root_scope);
             };
             let reserve = reserve + index.len() + 5;
-            let mut tape = super::arena::encode(rows, reserve, true)?;
+            let mut tape = super::arena::encode(rows, reserve, root_scope)?;
             let base = tape.len();
             if base + index.len() + 5 <= capacity {
                 tape.extend_from_slice(&index);
@@ -92,7 +99,7 @@ pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
     }
     let resolved = xml::resolve_namespaces(&rows)?;
     if capacity > 0 {
-        let mut tape = super::arena::encode(rows, input.len() + resolved.len() * 18, true)?;
+        let mut tape = super::arena::encode(rows, input.len() + resolved.len() * 18, root_scope)?;
         super::query::index(&resolved, &mut tape, capacity);
         return Some(tape);
     }

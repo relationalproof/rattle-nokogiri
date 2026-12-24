@@ -11,13 +11,14 @@ fn finish_element(bytes: &mut [u8], (_, start, child): (usize, usize, usize)) ->
     Some(())
 }
 
-pub fn encode(rows: Nodes, capacity: usize, qualified_rows: bool) -> Option<Vec<u8>> {
+pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(capacity);
     bytes.push(0);
+    let qualified_rows = scope.is_some();
     let mut positions = Vec::with_capacity(if qualified_rows { rows.len() * 4 } else { 0 });
     // A single root scope suffices for unprefixed descendants when no
     // descendant declares a namespace. Qualified attributes are allowed.
-    let mut root_scope = qualified_rows;
+    let root_scope = scope.unwrap_or(false);
     let mut path: Vec<(usize, usize, usize)> = Vec::new();
     let mut remaining = 65536 - rows.len();
     for (i, (kind, parent, data, attrs)) in rows.into_iter().enumerate() {
@@ -39,10 +40,6 @@ pub fn encode(rows: Nodes, capacity: usize, qualified_rows: bool) -> Option<Vec<
         if tag == 1 {
             if path.len() >= 128 || attrs.len() >= remaining { return None; }
             remaining -= attrs.len() + 1;
-            if root_scope && parent.is_some() && (data.contains(&b':') ||
-                attrs.iter().any(|a| a.0 == b"xmlns" || a.0.starts_with(b"xmlns:"))) {
-                root_scope = false;
-            }
             for (k, v) in attrs {
                 field(&mut bytes, &k);
                 field(&mut bytes, &v);
