@@ -24,3 +24,19 @@ puts doc.css("p|x[p|id]").length
 n.attribute_with_ns("id", "urn:b").remove
 puts doc.xpath("//p:x[@p:id]").length
 puts n["id"]
+
+# Reusing a context must keep earlier cache keys stable across changes.
+doc = Nokogiri.XML("<r xmlns:a='urn:A' xmlns:b='urn:B'><a:x id='1'/><b:x id='2'/></r>")
+ctx = Nokogiri::XML::XPathContext.new(doc)
+path = "//n:x"
+href = "urn:A"
+ctx.register_ns("n", href)
+puts ctx.evaluate(path).first["id"]
+href.replace("urn:B")
+puts ctx.evaluate(path).first["id"]
+ctx.register_ns("n", href)
+puts ctx.evaluate(path).first["id"]
+path.replace("//r")
+puts ctx.evaluate(path).first.name
+ctx.register_ns("n", "urn:A")
+puts ctx.evaluate("//n:x").first["id"]
