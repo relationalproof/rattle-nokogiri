@@ -125,3 +125,16 @@ output as an uninstrumented run. One local article run recorded 2,882
 calls and 7,325 allocations inside them, including 1,321 calls for
 NodeSets. These counters include Ruby dispatch overhead. The benchmark
 does not change the scrubber policy or skip decorators.
+
+## Wrapper storage
+
+Run `ruby bench/wrappers.rb` on CRuby to measure shallow wrapper sizes after
+two warmup runs. On Ruby 3.4.13, 500 RSS items and 1,500 field elements used
+160,000 bytes combined, down from 320,000 at `b37f7a3`. The 120 decorated
+paragraphs used 9,600 bytes, down from 19,200. These numbers exclude
+referenced objects, native buffers and allocator overhead. They depend on
+the Ruby version and allocation history.
+
+The same script counts allocations while parsing and scrubbing 300 empty
+HTML elements. Sharing empty child arrays reduced that count from 10,243
+to 9,943 on this fixture. Each public NodeSet remains independently mutable.
