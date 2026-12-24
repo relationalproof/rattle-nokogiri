@@ -82,7 +82,7 @@ module RattleNokogiri
     def text(start, limit)
       return +"" if start == limit
       kind = @bytes.getbyte(start)
-      if (kind == 3 || kind == 4) && word(start + 5) == limit
+      if (kind == 3 || kind == 4) && @bytes.unpack1("V", offset: start + 5) == limit
         return @bytes.byteslice(start + 9, limit - start - 10).force_encoding(Encoding::UTF_8)
       end
       return unless @document.send(:search_arena).equal?(self)

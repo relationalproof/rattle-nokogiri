@@ -266,3 +266,12 @@ raise unless node.attribute_with_ns("k139", "urn:p").value == "139"
 raise unless node.instance_variable_get(:@storage).instance_variable_get(:@parts).size == 128
 raise unless Nokogiri.XML("<r a='b'/>").root.attribute_with_ns("a", nil).value == "b"
 puts "bounded lexical cache still resolves uncached names"
+
+feed = Nokogiri.XML("<item><title>茶</title><body><![CDATA[<p>文</p>]]></body><empty/></item>")
+fields = feed.root.element_children
+values = fields.map(&:text)
+raise unless values == ["茶", "<p>文</p>", ""] && wrappers(feed) == 4
+values.each { |value| value.replace("changed") }
+raise unless fields.map(&:text) == ["茶", "<p>文</p>", ""]
+raise unless fields[1].equal?(feed.at_xpath("//body"))
+puts "RSS text and CDATA reads preserve element identity and return independent values"
