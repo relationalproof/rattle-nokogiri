@@ -133,3 +133,57 @@ pub fn seal(slots: &mut [u8], start: usize, child: usize, end: usize) -> bool
 
 #[cfg(test)]
 mod tests;
+
+/// Each field consumes at least its NUL terminator.
+#[total]
+fn field(input: &[u8]) -> Option<(&[u8], &[u8])>
+    ensures {
+        elim result [ None ↦ specs.delimiter 0 input.now ≡ None | Some p ↦
+        (specs.delimiter 0 input.now ≡ Some (length p.0.now)) ×
+        (length p.1.now + length p.0.now + 1 ≡ length input.now) ]
+    }
+{
+    let n = field_len(input)?;
+    Some((input.split_at(n).0, input.split_at(n + 1).1))
+}
+
+#[total]
+fn step(input: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8) -> Option<(usize, bool)>
+    ensures {
+        elim result [ None ↦ ⊤ | Some p ↦ (0 < p.0) × (p.0 ≤ length input.now) ]
+    }
+{
+    if input.len() == 0 { return None; }
+    let kind = input[0];
+    let width = header_width(kind);
+    if input.len() < width { return None; }
+    let (tag, tail) = field(input.split_at(width).1)?;
+    if kind != 1 { return Some((input.len() - tail.len(), false)); }
+    let eligible = candidate(tag, name);
+    let mut hit = mode == 0;
+    let mut rest = tail;
+    'fields: loop {
+        let (key, more) = field(rest)?;
+        if key.len() == 0 { return Some((input.len() - more.len(), eligible && hit)); }
+        let (value, next) = field(more)?;
+        if eligible && !hit && matches_field(mode, key, attr, value, expected) { hit = true; }
+        rest = next;
+    }
+}
+
+/// Start after the document sentinel. Only advance by consumed bytes,
+/// never by an offset read from the input.
+#[total]
+pub fn scan(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8) -> Option<Vec<usize>>
+    ensures { elim result [ None ↦ ⊤ | Some hits ↦ specs.Ordered hits (length bytes.now) ] }
+{
+    if bytes.len() == 0 || bytes[0] != 0 || mode > 3 { return None; }
+    let mut cursor = 1;
+    let mut hits = Vec::new();
+    while cursor < bytes.len() {
+        let (used, hit) = step(bytes.split_at(cursor).1, name, attr, expected, mode)?;
+        if hit { hits.push(cursor); }
+        cursor += used;
+    }
+    Some(hits)
+}

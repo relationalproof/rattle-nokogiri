@@ -1,3 +1,4 @@
+from RattleGenerated.Prelude use ◌<◌, ◌≤◌
 from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, leb, ltb, drop, false, length, not, true, ◌&&◌, ◌||◌
@@ -52,3 +53,10 @@ valid size start child end = leb end 4294967295 && leb child end &&
 
 abbrev pub offsets : ℕ → ℕ → ℕ → List ℕ
 offsets size child end = little_endian 4 end ++ cond (eqb size 8) (little_endian 4 child) []
+
+-- Every emitted position is strictly greater than preceding positions
+-- and strictly below the next cursor. Byte zero belongs to the document.
+pub data Ordered : List ℕ → ℕ → Type 0 where
+  initial : Ordered [] 1
+  miss : (xs : List ℕ) (i j : ℕ) → Ordered xs i → i < j → Ordered xs j
+  emit : (xs : List ℕ) (i j : ℕ) → Ordered xs i → i < j → Ordered (xs ++ [ i ]) j

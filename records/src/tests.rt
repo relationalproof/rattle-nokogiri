@@ -47,3 +47,11 @@ fn ordered_offsets() {
     assert!(super::seal(&mut leaf, 100, 110, 110));
     assert_eq!(leaf, [110, 0, 0, 0]);
 }
+
+#[test]
+fn scan_order() {
+    let bytes = b"\0\x01............a\0\0\x03........x\0\x01............b\0\0";
+    assert_eq!(super::scan(bytes, b"*", b"", b"", 0).unwrap().as_slice(), &[1, 28]);
+    assert!(super::scan(b"\0\x01", b"*", b"", b"", 0).is_none());
+    assert!(super::scan(b"\0\x01............a\0id\0", b"*", b"id", b"", 1).is_none());
+}

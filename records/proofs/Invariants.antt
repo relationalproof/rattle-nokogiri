@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.records.crate.given use field_len-given, single_word-given, contains_word-given
+from Rattle.records.crate.given use step-given, scan-given, field_len-given, single_word-given, contains_word-given
 use Rattle.records.specs as specs
-from RattleGenerated.Prelude use length, ◌+◌, ◌≡◌
+from RattleGenerated.Prelude use ◌≤◌, ◌-◌, length, ◌+◌, ◌≡◌
 from Rattle.records.specs use delimiter
 
 abbrev pub field_len {𝓁} : field_len-given {𝓁, _}
@@ -21,4 +21,16 @@ contains_word = record {
   loop-rest = λ now. specs.find_word now.word.now now.boundary now.rest.now ≡
     specs.contains_word now.word.now now.input.now;
   loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub step {𝓁} : step-given {𝓁, _}
+step = record {
+  fields = λ now. length now.rest.now ≤ length now.input.now;
+  fields-measure = λ now. length now.rest;
+}
+
+abbrev pub scan {𝓁} : scan-given {𝓁, _}
+scan = record {
+  loop-cursor = λ now. (now.cursor ≤ length now.bytes.now) × specs.Ordered now.hits now.cursor;
+  loop-cursor-measure = λ now. length now.bytes - now.cursor;
 }
