@@ -314,3 +314,11 @@ raise unless by_row.map(&:node_type) == [3, 8, 4, 1]
 raise unless by_row.map(&:content) == ["茶", "note", "&", ""]
 raise unless by_row.zip(doc.root.children.to_a).all? { |a, b| a.equal?(b) && a.parent.equal?(doc.root) }
 puts "qualified row lookup and child iteration share character and element wrappers"
+
+# A source under 1 MiB can still produce records beyond the packed limit.
+payload = "z" * 34
+doc = Nokogiri.XML("<r>#{"<a>#{payload}</a>" * 20_000}</r>")
+raise unless doc.root.instance_variable_get(:@limit) >= (1 << 20)
+elements = doc.root.element_children
+raise unless elements.size == 20_000 && elements.first.text == payload && elements.last.text == payload
+puts "oversized encoded offsets keep the full-width traversal path"
