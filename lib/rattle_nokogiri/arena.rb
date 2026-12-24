@@ -198,12 +198,18 @@ module RattleNokogiri
       end
     end
 
-    def attributes(record)
+    def attributes(record, limit = nil)
       attrs = {}
       cursor = @bytes.index("\0", record) + 1
       until @bytes.getbyte(cursor) == 0
         key = field(cursor).freeze
         cursor += key.bytesize + 1
+        # A single value ends just before the empty-key sentinel. Defer its
+        # decoding until the Attr is read. Declarations use the eager path.
+        if limit && attrs.empty? && @bytes.index("\0", cursor) == limit - 2
+          attrs[key] = cursor
+          break
+        end
         value = field(cursor)
         attrs[key] = value
         cursor += value.bytesize + 1

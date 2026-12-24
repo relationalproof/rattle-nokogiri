@@ -94,16 +94,16 @@ module Nokogiri
       end
 
       def attribute_nodes
-        @attrs ||= @storage.attributes(@record) if @storage
+        @attrs ||= @storage.attributes(@record, @start) if @storage
         return [] unless @attrs
         @attrs.each_key { |k| attribute(k) }
         @attrs.values
       end
 
       def attribute(name)
-        @attrs ||= @storage.attributes(@record) if @storage
+        @attrs ||= @storage.attributes(@record, @start) if @storage
         value = @attrs && @attrs[name]
-        return value unless value.is_a?(String)
+        return value unless value.is_a?(String) || value.is_a?(Integer)
         if @attribute_scope && name.include?(":")
           prefix, local = @storage.attribute_parts(name)
           return wrap_attribute(-name, value, local, @attribute_scope.fetch(prefix))
@@ -163,6 +163,7 @@ module Nokogiri
       def get(name)
         return @storage.get(@record, name) if @storage && !@attrs
         attr = @attrs && @attrs[name]
+        return @storage.field(attr) if attr.is_a?(Integer)
         attr.is_a?(String) ? attr.dup : attr&.value
       end
 
@@ -356,6 +357,7 @@ module Nokogiri
 
     class Attr < Node
       private def setup_attribute(owner, key, value, local, namespace)
+        @value_source = owner.instance_variable_get(:@storage) if value.is_a?(Integer)
         setup_parsed(owner, key, ATTRIBUTE_NODE, value, nil)
         @qualified_key = key
         if namespace
@@ -363,6 +365,12 @@ module Nokogiri
           @namespace = namespace
         end
       end
+
+      def content
+        @value_source ? @value_source.field(@value) : super
+      end
+      alias_method :text, :content
+      alias_method :inner_text, :content
 
       def self.new(document, name)
         attr = allocate
@@ -373,6 +381,7 @@ module Nokogiri
       def value=(value)
         document.send(:invalidate_queries, nil, @parent)
         @value = value.to_s.dup
+        @value_source = nil if @value_source
       end
     end
 

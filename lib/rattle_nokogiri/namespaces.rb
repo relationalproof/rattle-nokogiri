@@ -3,9 +3,9 @@ module Nokogiri
   module XML
     class Node
       def attribute_with_ns(local, uri)
-        @attrs ||= @storage.attributes(@record) if @storage
+        @attrs ||= @storage.attributes(@record, @start) if @storage
         @attrs&.each do |key, value|
-          if value.is_a?(String)
+          if value.is_a?(String) || value.is_a?(Integer)
             if @attribute_scope
               prefix, name = @storage.attribute_parts(key)
               next unless name == local

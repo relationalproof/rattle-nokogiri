@@ -350,3 +350,20 @@ raise unless ids.map { |n| n.key?("id") } == [true, true, true, false, false]
 ids.first["id"] = "new"
 raise unless ids.first["id"] == "new"
 puts "first-field id lookup respects length, case, empty values and edits"
+
+svg = Nokogiri.XML("<svg xmlns:x='urn:x'><use x:href='茶&amp;水'/><use x:href=''/></svg>")
+first, last = svg.root.element_children.to_a
+raise if first.attribute_with_ns("missing", "urn:x")
+raise unless first.instance_variable_get(:@attrs)["x:href"].is_a?(Integer)
+raise unless first["x:href"] == "茶&水"
+attr = first.attribute_with_ns("href", "urn:x")
+raise unless attr.instance_variable_get(:@value).is_a?(Integer)
+attr.value.clear
+attr.unlink
+raise if first.key?("x:href")
+raise unless [attr.value, attr.text, attr.inner_text, attr.to_s] == ["茶&水"] * 4
+empty = last.attribute("x:href")
+raise unless empty.value.empty?
+empty.value = "new"
+raise unless last["x:href"] == "new" && empty.content == "new"
+puts "single SVG fields stay encoded until read, including detached and overwritten values"
