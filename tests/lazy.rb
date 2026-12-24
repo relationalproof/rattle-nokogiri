@@ -86,3 +86,19 @@ raise unless feed.xpath("/rss/other/item").empty?
 items.last.unlink
 raise unless feed.xpath("/rss/channel/item").length == 1 && items.length == 2
 puts "child-only paths leave deeper nodes untouched"
+
+doc = Nokogiri.XML("<r><a><x id='old'/></a><b><y/></b></r>")
+x = doc.at_xpath("//x")
+arena = doc.send(:arena)
+cache = arena.instance_variable_get(:@nodes)
+x["id"] = "new"
+x.name = "renamed"
+raise unless cache.length == 4 && !doc.send(:arena) && x.name == "renamed"
+a = x.parent
+x.unlink
+raise unless cache.length == 4 && a.children.empty? && !x.parent
+b = doc.root.element_children.last
+b.add_child(x)
+raise unless b.children.last.equal?(x) && x.parent.equal?(b)
+raise unless doc.at_xpath("//renamed[@id='new']").equal?(x)
+puts "local edits preserve untouched subtrees and moved node identity"

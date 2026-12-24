@@ -140,16 +140,11 @@ module Nokogiri
       end
 
       def child_list
-        @nodes ||= @storage ? @storage.children(@start, @limit, self) : []
-      end
-
-      def expand_record
-        @node_name = @storage.name(@record)
-        @attrs ||= @storage.attributes(@record)
-        children = child_list
+        return @nodes if @nodes
+        # Only materialize siblings where the edit happens. A child list
+        # becomes authoritative once built, including after moves.
         @element_nodes = nil
-        @storage = nil
-        children
+        @nodes = @storage ? @storage.children(@start, @limit, self) : []
       end
     end
 
@@ -162,17 +157,6 @@ module Nokogiri
         @arena = RattleNokogiri::Arena.new(self, bytes)
         @nodes = @arena.children(1, bytes.bytesize, self)
         self
-      end
-
-      # Finish any outstanding lazy reads before the first edit. Existing
-      # NodeSets keep the same objects, and no stale offset can be queried.
-      def expand_tree
-        pending = @nodes.dup
-        until pending.empty?
-          current = pending.pop
-          pending.concat(current.send(:expand_record)) if current.element?
-        end
-        @arena = nil
       end
     end
   end

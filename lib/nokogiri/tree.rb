@@ -29,7 +29,7 @@ module Nokogiri
       end
 
       def node_name
-        @storage ? @storage.name(@record) : @node_name&.dup
+        @node_name ? @node_name.dup : @storage&.name(@record)
       end
 
       def node_name=(name)
@@ -197,7 +197,7 @@ module Nokogiri
         if node.node_type == ATTRIBUTE_NODE
           @attrs.delete(node.instance_variable_get(:@qualified_key) || node.node_name)
         else
-          @nodes.delete(node)
+          child_list.delete(node)
         end
       end
 
@@ -254,7 +254,7 @@ module Nokogiri
       attr_reader :encoding
 
       private def invalidate_queries
-        expand_tree if @arena
+        @arena = nil
         @query_cache = nil
       end
 
