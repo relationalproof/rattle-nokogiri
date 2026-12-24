@@ -144,3 +144,10 @@ doc = Nokogiri.XML("<r/>")
 puts [doc.node_name, doc.name].inspect
 link = Nokogiri::HTML4.fragment("<a title='tea'>text</a>").children.first
 puts link.attribute_with_ns("title", nil).value
+
+doc = Nokogiri.XML("<r><i>1</i><i>2</i><i>3</i></r>")
+items = doc.root.element_children
+puts items.sum(10) { |n| items << doc.root; n.text.to_i }
+puts [items.length, items.sum { |n| n.text.to_i }, doc.xpath("//missing").sum(7)].inspect
+puts doc.root.element_children.sum(+"") { |n| n.text }.inspect
+puts doc.root.children.sum { |n| break n.text if n.text == "2"; 0 }.inspect

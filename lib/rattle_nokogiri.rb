@@ -45,6 +45,13 @@ module RattleNokogiri
       @members.map(&block)
     end
 
+    # Frozen membership gives Array#sum the same snapshot as #each.
+    # Mutable sets and decorators still control iteration through Enumerable.
+    def sum(initial = 0, &)
+      return super unless @members&.frozen? && !@document.instance_variable_get(:@decorators)
+      @members.sum(initial, &)
+    end
+
     # Adapter extension equivalent to map { |n| n.element_children.map(&:text) }.
     def element_text_rows
       if @members && (arena = document.send(:arena)) && !document.instance_variable_get(:@decorators)
