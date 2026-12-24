@@ -57,3 +57,24 @@ An earlier local 120-second run completed 425,550 iterations. RSS after full col
 went from 20,380 to 20,580 KiB, peak RSS was 20,580 KiB, and live slots went
 from 34,198 to 34,064. This short run does not establish long-term leak freedom
 or predict memory use on larger workloads.
+
+## Application workloads
+
+Run `ruby bench/workloads.rb` for four generated workloads. The runner
+compares complete results from separate processes and reports the median
+of five runs per backend after warmup. GC runs before each sample. Input
+generation is excluded. CI requires matching output and reports times
+without a speed threshold for these larger workloads.
+
+| Input | Included operations |
+| --- | --- |
+| 6,000-product catalog | Select a class, unlink one product, requery and read the original snapshot |
+| 500-item RSS feed | Follow a child path and read titles, GUIDs and CDATA descriptions |
+| 128-group SVG document | Resolve namespaces, select use elements and read XLink attributes |
+| 120-paragraph HTML article | Run Rails HTML4 safe-list sanitization with tag and attribute restrictions |
+
+These synthetic examples include costs that the small benchmarks omit.
+The catalog forces full tree expansion after editing. SVG uses eager namespace
+resolution. All four took longer than upstream in local testing. The
+8,000-product catalog exceeds the combined node and attribute budget even
+though its input fits in 1 MiB. The limits suite checks its rejection.
