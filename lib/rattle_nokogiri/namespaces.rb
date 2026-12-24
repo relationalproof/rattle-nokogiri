@@ -8,11 +8,13 @@ module Nokogiri
           if value.is_a?(String)
             if @attribute_scope
               prefix, name = @storage.attribute_parts(key)
-              next unless name == local && (prefix && @attribute_scope.fetch(prefix).href) == uri
+              next unless name == local
+              ns = prefix && @attribute_scope.fetch(prefix)
+              return wrap_attribute(key, value, name, ns) if ns&.href == uri
             else
-              next unless key == local && uri.nil?
+              return wrap_attribute(key, value) if key == local && uri.nil?
             end
-            return attribute(key)
+            next
           end
           return value if value.name == local && value.namespace&.href == uri
         end

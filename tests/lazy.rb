@@ -322,3 +322,14 @@ raise unless doc.root.instance_variable_get(:@limit) >= (1 << 20)
 elements = doc.root.element_children
 raise unless elements.size == 20_000 && elements.first.text == payload && elements.last.text == payload
 puts "oversized encoded offsets keep the full-width traversal path"
+
+doc = Nokogiri.XML("<r xmlns:p='urn:a' xmlns:q='urn:b'><g p:id='7' q:id='9'/></r>")
+g = doc.root.element_children.first
+id = g.attribute_with_ns("id", "urn:b")
+raise unless id.equal?(g.attribute("q:id")) && id.namespace.prefix == "q"
+id.value = "10"
+raise unless g["q:id"] == "10" && g.attribute_with_ns("id", "urn:a").value == "7"
+id.unlink
+raise if g.attribute_with_ns("id", "urn:b")
+raise unless g.attribute_nodes.map(&:value) == ["7"]
+puts "direct namespace hits retain the lexical key through assignment and removal"

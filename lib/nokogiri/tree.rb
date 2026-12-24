@@ -100,17 +100,17 @@ module Nokogiri
         @attrs ||= @storage.attributes(@record) if @storage
         value = @attrs && @attrs[name]
         return value unless value.is_a?(String)
-        attr = Attr.allocate
-        key = -name
-        attr.send(:setup_parsed, self, key, ATTRIBUTE_NODE, value, nil)
-        # Keep the lookup key independent of the public name used by decorators.
-        attr.instance_variable_set(:@qualified_key, key)
         if @attribute_scope && name.include?(":")
           prefix, local = @storage.attribute_parts(name)
-          attr.instance_variable_set(:@node_name, local)
-          attr.instance_variable_set(:@namespace, @attribute_scope.fetch(prefix))
+          return wrap_attribute(-name, value, local, @attribute_scope.fetch(prefix))
         end
-        @attrs[name] = attr
+        wrap_attribute(-name, value)
+      end
+
+      private def wrap_attribute(key, value, local = nil, namespace = nil)
+        attr = Attr.allocate
+        attr.send(:setup_attribute, self, key, value, local, namespace)
+        @attrs[key] = attr
       end
 
       def key?(name)
@@ -353,6 +353,15 @@ module Nokogiri
     end
 
     class Attr < Node
+      private def setup_attribute(owner, key, value, local, namespace)
+        setup_parsed(owner, key, ATTRIBUTE_NODE, value, nil)
+        @qualified_key = key
+        if namespace
+          @node_name = local
+          @namespace = namespace
+        end
+      end
+
       def self.new(document, name)
         attr = allocate
         attr.send(:setup_node, name, document, ATTRIBUTE_NODE)
