@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 module RattleNokogiri
   # Byte offsets are relative to an immutable, fully validated document.
   # Use a binary String for byte indexing even when text contains UTF-8.
@@ -11,6 +12,17 @@ module RattleNokogiri
     def initialize(doc, bytes)
       @bytes = bytes
       @nodes = {0 => doc}
+    end
+
+    MODES = {nil => 0, present: 1, equal: 2, word: 3}.freeze
+
+    def lookup(name, filters)
+      return unless name.is_a?(String) && filters.length <= 1
+      op, key, expected = filters.first
+      mode = MODES[op]
+      return unless mode && !key.is_a?(Array)
+      offsets = Native.find(@bytes, name, key.to_s, expected.to_s, mode)
+      offsets.map! { |offset| node(offset) }
     end
 
     def children(start, limit)

@@ -65,8 +65,12 @@ module Nokogiri
         # Build an index lazily for a single descendant equality. Query
         # different values without rescanning every element of a stable tree.
         deep, name, filters = paths.first.last.first
-        if paths.length == 1 && paths.first.last.length == 1 && deep == true &&
-           filters.length == 1 && filters.first[0] == :equal && path.bytesize <= 4096
+        simple = paths.length == 1 && paths.first.last.length == 1 && deep == true
+        if simple && root.document? && (arena = root.send(:arena))
+          hits = arena.lookup(name, filters)
+          return hits if hits
+        end
+        if simple && filters.length == 1 && filters.first[0] == :equal && path.bytesize <= 4096
           _, attr, value = filters.first
           key = [:index, root, name, attr]
           index = cache[key]

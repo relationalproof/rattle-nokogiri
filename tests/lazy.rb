@@ -24,3 +24,18 @@ begin
 rescue Nokogiri::XML::SyntaxError
 end
 puts "lazy wrappers, text and expansion on edit"
+doc = Nokogiri.XML(source)
+hit = doc.at_xpath("//item[@id='199']")
+raise unless hit.text == "199" && wrappers(doc) == 2
+raise unless doc.at_css("item[id='199']").equal?(hit) && wrappers(doc) == 2
+raise unless doc.xpath("//missing").empty? && wrappers(doc) == 2
+hit["id"] = "updated"
+raise if doc.at_xpath("//item[@id='199']")
+raise unless doc.at_xpath("//item[@id='updated']").equal?(hit)
+root = Nokogiri.XML("<r><g><a id='1'/></g><g><a id='2'/></g></r>")
+a = root.at_xpath("//a[@id='2']")
+raise unless wrappers(root) == 3
+raise unless a.parent.equal?(root.root.element_children.last)
+a.unlink
+raise unless root.xpath("//a").length == 1
+puts "selective materialization and invalidation"

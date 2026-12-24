@@ -47,3 +47,47 @@ pub fn encode(rows: Nodes, capacity: usize) -> Option<Vec<u8>> {
     for (_, start) in path { finish(&mut bytes, start); }
     Some(bytes)
 }
+
+fn read_field<'a>(bytes: &'a [u8], cursor: &mut usize) -> Option<&'a [u8]> {
+    let tail = bytes.get(*cursor..)?;
+    let len = tail.iter().position(|&b| b == 0)?;
+    *cursor += len + 1;
+    Some(&tail[..len])
+}
+
+/// Scan a whole, unedited XML document in preorder. Results contain only
+/// the little-endian offsets of matching elements, including duplicates of
+/// an attribute value on different nodes. No input offsets are followed.
+pub fn find(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8,
+            out: &mut [u8]) -> Option<usize> {
+    if bytes.first() != Some(&0) || mode > 3 { return None; }
+    let mut cursor = 1;
+    let mut written = 0;
+    while cursor < bytes.len() {
+        let offset = cursor;
+        let kind = bytes[offset];
+        cursor += 9;
+        let tag = read_field(bytes, &mut cursor)?;
+        if kind != 1 { continue; }
+        let candidate = name == b"*" || tag == name;
+        let mut matched = mode == 0;
+        loop {
+            let key = read_field(bytes, &mut cursor)?;
+            if key.is_empty() { break; }
+            let value = read_field(bytes, &mut cursor)?;
+            if candidate && key == attr {
+                matched = match mode {
+                    1 => true,
+                    2 => value == expected,
+                    3 => value.split(|&c| matches!(c, 9 | 10 | 13 | 32)).any(|s| s == expected),
+                    _ => false,
+                };
+            }
+        }
+        if candidate && matched {
+            out.get_mut(written..written + 4)?.copy_from_slice(&(offset as u32).to_le_bytes());
+            written += 4;
+        }
+    }
+    Some(written / 4)
+}
