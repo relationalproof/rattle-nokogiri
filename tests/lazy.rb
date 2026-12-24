@@ -401,3 +401,9 @@ raise unless wrappers(feed) == 4
 titles[1].children.first.content = "revised"
 raise unless titles.map(&:text) == ["a", "revised", "bc"]
 puts "warm RSS text reads share encoding metadata and still observe edited CDATA"
+
+doc = Nokogiri.XML("<r>#{'a<!--note--><x/>b<![CDATA[茶]]>' * 110}</r>")
+raise unless doc.root.instance_variable_get(:@limit).between?(4096, 16_383)
+raise unless doc.root.element_children.size == 110 && wrappers(doc) == 111
+raise unless doc.root.text == "ab茶" * 110
+puts "medium mixed sibling ranges bypass character wrappers"

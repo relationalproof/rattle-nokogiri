@@ -76,7 +76,7 @@ module RattleNokogiri
     end
 
     def children(start, limit, owner, elements_only = false)
-      if elements_only && limit < (1 << 20) && limit - start >= 16_384
+      if elements_only && limit < (1 << 20) && limit - start >= 4096
         return Native.siblings(@bytes, start, limit).map! do |packed|
           offset = packed & 0xfffff
           @nodes[offset] ||= element(offset, owner, (packed >> 20) & 0xfffff, packed >> 40)
