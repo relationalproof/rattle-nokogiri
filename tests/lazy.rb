@@ -69,3 +69,11 @@ raise unless hits.length == 13 && doc.xpath("//i").length == 12
 right.first.unlink
 raise unless right.size == 12 && doc.root.element_children.size == 11
 puts "copy on write for shared traversal and search results"
+
+# Exercise both words across the 16-bit boundary, including cached hits.
+wide = Nokogiri.XML("<r>" + "文" * 23000 + "<g><b>tail</b></g><a/></r>")
+b = wide.at_xpath("//b")
+g, a = wide.root.element_children.to_a
+raise unless g.element_children.first.equal?(b) && b.text == "tail" && a.text.empty?
+raise unless wide.root.children.first.content.bytesize == 69000
+puts "large offsets and mixed sibling bounds"

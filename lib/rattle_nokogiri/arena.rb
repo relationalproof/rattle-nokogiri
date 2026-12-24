@@ -29,9 +29,14 @@ module RattleNokogiri
     def children(start, limit, owner, elements_only = false)
       list = []
       while start < limit
-        finish = @bytes.unpack1("V", offset: start + 5)
-        if !elements_only || @bytes.getbyte(start) == 1
-          list << (@nodes[start] ||= materialize(start, owner, finish))
+        if @bytes.getbyte(start) == 1
+          # Adjacent 32-bit words fit in a CRuby immediate under the input cap.
+          bounds = @bytes.unpack1("Q<", offset: start + 5)
+          finish = bounds & 0xffff_ffff
+          list << (@nodes[start] ||= element(start, owner, bounds >> 32, finish))
+        else
+          finish = word(start + 5)
+          list << (@nodes[start] ||= character(start, owner, finish)) unless elements_only
         end
         start = finish
       end
@@ -90,19 +95,28 @@ module RattleNokogiri
     end
 
     def node(offset)
-      @nodes[offset] ||= materialize(offset, node(word(offset + 1)), word(offset + 5))
+      @nodes[offset] ||= begin
+        owner = node(word(offset + 1))
+        limit = word(offset + 5)
+        if @bytes.getbyte(offset) == 1
+          element(offset, owner, word(offset + 9), limit)
+        else
+          character(offset, owner, limit)
+        end
+      end
     end
 
-    def materialize(offset, owner, limit)
+    def element(offset, owner, start, limit)
+      child = Nokogiri::XML::Element.allocate
+      child.send(:setup_record, owner, @document, self, offset + 13, start, limit)
+      child
+    end
+
+    def character(offset, owner, limit)
       kind = @bytes.getbyte(offset)
-      if kind == 1
-        child = Nokogiri::XML::Element.allocate
-        child.send(:setup_record, owner, @document, self, offset + 13, @bytes.unpack1("V", offset: offset + 9), limit)
-      else
-        klass, name = TYPES.fetch(kind)
-        child = klass.allocate
-        child.send(:setup_parsed, owner, name, kind, string(offset + 9, limit - 1), nil)
-      end
+      klass, name = TYPES.fetch(kind)
+      child = klass.allocate
+      child.send(:setup_parsed, owner, name, kind, string(offset + 9, limit - 1), nil)
       child
     end
   end
