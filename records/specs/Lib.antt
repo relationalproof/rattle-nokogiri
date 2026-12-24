@@ -88,3 +88,12 @@ pub data Step (input name attr expected : List ℕ) (mode : ℕ) : ℕ → Bool 
     Prefix input name attr expected mode rest eligible hit →
     Field rest key more → length key ≡ 0 →
     Step input name attr expected mode (length input - length more) (eligible && hit)
+
+-- Each step accounts for one whole record. Only its decision determines
+-- whether the current byte position is appended. No gaps or extra hits.
+pub data Exact (bytes name attr expected : List ℕ) (mode : ℕ) : List ℕ → ℕ → Type 0 where
+  begin : Exact bytes name attr expected mode [] 1
+  visited : (xs : List ℕ) (i n : ℕ) (hit : Bool) →
+    Exact bytes name attr expected mode xs i →
+    Step (drop i bytes) name attr expected mode n hit →
+    Exact bytes name attr expected mode (cond hit (xs ++ [ i ]) xs) (i + n)

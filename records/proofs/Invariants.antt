@@ -32,6 +32,7 @@ step = record {
 
 abbrev pub scan {𝓁} : scan-given {𝓁, _}
 scan = record {
-  loop-cursor = λ now. (now.cursor ≤ length now.bytes.now) × specs.Ordered now.hits now.cursor;
+  loop-cursor = λ now. (now.cursor ≤ length now.bytes.now) × specs.Ordered now.hits now.cursor ×
+    specs.Exact now.bytes.now now.name.now now.attr.now now.expected.now now.mode now.hits now.cursor;
   loop-cursor-measure = λ now. length now.bytes - now.cursor;
 }

@@ -180,6 +180,10 @@ fn step(input: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8) -> Op
 #[total]
 pub fn scan(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8) -> Option<Vec<usize>>
     ensures { elim result [ None ↦ ⊤ | Some hits ↦ specs.Ordered hits (length bytes.now) ] }
+    ensures exact {
+        elim result [ None ↦ ⊤ | Some hits ↦
+            specs.Exact bytes.now name.now attr.now expected.now mode hits (length bytes.now) ]
+    }
 {
     if bytes.len() == 0 || bytes[0] != 0 || mode > 3 { return None; }
     let mut cursor = 1;
