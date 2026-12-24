@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 # Fragment construction works in the target document so Loofah's decorators
 # apply to each new node. Policy decisions stay in the installed scrubbers.
 module RattleNokogiri
@@ -27,7 +28,9 @@ module RattleNokogiri
     end
 
     def self.escape(text)
-      text.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
+      text = text.gsub("&", "&amp;") if text.include?("&")
+      text = text.gsub("<", "&lt;") if text.include?("<")
+      text.include?(">") ? text.gsub(">", "&gt;") : text
     end
 
     def self.write(io, node)
@@ -50,7 +53,7 @@ module RattleNokogiri
         end
         io << ">"
         unless VOID.include?(name)
-          children = node.children
+          children = node.send(:child_list)
           if name == "head" && node.parent&.name == "html" &&
               children.none? { |n| n.name == "meta" && n["http-equiv"]&.casecmp?("Content-Type") }
             io << "\n" unless children.empty?
@@ -62,11 +65,11 @@ module RattleNokogiri
             return
           end
           indent = children.length > 1 && BLOCK.include?(name)
-          children.each_with_index do |child, i|
-            previous = children[i - 1] if i > 0
-            after_block = previous&.element? && (BLOCK.include?(previous.name) || previous.name == "p")
-            io << "\n" if child.element? && ((i.zero? && indent) || after_block)
+          newline = indent
+          children.each do |child|
+            io << "\n" if newline && child.element?
             write(io, child)
+            newline = child.element? && (BLOCK.include?(child.name) || child.name == "p")
           end
           io << "\n" if indent && children.last.element?
           io << "</" << name << ">"
@@ -92,6 +95,18 @@ end
 module Nokogiri
   module HTML4
     class DocumentFragment
+      # A single buffer also works for multiple top-level nodes. Delegate
+      # other options to the gem's normal writer and encoding checks.
+      def to_html(*args, &block)
+        return super unless !block && (args.empty? || (args.size == 1 && args.first == UTF8_OPTIONS))
+        output = String.new(encoding: Encoding::UTF_8)
+        child_list.each { |node| RattleNokogiri::HTML.write(output, node) }
+        output
+      end
+
+      UTF8_OPTIONS = {encoding: "UTF-8"}.freeze
+      private_constant :UTF8_OPTIONS
+
       def self.new(doc, input = nil, encoding_options = nil, options: XML::ParseOptions::DEFAULT_HTML, context: nil)
         raise NotImplementedError, "context parsing" if context || encoding_options
         options = XML::ParseOptions.new(options) if Integer === options

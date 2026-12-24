@@ -12,3 +12,13 @@ end
 f = Nokogiri::HTML4.fragment("<p><b>one</b> and <b>two</b></p>")
 puts f.css("p > b").map(&:text).join("/")
 puts f.at_xpath(".//b").text
+
+f = Nokogiri::HTML4.fragment("a &amp; b<!--x--><br><b>A &lt; B</b>尾")
+s = f.to_html(encoding: "UTF-8")
+puts s.inspect
+puts s.encoding.name
+s.clear
+puts f.to_html.inspect
+f.at_css("b").content = "a < b > c & d"
+puts f.to_html.inspect
+puts f.to_html({}).inspect
