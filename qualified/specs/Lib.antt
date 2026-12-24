@@ -5,7 +5,7 @@ from Rattle.xml.specs use NsAttrs, NsRow, Fields
 from Rattle.core.specs.Numbers.Bits use little_endian
 from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, eqb, ◌&&◌, ◌||◌
-from RattleGenerated.Prelude use List, None, Option, Some, [], true, ℕ, ⊤, ◌≡◌, ◌∷◌
+from RattleGenerated.Prelude use List, None, Option, Some, [], true, false, ℕ, ⊤, ◌≡◌, ◌∷◌
 from Rattle.xml.specs use NsNodes, NsFilters, ParsedNs, select_ns
 from Rattle.xml.types use Uri
 
@@ -89,3 +89,12 @@ Aligned _ _ _ = ⊥
 abbrev pub rebound : NsAttrs → Fields → NsAttrs
 rebound (a ∷ xs) (b ∷ ys) = (a.0, a.1, b.1) ∷ rebound xs ys
 rebound _ _ = []
+
+-- Lexical shape ignores values but includes the complete, ordered key list.
+abbrev pub same_keys : Fields → Fields → Bool
+same_keys [] [] = true
+same_keys (a ∷ xs) (b ∷ ys) = list_eq eqb a.0 b.0 && same_keys xs ys
+same_keys _ _ = false
+
+abbrev pub same_tag : List ℕ → List ℕ → Bool
+same_tag tag name = list_eq eqb tag name

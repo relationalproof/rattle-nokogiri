@@ -166,3 +166,19 @@ pub fn swap_value(sample: &mut Vec<u8>, source: &mut Vec<u8>)
 {
     std::mem::swap(sample, source);
 }
+
+/// Only compare shapes after ruling out descendant namespace declarations.
+#[total]
+pub fn same_shape(tag: &[u8], sample: &[(Vec<u8>, Vec<u8>)],
+                  name: &[u8], actual: &[(Vec<u8>, Vec<u8>)]) -> bool
+    ensures { result ≡ (specs.same_tag tag.now name.now && specs.same_keys sample.now actual.now) }
+{
+    if tag != name { return false; }
+    let mut rest = actual;
+    for attr in sample {
+        let Some((other, tail)) = rest.split_first() else { return false };
+        if attr.0.as_slice() != other.0.as_slice() { return false; }
+        rest = tail;
+    }
+    rest.len() == 0
+}

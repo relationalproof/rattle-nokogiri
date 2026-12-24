@@ -82,3 +82,15 @@ fn restore_cached_value() {
     assert!(source.is_empty());
     assert_eq!(sample.as_slice(), &[42]);
 }
+
+#[test]
+fn lexical_shapes() {
+    let rows = xml::parse_dom(b"<r><a x='1' y='2'/><a x='3' y=''/><a y='1' x='2'/><a x='1'/></r>").unwrap();
+    let pair = &rows.get(1).unwrap().3;
+    assert!(super::same_shape(b"a", pair, b"a", &rows.get(2).unwrap().3));
+    assert!(!super::same_shape(b"a", pair, b"b", pair));
+    assert!(!super::same_shape(b"a", pair, b"a", &rows.get(3).unwrap().3));
+    assert!(!super::same_shape(b"a", pair, b"a", &rows.get(4).unwrap().3));
+    assert!(!super::same_shape(b"a", &rows.get(4).unwrap().3, b"a", pair));
+    assert!(super::same_shape(b"a", &[], b"a", &[]));
+}

@@ -84,6 +84,8 @@ check("records", "records", [
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
 check("qualified", "qualified", [
+    ("if tag != name", "if tag == name", "same_shape", "returns"),
+    ("other.0.as_slice()", "other.1.as_slice()", "same_shape", "returns"),
     ("std::mem::swap(sample, source);", "sample.push(0);", "swap_value", "returns"),
     ("if !hit { return; }", "if hit { return; }", "append_hit", "returns"),
     ("Some((id, more, eligible", "Some((more, more, eligible", "match_row", "returns"),

@@ -207,8 +207,7 @@ pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Shared> {
         let mut id = 1;
         while id < samples.len() {
             let sample = &samples[id];
-            if sample.2 == row.2 && sample.3.len() == row.3.len()
-                && sample.3.iter().zip(&row.3).all(|(a, b)| a.0 == b.0) { break; }
+            if qualified::same_shape(&sample.2, &sample.3, &row.2, &row.3) { break; }
             id += 1;
         }
         if id == samples.len() {
