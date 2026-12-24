@@ -22,7 +22,7 @@ module Nokogiri
       # Avoid constructing a NodeSet and checking for duplicates for each
       # sibling while taking a snapshot. The tree already owns unique nodes.
       def xpath_children
-        @nodes.select { |node| node.element? }
+        child_list.select { |node| node.element? }
       end
     end
 

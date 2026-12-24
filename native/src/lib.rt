@@ -53,6 +53,7 @@ pub extern "C" fn rn_html(input: &[u8], output: &mut [u8]) -> usize {
 }
 
 mod reader;
+mod arena;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rn_xml(input: &[u8], output: &mut [u8]) -> usize {

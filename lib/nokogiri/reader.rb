@@ -15,6 +15,7 @@ module Nokogiri
         rescue ArgumentError => e
           raise SyntaxError, e.message
         end
+        return new.send(:install_arena, tape) if tape.getbyte(0) == 0
         new.send(:unpack_tree, tape, html: false)
       end
     end

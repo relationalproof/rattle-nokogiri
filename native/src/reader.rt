@@ -58,7 +58,13 @@ pub fn document(input: &[u8]) -> Option<Vec<u8>> {
     if rows.len() > 65536 { return None; }
     // Resolve expanded names before exposing a single Ruby node. Keep
     // lexical prefixes in the tape for namespace_definitions and display.
-    if input.contains(&b':') || input.windows(5).any(|s| s == b"xmlns") {
+    let qualified = rows.iter().any(|row| matches!(row.0, NodeKind::Element)
+        && (row.2.contains(&b':') || row.3.iter().any(|a| a.0 == b"xmlns" || a.0.contains(&b':'))));
+    if !qualified {
+        let capacity = input.len() + rows.len() * 10;
+        return super::arena::encode(rows, capacity);
+    }
+    {
         for row in &rows {
             for (key, uri) in &row.3 {
                 if (key == b"xmlns" || key.starts_with(b"xmlns:")) && uri.len() > 1024 {

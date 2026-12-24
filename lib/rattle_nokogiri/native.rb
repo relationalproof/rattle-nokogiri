@@ -27,7 +27,7 @@ module RattleNokogiri
     def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
       input = source.b
-      output = "\0".b * (input.bytesize * 4 + 32)
+      output = "\0".b * (input.bytesize * (document ? 5 : 4) + 32)
       size = if document
         rn_document(input, input.bytesize, output, output.bytesize)
       elsif html
@@ -36,7 +36,9 @@ module RattleNokogiri
         rn_xml(input, input.bytesize, output, output.bytesize)
       end
       raise ArgumentError, "invalid or unsupported markup" if size.zero?
-      output.byteslice(0, size - 1).force_encoding("UTF-8")
+      result = output.byteslice(0, size - 1)
+      return result.freeze if document && result.getbyte(0) == 0
+      result.force_encoding("UTF-8")
     end
   end
 end

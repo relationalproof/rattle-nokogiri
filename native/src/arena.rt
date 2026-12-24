@@ -1,0 +1,49 @@
+//! Preorder records in a Ruby-owned byte string. Byte zero is the document
+//! sentinel. Each record starts with kind, parent and exclusive subtree end.
+//! The latter two are little-endian byte offsets, never process addresses.
+use super::field;
+use xml::{NodeKind, Nodes};
+
+fn finish(bytes: &mut [u8], start: usize) {
+    let end = bytes.len() as u32;
+    bytes[start + 5..start + 9].copy_from_slice(&end.to_le_bytes());
+}
+
+pub fn encode(rows: Nodes, capacity: usize) -> Option<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(capacity);
+    bytes.push(0);
+    let mut path: Vec<(usize, usize)> = Vec::new();
+    let mut remaining = 65536 - rows.len();
+    for (i, (kind, parent, data, attrs)) in rows.into_iter().enumerate() {
+        while path.last().map(|p| p.0) != parent {
+            finish(&mut bytes, path.pop()?.1);
+        }
+        let start = bytes.len();
+        let tag = match kind {
+            NodeKind::Element => 1u8,
+            NodeKind::TextNode => 3,
+            NodeKind::CDataNode => 4,
+            NodeKind::CommentNode => 8,
+            NodeKind::ProcessingInstruction(_) => return None,
+        };
+        bytes.push(tag);
+        let owner = path.last().map(|p| p.1).unwrap_or(0);
+        bytes.extend_from_slice(&(owner as u32).to_le_bytes());
+        bytes.extend_from_slice(&[0u8; 4]);
+        field(&mut bytes, &data);
+        if tag == 1 {
+            if path.len() >= 128 || attrs.len() >= remaining { return None; }
+            remaining -= attrs.len() + 1;
+            path.push((i, start));
+            for (k, v) in attrs {
+                field(&mut bytes, &k);
+                field(&mut bytes, &v);
+            }
+            bytes.push(0);
+        } else {
+            finish(&mut bytes, start);
+        }
+    }
+    for (_, start) in path { finish(&mut bytes, start); }
+    Some(bytes)
+}

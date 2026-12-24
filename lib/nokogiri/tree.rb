@@ -41,11 +41,11 @@ module Nokogiri
       end
 
       def children
-        NodeSet.from_unique(document, @nodes)
+        NodeSet.from_unique(document, child_list)
       end
 
       def element_children
-        NodeSet.from_unique(document, @nodes.select { |node| node.element? })
+        NodeSet.from_unique(document, child_list.select { |node| node.element? })
       end
 
       def next_sibling
@@ -70,7 +70,11 @@ module Nokogiri
 
       def content
         return @value.dup if @value
-        @nodes.reject { |node| node.node_type == COMMENT_NODE }.map { |node| node.content }.join
+        if !@nodes && @start
+          text = document.send(:arena).text(@start, @limit)
+          return text if text
+        end
+        child_list.reject { |node| node.node_type == COMMENT_NODE }.map { |node| node.content }.join
       end
 
       def attribute_nodes
@@ -133,7 +137,7 @@ module Nokogiri
 
       def native_content=(encoded)
         text = encoded.gsub("&#13;", "\r").gsub("&quot;", '"').gsub("&gt;", ">").gsub("&lt;", "<").gsub("&amp;", "&")
-        @nodes.dup.each { |node| node.unlink }
+        child_list.dup.each { |node| node.unlink }
         add_child_node(Text.new(text, document)) unless text.empty?
       end
 
@@ -198,9 +202,9 @@ module Nokogiri
         node.unlink
         document.send(:invalidate_queries)
         if pivot
-          @nodes.insert(@nodes.index(pivot) + offset, node)
+          child_list.insert(child_list.index(pivot) + offset, node)
         else
-          @nodes << node
+          child_list << node
         end
         node.send(:attach_to, self)
         node
@@ -214,6 +218,7 @@ module Nokogiri
       attr_reader :encoding
 
       private def invalidate_queries
+        expand_tree if @arena
         @query_cache = nil
       end
 
