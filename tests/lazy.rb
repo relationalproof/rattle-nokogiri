@@ -183,3 +183,17 @@ raise unless reverse.element_text_rows == expected.reverse
 items.first.element_children.first.content = "new"
 raise unless items.element_text_rows == items.map { |n| n.element_children.map(&:text) }
 puts "batch field boundaries, empty rows, UTF-8, reordered and edited sets"
+
+drawing = Nokogiri.XML("<svg xmlns='urn:s' xmlns:x='urn:x'>" +
+  Array.new(100) { |i| "<g><path/><!--gap--><use x:k='#{i}'/></g>" }.join + "</svg>")
+nodes = drawing.instance_variable_get(:@namespace_arena).instance_variable_get(:@nodes)
+raise unless nodes.size == 2
+use = drawing.at_xpath("//s:use[@x:k='77']", ns)
+raise unless nodes.size == 4 && use.parent.namespace.equal?(drawing.root.namespace)
+raise unless use.equal?(drawing.root.element_children[77].element_children.last)
+use.parent.unlink
+raise unless drawing.xpath("//s:use", ns).size == 99
+raise unless use.attribute_with_ns("k", "urn:x").value == "77"
+dense = Nokogiri.XML("<r xmlns='urn:r'>" + "<a/>x" * 500 + "</r>")
+raise unless dense.root.text == "x" * 500 && dense.xpath("//r:a", "r" => "urn:r").length == 500
+puts "lazy qualified ancestors, mixed row offsets and detached scope"

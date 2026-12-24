@@ -62,7 +62,7 @@ pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
         && (row.2.contains(&b':') || row.3.iter().any(|a| a.0 == b"xmlns" || a.0.contains(&b':'))));
     if !qualified {
         let capacity = input.len() + rows.len() * 14;
-        return super::arena::encode(rows, capacity);
+        return super::arena::encode(rows, capacity, false);
     }
     {
         for row in &rows {
@@ -74,6 +74,12 @@ pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
         }
     }
     let resolved = xml::resolve_namespaces(&rows)?;
+    if capacity > 0 {
+        let mut tape = super::arena::encode(rows, input.len() + resolved.len() * 18, true)?;
+        super::query::index(&resolved, &mut tape, capacity);
+        return Some(tape);
+    }
+    // Preserve the lexical representation of the original rn_document ABI.
     let mut parents = Vec::new();
     let mut remaining = 65536 - rows.len();
     let mut tape = Vec::new();
@@ -100,6 +106,5 @@ pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
             NodeKind::ProcessingInstruction(_) => return None,
         }
     }
-    if capacity > 0 { super::query::index(&resolved, &mut tape, capacity); }
     Some(tape)
 }

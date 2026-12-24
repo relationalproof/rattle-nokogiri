@@ -9,10 +9,15 @@ module RattleNokogiri
       8 => [Nokogiri::XML::Comment, "comment"]
     }.freeze
 
-    def initialize(doc, bytes)
+    def initialize(doc, bytes, scope = nil)
+      @scope = scope
       @document = doc
       @bytes = bytes
       @nodes = {0 => doc}
+    end
+
+    def resolve_rows(indices, positions)
+      indices.map! { |i| node(positions.fetch(i)) }
     end
 
     MODES = {nil => 0, present: 1, equal: 2, word: 3}.freeze
@@ -157,6 +162,10 @@ module RattleNokogiri
     def element(offset, owner, start, limit)
       child = Nokogiri::XML::Element.allocate
       child.send(:setup_record, owner, @document, self, offset + 13, start, limit)
+      if @scope
+        inherited = owner.equal?(@document) ? @scope : owner.instance_variable_get(:@attribute_scope)
+        child.send(:resolve_record, inherited)
+      end
       child
     end
 

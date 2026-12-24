@@ -127,7 +127,7 @@ module Nokogiri
         fragment = allocate
         fragment.send(:setup_node, nil, doc, DOCUMENT_FRAG_NODE)
         fragment.instance_variable_set(:@parse_options, options)
-        fragment.send(:unpack_tree, RattleNokogiri::Native.tape(input || ""), html: true)
+        fragment.send(:unpack_html, RattleNokogiri::Native.tape(input || ""))
       end
     end
   end

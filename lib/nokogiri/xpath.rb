@@ -37,7 +37,7 @@ module Nokogiri
         return if fields.any? { |s| s.include?("\0") }
         indices = RattleNokogiri::Native.ns_find(@namespace_index || @namespace_source, fields.join("\0"),
                                                        @namespace_rows.length, !!@namespace_index)
-        indices.map! { |i| @namespace_rows.fetch(i) }
+        @namespace_arena.resolve_rows(indices, @namespace_rows)
       end
     end
 

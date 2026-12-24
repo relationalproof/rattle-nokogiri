@@ -278,7 +278,7 @@ module Nokogiri
         elsif active && changed
           changed.send(:track_change, active)
         end
-        @namespace_index = @namespace_source = @namespace_rows = nil if @namespace_rows
+        @namespace_arena = @namespace_index = @namespace_source = @namespace_rows = nil if @namespace_rows
         @arena = nil
         @query_cache = nil
       end

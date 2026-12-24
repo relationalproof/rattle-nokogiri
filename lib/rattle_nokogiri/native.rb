@@ -113,7 +113,7 @@ module RattleNokogiri
     def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
       input = source.frozen? ? source : source.b
-      capacity = document ? [input.bytesize * 6, input.bytesize + 16 * 65536].min : input.bytesize * 4
+      capacity = document ? [input.bytesize * 7, input.bytesize + 16 * 65536].min : input.bytesize * 4
       function = document ? DOCUMENT : (html ? HTML : XML)
       # Do not zero-fill or retain the maximum-sized scratch buffer.
       # The native writer reports one plus the initialized prefix length.
