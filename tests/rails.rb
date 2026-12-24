@@ -58,3 +58,14 @@ puts node.attributes.keys.inspect
 node.attributes["title"].remove
 puts node.attributes.keys.inspect
 puts node.children.first.attributes.empty?
+
+fragment = Loofah.html4_fragment("<p title='a' class='b' id='c'>text</p>")
+para = fragment.children.first
+visited = []
+scrubber = Loofah::Scrubber.new(direction: :bottom_up) do |node|
+  visited << node.name
+  node.attribute_nodes.each { |attr| attr.remove unless attr.name == "id" } if node.element?
+  Loofah::Scrubber::CONTINUE
+end
+fragment.scrub!(scrubber)
+puts [visited, para.attributes.keys, fragment.to_html].inspect

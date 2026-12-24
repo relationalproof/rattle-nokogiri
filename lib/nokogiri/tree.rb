@@ -101,11 +101,13 @@ module Nokogiri
         value = @attrs && @attrs[name]
         return value unless value.is_a?(String)
         attr = Attr.allocate
-        attr.send(:setup_parsed, self, -name, ATTRIBUTE_NODE, value, nil)
+        key = -name
+        attr.send(:setup_parsed, self, key, ATTRIBUTE_NODE, value, nil)
+        # Keep the lookup key independent of the public name used by decorators.
+        attr.instance_variable_set(:@qualified_key, key)
         if @attribute_scope && name.include?(":")
           prefix, local = @storage.attribute_parts(name)
           attr.instance_variable_set(:@node_name, local)
-          attr.instance_variable_set(:@qualified_key, -name)
           attr.instance_variable_set(:@namespace, @attribute_scope.fetch(prefix))
         end
         @attrs[name] = attr
