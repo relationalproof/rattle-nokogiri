@@ -205,3 +205,16 @@ puts "exact fit and every shorter batch capacity"
   end
 end
 puts "192 repeated and shadowed qualified searches agree with full resolution"
+
+# A rejected suffix must never expose matches from a valid prefix.
+query = ["urn:x", "tag", "", "id", "v", "equal"].join("\0")
+hits = [5, 19, 90].map { |id| [id].pack("V") + "urn:x\0tag\0id\0\0v\0\0" }.join
+raise unless Native.ns_find(hits, query, 3, true) == [5, 19, 90]
+[[hits, 2], [hits + "\x01", 4]].each do |data, capacity|
+  begin
+    Native.ns_find(data, query, capacity, true)
+    raise "partial namespace results escaped"
+  rescue ArgumentError
+  end
+end
+puts "qualified search rejects short destinations and malformed suffixes"
