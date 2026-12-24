@@ -39,5 +39,5 @@ coverage.each do |kind, hits|
   if ENV["SHOW_MISSES"] && kind == :lines
     hits.reject { |_, hit| hit }.keys.group_by(&:first).each { |f, lines| puts "#{File.basename(f)} #{lines.map(&:last).join(',')}" }
   end
-  abort "coverage regression for #{kind}" if ratio < {lines: 100, branches: 95}.fetch(kind)
+  abort "coverage regression for #{kind}" if ratio < {lines: 100, branches: 97}.fetch(kind)
 end
