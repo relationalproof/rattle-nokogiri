@@ -74,8 +74,12 @@ pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
         }
     }
     if capacity > 0 {
-        if let Some(index) = super::query::shared_index(&mut rows, capacity) {
-            let reserve = input.len() + rows.len() * 18 + index.len() + 5;
+        let reserve = input.len() + rows.len() * 18;
+        if let Some(shared) = super::query::shared_index(&mut rows, capacity) {
+            let super::query::Shared::Ready(index) = shared else {
+                return super::arena::encode(rows, reserve, true);
+            };
+            let reserve = reserve + index.len() + 5;
             let mut tape = super::arena::encode(rows, reserve, true)?;
             let base = tape.len();
             if base + index.len() + 5 <= capacity {

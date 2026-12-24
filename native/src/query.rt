@@ -181,11 +181,16 @@ pub fn attribute_text(bytes: &[u8], ranges: &[u8], key: &[u8], output: &mut [u8]
     Some(written)
 }
 
+pub enum Shared {
+    Ready(Vec<u8>),
+    TooLarge,
+}
+
 /// Without descendant declarations, a tag and its ordered attribute keys
 /// determine all expanded names. Ask RattleXML to validate each combination
 /// once, including collisions after expansion and the reserved xml prefix.
 /// Return None to use the ordinary resolver on more diverse documents.
-pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Vec<u8>> {
+pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Shared> {
     if rows.len() < 32 || !matches!(rows[0].0, xml::NodeKind::Element) { return None; }
     let mut samples = Vec::new();
     let mut ids = Vec::with_capacity(rows.len());
@@ -222,9 +227,12 @@ pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Vec<u8>> {
         if i != 0 { exchange_values(&mut entry.4, &mut row.3); }
         let fits = qualified::append_entry(&mut index, entry, i as u32, capacity);
         if i != 0 { exchange_values(&mut entry.4, &mut row.3); }
-        if !fits { return None; }
+        // Every name combination was already validated before emitting
+        // the first entry. Discard the partial index without resolving
+        // a second URI copy for every row in a large document.
+        if !fits { return Some(Shared::TooLarge); }
     }
-    Some(index)
+    Some(Shared::Ready(index))
 }
 
 fn exchange_values(resolved: &mut xml::NsAttrs, lexical: &mut xml::Attributes) {

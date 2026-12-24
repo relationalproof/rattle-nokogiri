@@ -62,3 +62,13 @@ rejects(NotImplementedError) { RattleNokogiri::HTML.write(+"", paragraph.attribu
   source = "<r xmlns:p='urn:p' xmlns:q='urn:p'>" + "<p:x p:id='1'/>" * 40 + last + "</r>"
   rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(source) }
 end
+
+# Even after exceeding the index capacity, later key combinations must
+# already have passed namespace checks and the full DOM budget still applies.
+uri = "urn:" + "s" * 1000
+prefix = "<r xmlns='#{uri}'>" + "<i/>" * 30_000
+large = Nokogiri.XML(prefix + "</r>")
+raise unless large.root.namespace.href == uri && large.instance_variable_get(:@namespace_source)
+rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(prefix + "<i z:k='1'/></r>") }
+rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(prefix + "<i/>" * 3_000 + "</r>") }
+puts "oversized qualified index retains validation and DOM limits"
