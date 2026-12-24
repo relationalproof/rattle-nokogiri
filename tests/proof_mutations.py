@@ -32,7 +32,12 @@ def check(pkg, crate, mutations):
             path.write_text(original.replace(before, after))
             result = build()
             constructor_types = {"emit": "Ordered", "opened": "Prefix", "leaf": "Step", "add_row": "Table"}
-            if goal in constructor_types:
+            if goal == "stack":
+                rejected = ("grind` found no proof" in result.stdout
+                            and "known.if-enter.limits ≡ cond" in result.stdout
+                            and "known.loop-limits.limits ++ [ known.end.result ]" in result.stdout
+                            and "proofs/Lib.antt:" in result.stdout)
+            elif goal in constructor_types:
                 # A hand-written proof fails at the corresponding constructor.
                 rejected = (f"error: this `{goal}` lands at index" in result.stdout
                             and f"expected type `{constructor_types[goal]}" in result.stdout
@@ -58,12 +63,13 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("limits.push(end);", "limits.push(child);", "packed_walk", "stack"),
     ("if hit {\n        written", "if !hit {\n        written", "packed_step", "returns"),
     ("child * 1048576", "child * 524288", "sibling_output", "returns"),
-    ("cursor = end;", "cursor = start;", "siblings"),
+    ("cursor = end;\n    }", "cursor = start;\n    }", "siblings"),
     ("split_at(end - cursor - 10)", "split_at(end - cursor - 9)", "output_step", "returns"),
     ("Some(at + payload.len())", "Some(at)", "emit_bytes", "returns"),
-    ("cursor = next;", "cursor = start;", "walk_text"),
+    ("active = carry;\n        cursor = next;", "active = carry;\n        cursor = start;", "walk_text"),
     ("Some((ns, value, tail))", "Some((value, ns, tail))", "index_pair", "returns"),
     ("input.split_at(4)", "input.split_at(3)", "index_header", "returns"),
     ("next == stop", "next != stop", "group_step", "returns"),

@@ -45,11 +45,14 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8], packed: bool) -> O
         if names.len() == 128 { return Some(0); }
         names.push(name);
     }
+    if packed {
+        let tests: Vec<Vec<u8>> = names.iter().map(|name| name.to_vec()).collect();
+        return Some(records::packed_walk(bytes, &tests, output)? / 8);
+    }
     let mut limits = Vec::new();
     limits.push(bytes.len());
     let mut cursor = 1;
     let mut count = 0;
-    let mut packed_bytes = 0;
     while let Some(&limit) = limits.last() {
         if cursor == limit {
             limits.pop();
@@ -63,28 +66,19 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8], packed: bool) -> O
             let payload = &bytes[cursor + 13..child];
             let tag = &payload[..records::field_len(payload)?];
             let depth = limits.len();
-            let (next, enter) = if packed {
-                let (next, _, enter, written) = records::packed_step(
-                    tag, names[depth - 1], depth, names.len(), cursor, child, end, limit,
-                    output, packed_bytes)?;
-                packed_bytes = written;
-                (next, enter)
-            } else {
-                let (next, emit, enter) = records::path_step(
-                    tag, names[depth - 1], depth, names.len(), cursor, child, end, limit)?;
-                if emit {
-                    output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
-                    count += 1;
-                }
-                (next, enter)
-            };
+            let (next, emit, enter) = records::path_step(
+                tag, names[depth - 1], depth, names.len(), cursor, child, end, limit)?;
+            if emit {
+                output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
+                count += 1;
+            }
             if enter { limits.push(end); }
             cursor = next;
             continue;
         }
         cursor = end;
     }
-    Some(if packed { packed_bytes / 8 } else { count })
+    Some(count)
 }
 
 /// Store only qualified elements. The ordinal counts all XML rows,

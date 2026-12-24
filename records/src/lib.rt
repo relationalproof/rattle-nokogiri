@@ -428,3 +428,51 @@ pub fn packed_step(tag: &[u8], test: &[u8], depth: usize, count: usize,
     }
     Some((next, hit, enter, written))
 }
+
+/// Follow the active subtree limits until even the document frame closes.
+#[total]
+pub fn packed_walk(bytes: &[u8], names: &[Vec<u8>], out: &mut [u8]) -> Option<usize>
+    ensures {
+        elim result [ None ↦ ⊤ | Some n ↦
+          (n ≤ length out.old) × specs.Walk bytes.now names.now out.old (length bytes.now) [] n out.new ]
+    }
+{
+    if bytes.len() == 0 || bytes.len() >= 1048576 || bytes[0] != 0 { return None; }
+    let mut limits = Vec::new();
+    limits.push(bytes.len());
+    let mut cursor = 1;
+    let mut written = 0;
+    while limits.len() > 0 {
+        let depth = limits.len();
+        let limit = limits[depth - 1];
+        if cursor == limit {
+            limits.pop();
+            continue;
+        }
+        if cursor >= limit || limit > bytes.len() { return None; }
+        let record = bytes.split_at(cursor).1;
+        if record.len() < 9 { return None; }
+        let kind = record[0];
+        let end = u32::from_le_bytes([record[5], record[6], record[7], record[8]]) as usize;
+        if kind != 1 {
+            if kind != 3 && kind != 4 && kind != 8 { return None; }
+            if !text_step(cursor, end, end, limit, false) { return None; }
+            cursor = end;
+            continue;
+        }
+        if record.len() < 13 { return None; }
+        let child = u32::from_le_bytes([record[9], record[10], record[11], record[12]]) as usize;
+        if child <= cursor + 13 || child > bytes.len() { return None; }
+        let payload = bytes.split_at(child).0.split_at(cursor + 13).1;
+        let (tag, _) = field(payload)?;
+        if depth > names.len() { return None; }
+        let test = &names[depth - 1];
+        let (next, hit, enter, size) = packed_step(tag, test.as_slice(), depth, names.len(),
+                                                  cursor, child, end, limit, out, written)?;
+        if enter { limits.push(end); }
+        written = size;
+        cursor = next;
+    }
+    if cursor != bytes.len() { return None; }
+    Some(written)
+}

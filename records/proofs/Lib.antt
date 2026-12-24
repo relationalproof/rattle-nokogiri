@@ -3,9 +3,9 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
-from Rattle.records.specs use empty_walk, advance, initial, emit, miss, begin, visited, empty_siblings, sibling
+from Rattle.records.specs use empty_walk, advance, initial, emit, miss, begin, visited, empty_siblings, sibling, begin_walk, unwind, skip_text, visit_tag
 from Rattle.records.specs use leaf, opened, closed, pair, matches
-from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌, cond, ◌++◌, [], ◌∷◌
 from RattleGenerated.Prelude use inl, inr
 use Rattle.records.crate.needs as needs
 pub mod Edits
@@ -81,3 +81,34 @@ siblings-loop-cursor-preserved known =
     sibling _ _ known.element-record.value known.end.result _ _ _ _
       known.loop-cursor.invariant.3 (grind (auto)) (grind (auto)) (grind (auto))
       (grind (auto)) emitted.0)
+
+
+pub packed_walk-loop-limits-init {𝓁} : needs.packed_walk-loop-limits-init-goal {𝓁}
+packed_walk-loop-limits-init known =
+  (grind (auto), grind, rw (known.push.ensures.value, known.new-limits.ensures.value,
+    known.len-2.ensures.value) begin_walk)
+
+pub packed_walk-loop-limits-preserved {𝓁} : needs.packed_walk-loop-limits-preserved-goal {𝓁}
+packed_walk-loop-limits-preserved known =
+  (grind, grind, rw known.pop.ensures.rest
+    (unwind _ _ _ _ known.loop-limits.invariant.2 (grind (auto))))
+
+pub packed_walk-loop-limits-preserved-2 {𝓁} : needs.packed_walk-loop-limits-preserved-2-goal {𝓁}
+packed_walk-loop-limits-preserved-2 known =
+  (grind (auto), grind, skip_text _ known.element-value.value known.element-record.value _ _ _ _
+    known.loop-limits.invariant.2 (grind (auto)) (grind (auto)) (grind) (grind (auto)) (grind (auto)))
+
+pub packed_walk-loop-limits-preserved-3 {𝓁} : needs.packed_walk-loop-limits-preserved-3-goal {𝓁}
+packed_walk-loop-limits-preserved-3 known =
+  let field = rw (known.in_ok-tag.is, known.split_at-payload.ensures.rest,
+    known.split_at.ensures.front) at known.field-tag.ensures.exact in
+  let step = rw (known.in_ok-next.is, known.as_slice.ensures.value, known.len-depth.ensures.value,
+    known.len-7.ensures.value) at known.packed_step-next.ensures.value in
+  let stack : known.if-enter.limits ≡ cond known.in_ok-next.field-0.2
+    (known.loop-limits.limits ++ [ known.end.result ]) known.loop-limits.limits = grind (auto) in
+  (grind (auto), grind (auto), rw stack
+    (visit_tag _ known.element-value.value known.child.result known.end.result _ _ _
+      known.in_ok-tag.field-0.0.now known.in_ok-tag.field-0.1.now known.element-names.value
+      _ known.in_ok-next.field-0.1 known.in_ok-next.field-0.2 _ _
+      known.loop-limits.invariant.2 (grind (auto)) (grind (auto)) (grind (auto)) (grind (auto))
+      field (grind (auto)) step.0 step.1 step.2))

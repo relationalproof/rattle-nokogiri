@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.records.crate.given use walk_text-given, survivors-given, step-given, scan-given, field_len-given, single_word-given, contains_word-given, siblings-given
+from Rattle.records.crate.given use walk_text-given, survivors-given, step-given, scan-given, field_len-given, single_word-given, contains_word-given, siblings-given, packed_walk-given
 use Rattle.records.specs as specs
 from RattleGenerated.Prelude use ◌<◌, ◌⊎◌, ◌++◌, ◌≤◌, ◌-◌, length, ◌+◌, ◌≡◌
 from Rattle.records.specs use delimiter
@@ -59,4 +59,11 @@ siblings = record {
     (now.written ≤ length now.out.old) ×
     specs.Siblings now.bytes.now now.start now.limit now.args.out.old now.cursor now.written now.out.old;
   loop-cursor-measure = λ now. now.limit - now.cursor;
+}
+
+abbrev pub packed_walk {𝓁} : packed_walk-given {𝓁, _}
+packed_walk = record {
+  loop-limits = λ now. (now.cursor ≤ length now.bytes.now) × (now.written ≤ length now.out.old) ×
+    specs.Walk now.bytes.now now.names.now now.args.out.old now.cursor now.limits now.written now.out.old;
+  loop-limits-measure = λ now. (length now.bytes - now.cursor) + (length now.bytes - now.cursor) + length now.limits;
 }

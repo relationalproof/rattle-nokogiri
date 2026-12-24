@@ -24,7 +24,7 @@ def markup(node)
   end
 end
 
-def check(bytes, cursor, parent, node, elements, positions = nil)
+def check(bytes, cursor, parent, node, elements, positions = nil, paths = nil, ancestors = [])
   positions << cursor if positions
   kind, data, attrs, children = node
   start = cursor
@@ -42,16 +42,19 @@ def check(bytes, cursor, parent, node, elements, positions = nil)
   end
   raise "payload" unless bytes.byteslice(cursor, payload.bytesize) == payload.b
   cursor += payload.bytesize
+  names = ancestors + [data]
+  content = cursor
   expected = []
   children.each do |child|
     at = cursor
-    cursor = check(bytes, at, start, child, elements, positions)
+    cursor = check(bytes, at, start, child, elements, positions, paths, names)
     next unless child[0] == 1
     # Derive the packed slots from the source tree, including both NULs.
-    content = at + 15 + child[1].bytesize + child[2].sum { |k, v| k.bytesize + v.bytesize + 2 }
-    expected << (at | (content << 20) | (cursor << 40))
+    child_content = at + 15 + child[1].bytesize + child[2].sum { |k, v| k.bytesize + v.bytesize + 2 }
+    expected << (at | (child_content << 20) | (cursor << 40))
   end
   if kind == 1
+    paths[start] = [names, start | (content << 20) | (cursor << 40)] if paths
     raise "wrong sibling sequence" unless Native.siblings(bytes, first, cursor) == expected
   end
   raise "wrong subtree end" unless cursor == limit
@@ -66,7 +69,14 @@ queries = [["*", "", "", 0], ["b", "", "", 0], ["*", "id", "", 1],
   bytes = Native.tape(markup(root), document: true)
   elements = {}
   raise unless bytes.frozen? && bytes.getbyte(0).zero?
-  raise unless check(bytes, 1, 0, root, elements) == bytes.bytesize
+  paths = {}
+  raise unless check(bytes, 1, 0, root, elements, nil, paths) == bytes.bytesize
+  [%w[*], %w[* *], %w[* b *], %w[* * * *], %w[* * a * c], %w[* * * * * *]].each do |steps|
+    expected = paths.sort.filter_map do |_, (names, packed)|
+      packed if names.size == steps.size && steps.each_index.all? { |j| steps[j] == "*" || steps[j] == names[j] }
+    end
+    raise "packed path #{i} #{steps}" unless Native.path_rows(bytes, steps.join("\0")) == expected
+  end
   queries.each do |name, key, value, mode|
     expected = elements.filter_map do |start, (tag, attrs)|
       next unless name == "*" || tag == name
@@ -81,7 +91,7 @@ queries = [["*", "", "", 0], ["b", "", "", 0], ["*", "id", "", 1],
     raise "query #{i} #{name} #{mode}" unless Native.find(bytes, name, key, value, mode) == expected
   end
 end
-puts "128 DOM layouts and #{128 * queries.length} direct offset queries"
+puts "128 DOM layouts and #{128 * queries.length} direct offset queries plus 768 packed paths"
 
 # Truncate one element at every byte inside its header, name and attributes.
 # A sentinel alone represents an empty stream and is not a partial record.

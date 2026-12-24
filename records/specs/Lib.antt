@@ -192,3 +192,29 @@ pub data Siblings (bytes : List ℕ) (start limit : ℕ) (original : List ℕ) :
     text_step cursor child end limit (eqb kind 1) ≡ true →
     (after, n) ≡ sibling_output before at kind cursor child end →
     Siblings bytes start limit original end n after
+
+abbrev pub top : List ℕ → Option ℕ
+top stack = get_elem? stack (length stack - 1)
+
+pub data Walk (bytes : List ℕ) (names : List (List ℕ)) (original : List ℕ) :
+    ℕ → List ℕ → ℕ → List ℕ → Type 0 where
+  begin_walk : Walk bytes names original 1 [ length bytes ] 0 original
+  unwind : (cursor : ℕ) (stack : List ℕ) (at : ℕ) (before : List ℕ) →
+    Walk bytes names original cursor stack at before → top stack ≡ Some cursor →
+    Walk bytes names original cursor (take (length stack - 1) stack) at before
+  skip_text : (cursor limit kind end : ℕ) (stack : List ℕ) (at : ℕ) (before : List ℕ) →
+    Walk bytes names original cursor stack at before → top stack ≡ Some limit →
+    kind ≡ byte_at (drop cursor bytes) 0 → kind ≢ 1 →
+    end ≡ word_at (drop cursor bytes) 5 → text_step cursor end end limit false ≡ true →
+    Walk bytes names original end stack at before
+  visit_tag : (cursor limit child end : ℕ) (stack : List ℕ) (at : ℕ) (before tag tail test : List ℕ)
+    (next : ℕ) (hit enter : Bool) (size : ℕ) (after : List ℕ) →
+    Walk bytes names original cursor stack at before → top stack ≡ Some limit →
+    byte_at (drop cursor bytes) 0 ≡ 1 →
+    end ≡ word_at (drop cursor bytes) 5 → child ≡ word_at (drop cursor bytes) 9 →
+    Field (drop (cursor + 13) (take child bytes)) tag tail →
+    get_elem? names (length stack - 1) ≡ Some test →
+    path_step tag test (length stack) (length names) cursor child end limit ≡ Some (next, hit, enter) →
+    after ≡ cond hit (write before at (packed cursor child end)) before →
+    size ≡ cond hit (at + 8) at →
+    Walk bytes names original next (cond enter (stack ++ [ end ]) stack) size after
