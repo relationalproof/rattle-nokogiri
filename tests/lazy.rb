@@ -219,3 +219,21 @@ raise unless first.text == "A茶B"
 mixed.at_xpath("//b").unlink
 raise unless first.text == "AB"
 puts "ordinary descendant text skips wrappers and respects newly removed descendants"
+
+node = Nokogiri.XML("<r id='v' ids='long' k=''/>").root
+raise unless node["id"] == "v" && node["ids"] == "long" && node["k"] == ""
+raise unless node["i"].nil? && node["id\0v"].nil? && !node.key?("id\0v") && node["verylong" * 50].nil?
+puts "attribute reads stop at key boundaries"
+
+doc = Nokogiri.XML("<r><i/><i/></r>")
+decorator = Module.new do
+  def self.extended(set)
+    raise unless set.document && set.empty?
+  end
+  def decorated? = true
+end
+doc.decorators(Nokogiri::XML::NodeSet) << decorator
+set = doc.root.element_children
+raise unless set.decorated? && set.size == 2 && set.document.equal?(doc)
+raise unless doc.xpath("//missing").decorated? && doc.xpath("//i").decorated?
+puts "node set decoration runs on the initialized document before snapshot members"

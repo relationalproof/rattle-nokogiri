@@ -370,9 +370,16 @@ module Nokogiri
 
       # Accept either a private result array or a frozen snapshot.
       def self.from_snapshot(document, nodes)
-        set = new(document, EMPTY_MEMBERS)
-        set.instance_variable_set(:@members, nodes) unless nodes.empty?
-        set
+        allocate.send(:setup_snapshot, document, nodes)
+      end
+
+      # Preserve the gem's decoration order without constructing and
+      # iterating an empty input list before installing the snapshot.
+      private def setup_snapshot(document, nodes)
+        @document = document
+        document.decorate(self)
+        @members = nodes unless nodes.empty?
+        self
       end
 
       def push(node)
