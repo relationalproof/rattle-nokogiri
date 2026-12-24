@@ -241,3 +241,16 @@ pub fn extend_cut(previous: usize, stop: usize) -> usize
 {
     if previous < stop { stop } else { previous }
 }
+
+/// Return (copy text, terminate field, next active boundary).
+#[total]
+pub fn group_step(rows: bool, active: usize, kind: u8, end: usize, next: usize) -> (bool, bool, usize)
+    ensures { result ≡ specs.group_step rows active kind end next }
+    ensures nested { next < active → (result.1 ≡ false) × (result.2 ≡ active) }
+    ensures outside { (rows ≡ true) → (active ≡ 0) → (result.0 ≡ false) }
+{
+    let stop = if rows && active == 0 && kind == 1 { end } else { active };
+    let close = stop != 0 && next == stop;
+    let copy = (kind == 3 || kind == 4) && (!rows || stop != 0);
+    (copy, close, if close { 0 } else { stop })
+}

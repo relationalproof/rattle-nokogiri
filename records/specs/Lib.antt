@@ -123,3 +123,14 @@ text_step start next end bound element =
 
 abbrev pub extend_cut : ℕ → ℕ → ℕ
 extend_cut previous stop = cond (ltb previous stop) stop previous
+
+-- A top-level element opens a field. Nested elements inherit its end.
+abbrev pub boundary : Bool → ℕ → ℕ → ℕ → ℕ
+boundary rows active kind end =
+  cond (rows && eqb active 0 && eqb kind 1) end active
+
+abbrev pub group_step : Bool → ℕ → ℕ → ℕ → ℕ → (Bool × Bool × ℕ)
+group_step rows active kind end next =
+  let stop = boundary rows active kind end in
+  let close = not (eqb stop 0) && eqb next stop in
+  ((eqb kind 3 || eqb kind 4) && (not rows || not (eqb stop 0)), close, cond close 0 stop)

@@ -150,17 +150,17 @@ pub fn texts(bytes: &[u8], ranges: &[u8], output: &mut [u8], rows: bool) -> Opti
             let next = if element { word(bytes, cursor + 9)? } else { end };
             let bound = if field_end == 0 { limit } else { field_end };
             if !records::text_step(cursor, next, end, bound, element) { return None; }
-            if rows && field_end == 0 && element { field_end = end; }
-            if (!rows || field_end != 0) && (kind == 3 || kind == 4) {
+            let (copy, close, active) = records::group_step(rows, field_end, kind, end, next);
+            field_end = active;
+            if copy {
                 let text = &bytes[cursor + 9..end - 1];
                 output.get_mut(written..written + text.len())?.copy_from_slice(text);
                 written += text.len();
             }
             cursor = next;
-            if cursor == field_end {
+            if close {
                 *output.get_mut(written)? = 0;
                 written += 1;
-                field_end = 0;
             }
         }
         if rows {

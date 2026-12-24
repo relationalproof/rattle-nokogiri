@@ -89,3 +89,12 @@ fn merge_ends() {
     assert_eq!(super::extend_cut(9, 7), 9);
     assert_eq!(super::extend_cut(9, 9), 9);
 }
+
+#[test]
+fn row_fields() {
+    assert_eq!(super::group_step(true, 0, 3, 12, 12), (false, false, 0));
+    assert_eq!(super::group_step(true, 0, 1, 24, 24), (false, true, 0));
+    assert_eq!(super::group_step(true, 40, 1, 22, 22), (false, false, 40));
+    assert_eq!(super::group_step(true, 40, 4, 40, 40), (true, true, 0));
+    assert_eq!(super::group_step(false, 0, 3, 12, 12), (true, false, 0));
+}
