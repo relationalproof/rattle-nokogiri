@@ -76,16 +76,21 @@ Simple whole-document descendant searches for an element name or wildcard,
 optionally with one attribute presence, equality or CSS class test, scan the
 records directly. Only matches and their ancestors need wrappers. Absolute child-only paths
 without predicates follow checked record boundaries in Rattle. Relative
-paths visit one level at a time. A namespaced document keeps a frozen
-source snapshot and a row map until invalidation. An uncached qualified
-descendant search with at most one presence or equality filter reparses
-the snapshot with RattleXML and maps row indices back to Ruby objects.
+paths visit one level at a time. For qualified descendant searches with at
+most one presence or equality filter, a namespaced document reuses expanded
+names and maps matching rows back to Ruby objects. If the index exceeds the
+existing output buffer, uncached searches reparse a frozen source snapshot.
+
+On an unchanged, undecorated XML document without namespaces, NodeSet text
+reads can join ordered, disjoint element ranges in one native call. Overlapping
+or reordered sets use the gem's iteration order and preserve repeated text.
 
 Structural, name and attribute edits invalidate cached selections. Edits
 materialize only the local fields or sibling list needed for the change.
-After one element removal, direct descendant searches can still scan the
-original records and omit the removed interval. Further edits use the
-mutable tree. Lazy wrappers can retain the original bytes and previously
+After element removals, renames and attribute edits, simple descendant
+searches can still scan the original records. They reevaluate changed nodes,
+restore document order and exclude removed subtrees. Moving or inserting
+nodes switches searches to the mutable tree. Lazy wrappers can retain the original bytes and previously
 materialized nodes for the document lifetime. Each document caches up to
 eight selections or indexes and returns independent NodeSets.
 
@@ -95,15 +100,16 @@ eight selections or indexes and returns independent NodeSets.
 - [AnTT specifications](axis/specs/Lib.antt) cover child and descendant selection and the output length. The [HTML scanner](html/src/lib.rt) proves its quote-aware tag boundary, first closing-tag candidate offset and ASCII name folding, with bounds or length contracts. The [pinned XML core](vendor/rattle-xml) has separate contracts and proofs.
 - The [record contracts](records/src/lib.rt) specify the exact header bytes, width and placement of little-endian offset words in the reserved slots. Successful writes require ordered, representable offsets. Further [specifications](records/specs/Lib.antt) cover the first NUL delimiter and its bound, name and wildcard selection, attribute presence, equality and whole-word matching.
 - The [direct scanner](records/src/lib.rt) checks the sentinel and query mode. Each successful record step consumes a positive number of bytes bounded by the remaining input. The [loop proof](records/proofs/Lib.antt) establishes strictly increasing result offsets between the sentinel and the end of the input. For a successful scan, the [Exact relation](records/specs/Lib.antt) accounts for the entire byte stream after the sentinel. It requires each offset exactly when its tag and accumulated attribute decisions match. This covers the supported direct modes only. It does not prove that valid XML always yields a successful scan. The scan uses a temporary vector of machine-word offsets before packing 32-bit results for Ruby.
-- The [edit proofs](records/proofs/Edits.antt) establish that excluding a removed interval from a record-local query preserves the surviving offsets in order and agrees with querying the remaining records. Any removed hit makes the old selection too long. Positional predicates are outside this result.
+- The [edit proofs](records/proofs/Edits.antt) establish that excluding a sequence of removed intervals from a record-local query preserves the surviving offsets in order and agrees with querying the remaining records. Any removed hit makes the old selection too long. Positional predicates are outside this result. The child-path step contract checks bounds, progress and the choice to skip, emit or descend.
 - The [qualified selector](qualified/src/lib.rt) ties successful results to RattleXML's namespace resolution and descendant query specification for the supplied URI, local name and filters.
-- [Twenty-three mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
+- [Index proofs](qualified/proofs/Lib.antt) relate wildcard and named element tests and individual attribute comparisons to RattleXML predicates. Tests compare 117 indexed searches against resolving the source again.
+- [Twenty-seven mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
 - [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
 - Coverage gates apply to Ruby adapter code under `lib/` at 98% line and 88% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
 
 The functional proofs cover specific Rattle kernels. The native bridge uses the
 Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,
-selection of header slots by the encoder, child-path traversal, packing
+header and index encoding, the traversal stack, merging edit offsets, packing
 results for Ruby, Ruby object identity, cache invalidation, selector parsing,
 HTML recovery and sanitization policy lie outside those proofs. There is no end-to-end correctness or security claim.
 
