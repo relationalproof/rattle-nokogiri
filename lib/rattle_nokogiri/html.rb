@@ -40,7 +40,13 @@ module RattleNokogiri
     end
 
     def self.escape(text)
-      text = text.gsub("&", "&amp;") if text.include?("&")
+      if (at = text.byteindex("&"))
+        text = if text.byteindex("&", at + 1)
+          text.gsub("&", "&amp;")
+        else
+          text.dup.bytesplice(at, 1, "&amp;")
+        end
+      end
       text = text.gsub("<", "&lt;") if text.include?("<")
       text.include?(">") ? text.gsub(">", "&gt;") : text
     end

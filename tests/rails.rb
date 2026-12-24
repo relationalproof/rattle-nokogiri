@@ -69,3 +69,10 @@ scrubber = Loofah::Scrubber.new(direction: :bottom_up) do |node|
 end
 fragment.scrub!(scrubber)
 puts [visited, para.attributes.keys, fragment.to_html].inspect
+
+["茶 &amp; 水", "&amp;lt;", "&amp;&amp;", "A&lt;B&amp;C&gt;D"].each do |value|
+  fragment = Loofah.html4_fragment("<b title='#{value}'>#{value}</b>")
+  first = fragment.to_html
+  raise unless fragment.to_html == first
+  puts [first, fragment.children.first["title"], fragment.children.first.content].inspect
+end
