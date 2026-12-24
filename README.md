@@ -130,7 +130,7 @@ eight selections or indexes and returns independent NodeSets.
 - The [field step](records/src/lib.rt) specifies when a text or CDATA record contributes bytes, when the current field closes and which boundary carries forward. A nested step ending before the active boundary cannot close the field.
 - [Thirty-four mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
 - [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
-- Coverage gates apply to Ruby adapter code under `lib/` at 98% line and 88% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
+- Coverage gates apply to Ruby adapter code under `lib/` at 99% line and 90% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
 
 The functional proofs cover specific Rattle kernels. The native bridge uses the
 Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,
