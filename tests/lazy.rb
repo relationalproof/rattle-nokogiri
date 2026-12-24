@@ -303,3 +303,14 @@ known.unlink
 raise unless elements.size == 512 && doc.root.element_children.size == 511
 raise unless elements.last.equal?(doc.root.element_children.last)
 puts "wide mixed child scans preserve identity, order and pre-edit snapshots"
+
+# Resolve interleaved ordinals before any child list has been materialized.
+# The table includes non-elements even though current QName queries skip them.
+doc = Nokogiri.XML("<r xmlns='urn:r'>茶<!--note--><![CDATA[&]]><a/></r>")
+arena = doc.instance_variable_get(:@namespace_arena)
+positions = doc.instance_variable_get(:@namespace_rows)
+by_row = arena.resolve_rows([1, 2, 3, 4], positions)
+raise unless by_row.map(&:node_type) == [3, 8, 4, 1]
+raise unless by_row.map(&:content) == ["茶", "note", "&", ""]
+raise unless by_row.zip(doc.root.children.to_a).all? { |a, b| a.equal?(b) && a.parent.equal?(doc.root) }
+puts "qualified row lookup and child iteration share character and element wrappers"
