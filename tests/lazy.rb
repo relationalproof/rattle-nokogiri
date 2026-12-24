@@ -127,3 +127,16 @@ raise unless rows[1].text == "B" && wrappers(batch) == 4
 rows.first.children.first.content = "new"
 raise unless rows.text == "newAB"
 puts "joined text without wrapping nested nodes and CDATA"
+
+cuts = Nokogiri.XML("<r><g><a id='1'/><a id='2'/></g><g><a id='3'/><a id='4'/></g><a id='5'/></r>")
+all = cuts.xpath("//a")
+all[2].unlink
+all.first.unlink
+all[1].parent.unlink
+raise unless cuts.send(:search_arena)
+raise unless cuts.xpath("//a").to_a == [all[3], all[4]]
+raise unless cuts.xpath("//*[@id]").first.equal?(all[3])
+cuts.root.add_child(all.first)
+raise if cuts.send(:search_arena)
+raise unless cuts.xpath("//a").map { |n| n["id"] } == %w[4 5 1]
+puts "nested and out-of-order subtree removals, then reattachment"

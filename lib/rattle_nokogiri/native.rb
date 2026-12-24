@@ -42,6 +42,18 @@ module RattleNokogiri
       output.unpack("V#{size - 1}")
     end
 
+    EXCLUDE = extern("size_t rn_exclude(void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :EXCLUDE
+    private_class_method :rn_exclude
+
+    def self.exclude(hits, cuts)
+      input = hits.pack("V*")
+      output = NUL * input.bytesize
+      size = EXCLUDE.call(input, input.bytesize, cuts, cuts.bytesize, output, output.bytesize)
+      raise ArgumentError, "invalid cut list" unless size.between?(1, hits.length + 1)
+      output.unpack("V#{size - 1}")
+    end
+
     TEXTS = extern("size_t rn_texts(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :TEXTS
     private_class_method :rn_texts

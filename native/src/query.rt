@@ -174,3 +174,24 @@ pub fn texts(bytes: &[u8], ranges: &[u8], output: &mut [u8]) -> Option<usize> {
     }
     Some(written)
 }
+
+/// Both inputs are ordered by byte position. Nested and overlapping cuts
+/// are allowed. Each range can only extend the current exclusion boundary.
+pub fn exclude(hits: &[u8], cuts: &[u8], output: &mut [u8]) -> Option<usize> {
+    if hits.len() % 4 != 0 || cuts.len() % 8 != 0 { return None; }
+    let mut cursor = 0;
+    let mut limit = 0;
+    let mut count = 0;
+    for raw in hits.chunks_exact(4) {
+        let offset = word(raw, 0)?;
+        while cursor < cuts.len() && word(cuts, cursor)? <= offset {
+            limit = limit.max(word(cuts, cursor + 4)?);
+            cursor += 8;
+        }
+        if offset >= limit {
+            output.get_mut(count..count + 4)?.copy_from_slice(raw);
+            count += 4;
+        }
+    }
+    Some(count / 4)
+}

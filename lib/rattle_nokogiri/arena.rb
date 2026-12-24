@@ -18,7 +18,8 @@ module RattleNokogiri
     MODES = {nil => 0, present: 1, equal: 2, word: 3}.freeze
 
     def exclude(first, limit)
-      @removed = first...limit
+      (@cuts ||= {})[first] = limit
+      @packed_cuts = nil
       self
     end
 
@@ -27,7 +28,13 @@ module RattleNokogiri
       op, key, expected = filters.first
       mode = MODES[op]
       return unless mode && !key.is_a?(Array)
-      offsets = Native.find(@bytes, name, key.to_s, expected.to_s, mode, @removed)
+      single = @cuts && @cuts.size == 1 && @cuts.first
+      removed = single && (single[0]...single[1])
+      offsets = Native.find(@bytes, name, key.to_s, expected.to_s, mode, removed)
+      if @cuts && !single && !offsets.empty?
+        @packed_cuts ||= @cuts.sort.flatten.pack("V*").freeze
+        offsets = Native.exclude(offsets, @packed_cuts)
+      end
       offsets.map! { |offset| node(offset) }
     end
 

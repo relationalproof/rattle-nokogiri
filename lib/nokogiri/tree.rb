@@ -256,11 +256,11 @@ module Nokogiri
     class Document < Node
       attr_reader :encoding
 
-      # A first subtree removal preserves preorder outside one interval.
-      # Further edits use the mutable tree, never a stale selection.
+      # Removal preserves the original order of the remaining records.
       private def invalidate_queries(removed = nil)
-        @pruned = removed.send(:exclude_subtree, @arena) if @arena && removed
-        @pruned = nil unless @arena && removed
+        active = @arena || @pruned
+        @pruned = removed.send(:exclude_subtree, active) if active && removed
+        @pruned = nil unless removed
         @namespace_index = @namespace_source = @namespace_rows = nil if @namespace_rows
         @arena = nil
         @query_cache = nil

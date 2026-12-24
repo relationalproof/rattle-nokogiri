@@ -130,3 +130,11 @@ pub extern "C" fn rn_texts(bytes: &[u8], ranges: &[u8], output: &mut [u8]) -> us
         None => 0,
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_exclude(hits: &[u8], cuts: &[u8], output: &mut [u8]) -> usize {
+    match query::exclude(hits, cuts, output) {
+        Some(count) => count + 1,
+        None => 0,
+    }
+}
