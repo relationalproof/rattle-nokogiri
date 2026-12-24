@@ -75,6 +75,7 @@ queries = [["*", "", "", 0], ["b", "", "", 0], ["*", "id", "", 1],
     expected = paths.sort.filter_map do |_, (names, packed)|
       packed if names.size == steps.size && steps.each_index.all? { |j| steps[j] == "*" || steps[j] == names[j] }
     end
+    raise "offset path #{i} #{steps}" unless Native.path_find(bytes, steps.join("\0")) == expected.map { |word| word & 0xfffff }
     raise "packed path #{i} #{steps}" unless Native.path_rows(bytes, steps.join("\0")) == expected
   end
   queries.each do |name, key, value, mode|
@@ -91,7 +92,7 @@ queries = [["*", "", "", 0], ["b", "", "", 0], ["*", "id", "", 1],
     raise "query #{i} #{name} #{mode}" unless Native.find(bytes, name, key, value, mode) == expected
   end
 end
-puts "128 DOM layouts and #{128 * queries.length} direct offset queries plus 768 packed paths"
+puts "128 DOM layouts and #{128 * queries.length} direct offset queries plus 768 paths in both layouts"
 
 # Truncate one element at every byte inside its header, name and attributes.
 # A sentinel alone represents an empty stream and is not a partial record.

@@ -43,42 +43,10 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8], packed: bool) -> O
     for name in path.split(|&byte| byte == 0) {
         if name.is_empty() { return None; }
         if names.len() == 128 { return Some(0); }
-        names.push(name);
+        names.push(name.to_vec());
     }
-    if packed {
-        let tests: Vec<Vec<u8>> = names.iter().map(|name| name.to_vec()).collect();
-        return Some(records::packed_walk(bytes, &tests, output)? / 8);
-    }
-    let mut limits = Vec::new();
-    limits.push(bytes.len());
-    let mut cursor = 1;
-    let mut count = 0;
-    while let Some(&limit) = limits.last() {
-        if cursor == limit {
-            limits.pop();
-            continue;
-        }
-        let end = word(bytes, cursor + 5)?;
-        if end <= cursor + 9 || end > limit { return None; }
-        if bytes[cursor] == 1 {
-            let child = word(bytes, cursor + 9)?;
-            if child <= cursor + 13 || child > end { return None; }
-            let payload = &bytes[cursor + 13..child];
-            let tag = &payload[..records::field_len(payload)?];
-            let depth = limits.len();
-            let (next, emit, enter) = records::path_step(
-                tag, names[depth - 1], depth, names.len(), cursor, child, end, limit)?;
-            if emit {
-                output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
-                count += 1;
-            }
-            if enter { limits.push(end); }
-            cursor = next;
-            continue;
-        }
-        cursor = end;
-    }
-    Some(count)
+    let written = records::path_walk(packed, bytes, &names, output)?;
+    Some(written / if packed { 8 } else { 4 })
 }
 
 /// Store only qualified elements. The ordinal counts all XML rows,

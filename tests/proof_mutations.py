@@ -63,8 +63,9 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
-    ("limits.push(end);", "limits.push(child);", "packed_walk", "stack"),
-    ("if hit {\n        written", "if !hit {\n        written", "packed_step", "returns"),
+    ("&(start as u32).to_le_bytes()", "&(child as u32).to_le_bytes()", "output_path_step", "returns"),
+    ("limits.push(end);", "limits.push(child);", "path_walk", "stack"),
+    ("if hit {\n        written", "if !hit {\n        written", "output_path_step", "returns"),
     ("child * 1048576", "child * 524288", "sibling_output", "returns"),
     ("cursor = end;\n    }", "cursor = start;\n    }", "siblings"),
     ("split_at(end - cursor - 10)", "split_at(end - cursor - 9)", "output_step", "returns"),

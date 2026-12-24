@@ -83,27 +83,27 @@ siblings-loop-cursor-preserved known =
       (grind (auto)) emitted.0)
 
 
-pub packed_walk-loop-limits-init {𝓁} : needs.packed_walk-loop-limits-init-goal {𝓁}
-packed_walk-loop-limits-init known =
+pub path_walk-loop-limits-init {𝓁} : needs.path_walk-loop-limits-init-goal {𝓁}
+path_walk-loop-limits-init known =
   (grind (auto), grind, rw (known.push.ensures.value, known.new-limits.ensures.value,
     known.len-2.ensures.value) begin_walk)
 
-pub packed_walk-loop-limits-preserved {𝓁} : needs.packed_walk-loop-limits-preserved-goal {𝓁}
-packed_walk-loop-limits-preserved known =
+pub path_walk-loop-limits-preserved {𝓁} : needs.path_walk-loop-limits-preserved-goal {𝓁}
+path_walk-loop-limits-preserved known =
   (grind, grind, rw known.pop.ensures.rest
     (unwind _ _ _ _ known.loop-limits.invariant.2 (grind (auto))))
 
-pub packed_walk-loop-limits-preserved-2 {𝓁} : needs.packed_walk-loop-limits-preserved-2-goal {𝓁}
-packed_walk-loop-limits-preserved-2 known =
+pub path_walk-loop-limits-preserved-2 {𝓁} : needs.path_walk-loop-limits-preserved-2-goal {𝓁}
+path_walk-loop-limits-preserved-2 known =
   (grind (auto), grind, skip_text _ known.element-value.value known.element-record.value _ _ _ _
     known.loop-limits.invariant.2 (grind (auto)) (grind (auto)) (grind) (grind (auto)) (grind (auto)))
 
-pub packed_walk-loop-limits-preserved-3 {𝓁} : needs.packed_walk-loop-limits-preserved-3-goal {𝓁}
-packed_walk-loop-limits-preserved-3 known =
+pub path_walk-loop-limits-preserved-3 {𝓁} : needs.path_walk-loop-limits-preserved-3-goal {𝓁}
+path_walk-loop-limits-preserved-3 known =
   let field = rw (known.in_ok-tag.is, known.split_at-payload.ensures.rest,
     known.split_at.ensures.front) at known.field-tag.ensures.exact in
   let step = rw (known.in_ok-next.is, known.as_slice.ensures.value, known.len-depth.ensures.value,
-    known.len-7.ensures.value) at known.packed_step-next.ensures.value in
+    known.len-7.ensures.value) at known.output_path_step-next.ensures.value in
   let stack : known.if-enter.limits ≡ cond known.in_ok-next.field-0.2
     (known.loop-limits.limits ++ [ known.end.result ]) known.loop-limits.limits = grind (auto) in
   (grind (auto), grind (auto), rw stack

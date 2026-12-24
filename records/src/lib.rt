@@ -407,37 +407,42 @@ pub fn siblings(bytes: &[u8], start: usize, limit: usize, out: &mut [u8]) -> Opt
     Some(written)
 }
 
-/// Couple the traversal decision to the exact packed write. A miss or
+/// Couple the traversal decision to the exact offset or packed write. A miss or
 /// descent preserves both the output buffer and the write cursor.
 #[total]
-pub fn packed_step(tag: &[u8], test: &[u8], depth: usize, count: usize,
+pub fn output_path_step(wide: bool, tag: &[u8], test: &[u8], depth: usize, count: usize,
                    start: usize, child: usize, end: usize, limit: usize,
                    out: &mut [u8], at: usize) -> Option<(usize, bool, bool, usize)>
     ensures {
         elim result [ None ↦ ⊤ | Some p ↦
           (specs.path_step tag.now test.now depth count start child end limit ≡ Some (p.0, p.1, p.2)) ×
-          (out.new ≡ cond p.1 (specs.write out.old at (specs.packed start child end)) out.old) ×
-          (p.3 ≡ cond p.1 (at + 8) at) × (p.3 ≤ length out.old) × (start < p.0) × (p.0 ≤ limit) ]
+          (out.new ≡ cond p.1 (specs.write out.old at (specs.path_bytes wide start child end)) out.old) ×
+          (p.3 ≡ cond p.1 (at + cond wide 8 4) at) × (p.3 ≤ length out.old) × (start < p.0) × (p.0 ≤ limit) ]
     }
 {
     if at > out.len() { return None; }
     let (next, hit, enter) = path_step(tag, test, depth, count, start, child, end, limit)?;
     let mut written = at;
     if hit {
-        written = sibling_output(out, at, 1, start, child, end)?;
+        written = if wide {
+            sibling_output(out, at, 1, start, child, end)?
+        } else {
+            if start > 4294967295 { return None; }
+            emit_bytes(out, at, &(start as u32).to_le_bytes())?
+        };
     }
     Some((next, hit, enter, written))
 }
 
 /// Follow the active subtree limits until even the document frame closes.
 #[total]
-pub fn packed_walk(bytes: &[u8], names: &[Vec<u8>], out: &mut [u8]) -> Option<usize>
+pub fn path_walk(wide: bool, bytes: &[u8], names: &[Vec<u8>], out: &mut [u8]) -> Option<usize>
     ensures {
         elim result [ None ↦ ⊤ | Some n ↦
-          (n ≤ length out.old) × specs.Walk bytes.now names.now out.old (length bytes.now) [] n out.new ]
+          (n ≤ length out.old) × specs.Walk wide bytes.now names.now out.old (length bytes.now) [] n out.new ]
     }
 {
-    if bytes.len() == 0 || bytes.len() >= 1048576 || bytes[0] != 0 { return None; }
+    if bytes.len() == 0 || (wide && bytes.len() >= 1048576) || bytes[0] != 0 { return None; }
     let mut limits = Vec::new();
     limits.push(bytes.len());
     let mut cursor = 1;
@@ -467,7 +472,7 @@ pub fn packed_walk(bytes: &[u8], names: &[Vec<u8>], out: &mut [u8]) -> Option<us
         let (tag, _) = field(payload)?;
         if depth > names.len() { return None; }
         let test = &names[depth - 1];
-        let (next, hit, enter, size) = packed_step(tag, test.as_slice(), depth, names.len(),
+        let (next, hit, enter, size) = output_path_step(wide, tag, test.as_slice(), depth, names.len(),
                                                   cursor, child, end, limit, out, written)?;
         if enter { limits.push(end); }
         written = size;
