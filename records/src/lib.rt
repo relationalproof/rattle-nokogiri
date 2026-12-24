@@ -311,6 +311,10 @@ pub fn walk_text(bytes: &[u8], start: usize, limit: usize, rows: bool,
           (p.0 ≤ length bytes.now) × (p.1 ≤ length out.old) ×
           (p.1 ≤ limit - start) × (p.2 ≡ 0) ]
     }
+    ensures trace {
+        elim result [ None ↦ ⊤ | Some p ↦
+          specs.TextWalk bytes.now start limit rows out.old p.0 p.2 p.1 out.new ]
+    }
 {
     if start > limit || limit > bytes.len() { return None; }
     let mut cursor = start;
@@ -328,13 +332,33 @@ pub fn walk_text(bytes: &[u8], start: usize, limit: usize, rows: bool,
         let bound = if active == 0 { limit } else { active };
         if !text_step(cursor, next, end, bound, kind == 1) { return None; }
         let (copy, close, carry) = group_step(rows, active, kind, end, next);
-        if copy {
-            let payload = record.split_at(9).1.split_at(end - cursor - 10).0;
-            written = emit_bytes(out, written, payload)?;
-        }
-        if close { written = emit_bytes(out, written, b"\0")?; }
+        written = output_step(out, written, record, cursor, end, copy, close)?;
         active = carry;
         cursor = next;
     }
     Some((cursor, written, active))
+}
+
+/// Emit the precise text or CDATA slice selected by the step, and the
+/// optional field delimiter, leaving the rest of the buffer unchanged.
+#[total]
+fn output_step(out: &mut [u8], at: usize, raw: &[u8], cursor: usize,
+               end: usize, copy: bool, close: bool) -> Option<usize>
+    ensures {
+        elim result [ None ↦ ⊤ | Some n ↦
+          ((out.new, n) ≡ specs.output_step out.old at raw.now cursor end copy close) ×
+          (n ≤ length out.old) × (n ≤ at + (end - cursor)) ×
+          (copy ≡ false → n ≤ at + 1) ]
+    }
+{
+    if at > out.len() || end <= cursor || end - cursor < 10 || end - cursor > raw.len() {
+        return None;
+    }
+    let mut written = at;
+    if copy {
+        let payload = raw.split_at(9).1.split_at(end - cursor - 10).0;
+        written = emit_bytes(out, written, payload)?;
+    }
+    if close { written = emit_bytes(out, written, b"\0")?; }
+    Some(written)
 }

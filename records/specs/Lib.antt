@@ -4,7 +4,7 @@ from RattleGenerated.Prelude use ◌<◌, ◌≤◌
 from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, leb, ltb, drop, false, length, not, true, ◌&&◌, ◌||◌
-from Rattle.core.specs.Numbers.Bits use little_endian
+from Rattle.core.specs.Numbers.Bits use little_endian, of_little_endian
 from RattleGenerated.Prelude use List, None, Option, Some, [], cond, eqb, ℕ, ◌++◌, ◌+◌, ◌∷◌
 
 abbrev pub width : ℕ → ℕ
@@ -139,3 +139,37 @@ abbrev pub Pair : List ℕ → List ℕ → List ℕ → List ℕ → Type 0
 Pair input first second tail =
   Field input first (drop (length first + 1) input) ×
   Field (drop (length first + 1) input) second tail
+
+abbrev pub write : List ℕ → ℕ → List ℕ → List ℕ
+write out at payload =
+  take at out ++ payload ++ drop (length payload) (drop at out)
+
+-- Payload excludes the nine-byte character header and the trailing NUL.
+abbrev pub chunk : List ℕ → ℕ → ℕ → List ℕ
+chunk raw cursor end = take (end - cursor - 10) (drop 9 raw)
+
+abbrev pub output_step : List ℕ → ℕ → List ℕ → ℕ → ℕ → Bool → Bool → (List ℕ × ℕ)
+output_step before at raw cursor end copy close =
+  let payload = chunk raw cursor end in
+  let mid = cond copy (write before at payload) before in
+  let n = cond copy (at + length payload) at in
+  cond close (write mid n [ 0 ], n + 1) (mid, n)
+
+abbrev pub byte_at : List ℕ → ℕ → ℕ
+byte_at raw i = elim (get_elem? raw i) [ None ↦ 0 | Some b ↦ b ]
+
+abbrev pub word_at : List ℕ → ℕ → ℕ
+word_at raw i = of_little_endian [ byte_at raw i, byte_at raw (i + 1), byte_at raw (i + 2), byte_at raw (i + 3) ]
+
+pub data TextWalk (bytes : List ℕ) (start limit : ℕ) (rows : Bool) (initial : List ℕ) :
+    ℕ → ℕ → ℕ → List ℕ → Type 0 where
+  empty_walk : TextWalk bytes start limit rows initial start 0 0 initial
+  advance : (cursor active at kind end next n : ℕ) (before after : List ℕ) (copy close : Bool) (carry : ℕ) →
+    TextWalk bytes start limit rows initial cursor active at before →
+    kind ≡ byte_at (drop cursor bytes) 0 →
+    end ≡ word_at (drop cursor bytes) 5 →
+    next ≡ cond (eqb kind 1) (word_at (drop cursor bytes) 9) end →
+    text_step cursor next end (cond (eqb active 0) limit active) (eqb kind 1) ≡ true →
+    (copy, close, carry) ≡ group_step rows active kind end next →
+    (after, n) ≡ output_step before at (drop cursor bytes) cursor end copy close →
+    TextWalk bytes start limit rows initial next carry n after

@@ -3,7 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
-from Rattle.records.specs use initial, emit, miss, begin, visited
+from Rattle.records.specs use empty_walk, advance, initial, emit, miss, begin, visited
 from Rattle.records.specs use leaf, opened, closed, pair, matches
 from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌
 from RattleGenerated.Prelude use inl, inr
@@ -57,3 +57,16 @@ step-fields-preserved known =
   let test : known.after-if-eligible-2.hit ≡ (known.fields.hit || (known.candidate-eligible.result &&
     matches known.args.mode known.in_ok-key.field-0.0.now known.args.attr.now known.in_ok-value.field-0.0.now known.args.expected.now)) = grind (auto) in
   (grind (auto), rw test (pair _ _ _ _ _ _ _ known.fields.invariant.1 key (grind) value))
+
+pub walk_text-loop-cursor-init {𝓁} : needs.walk_text-loop-cursor-init-goal {𝓁}
+walk_text-loop-cursor-init known =
+  (grind, grind, grind, grind, inl (grind), grind, grind, empty_walk)
+
+pub walk_text-loop-cursor-preserved {𝓁} : needs.walk_text-loop-cursor-preserved-goal {𝓁}
+walk_text-loop-cursor-preserved known =
+  let copied = rw (known.in_ok-written.is, known.split_at-record.ensures.rest) at known.output_step-written.ensures.value in
+  (grind (auto), grind (auto), grind, grind (auto), grind (auto), grind (auto), grind (auto),
+    advance _ _ _ known.element-record.value known.end.result _ _ _ _
+      known.group_step-copy.result.0 known.group_step-copy.result.1 _
+      known.loop-cursor.invariant.7 (grind (auto)) (grind (auto)) (grind (auto)) (grind (auto))
+      known.group_step-copy.ensures.value copied.0)

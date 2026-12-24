@@ -48,6 +48,7 @@ walk_text = record {
   loop-cursor = λ now. (now.start ≤ now.cursor) × (now.cursor ≤ now.limit) ×
     (now.limit ≤ length now.bytes.now) × (now.active ≤ now.limit) ×
     ((now.active ≡ 0) ⊎ (now.cursor < now.active)) ×
-    (now.written ≤ now.cursor - now.start) × (now.written ≤ length now.out.old);
+    (now.written ≤ now.cursor - now.start) × (now.written ≤ length now.out.old) ×
+    specs.TextWalk now.bytes.now now.start now.limit now.rows now.args.out.old now.cursor now.active now.written now.out.old;
   loop-cursor-measure = λ now. now.limit - now.cursor;
 }
