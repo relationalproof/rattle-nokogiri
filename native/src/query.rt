@@ -133,37 +133,15 @@ pub fn texts(bytes: &[u8], ranges: &[u8], output: &mut [u8], rows: bool) -> Opti
     let mut written = 0;
     let mut previous = 1;
     for pair in ranges.chunks_exact(8) {
-        let mut cursor = word(pair, 0)?;
+        let start = word(pair, 0)?;
         let limit = word(pair, 4)?;
-        if cursor < previous || limit < cursor || limit > bytes.len() { return None; }
-        previous = limit;
-        // In row mode only direct element children open a field. Ignore
-        // inter-element whitespace and keep nested text within that field.
-        let mut field_end = 0;
-        while cursor < limit {
-            let kind = bytes[cursor];
-            let end = word(bytes, cursor + 5)?;
-            let element = kind == 1;
-            let next = if element { word(bytes, cursor + 9)? } else { end };
-            let bound = if field_end == 0 { limit } else { field_end };
-            if !records::text_step(cursor, next, end, bound, element) { return None; }
-            let (copy, close, active) = records::group_step(rows, field_end, kind, end, next);
-            field_end = active;
-            if copy {
-                let text = &bytes[cursor + 9..end - 1];
-                output.get_mut(written..written + text.len())?.copy_from_slice(text);
-                written += text.len();
-            }
-            cursor = next;
-            if close {
-                *output.get_mut(written)? = 0;
-                written += 1;
-            }
-        }
+        if start < previous { return None; }
+        let (end, count, _) = records::walk_text(bytes, start, limit, rows, output.get_mut(written..)?)?;
+        previous = end;
+        written += count;
         if rows {
             // Neither FF nor NUL occurs in a validated UTF-8 XML field.
-            *output.get_mut(written)? = 255;
-            written += 1;
+            written = records::emit_bytes(output, written, b"\xff")?;
         }
     }
     Some(written)
@@ -212,13 +190,10 @@ pub fn attribute_text(bytes: &[u8], ranges: &[u8], key: &[u8], output: &mut [u8]
         }
         if !fields.is_empty() { return None; }
         let value = found.unwrap_or(b"\xff");
-        output.get_mut(written..written + value.len())?.copy_from_slice(value);
-        written += value.len();
-        *output.get_mut(written)? = 0;
-        written += 1;
+        written = records::emit_bytes(output, written, value)?;
+        written = records::emit_bytes(output, written, b"\0")?;
         written += texts(bytes, &triple[4..], output.get_mut(written..)?, false)?;
-        *output.get_mut(written)? = 0;
-        written += 1;
+        written = records::emit_bytes(output, written, b"\0")?;
         previous = word(triple, 8)?;
     }
     Some(written)

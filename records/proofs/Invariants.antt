@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.records.crate.given use survivors-given, step-given, scan-given, field_len-given, single_word-given, contains_word-given
+from Rattle.records.crate.given use walk_text-given, survivors-given, step-given, scan-given, field_len-given, single_word-given, contains_word-given
 use Rattle.records.specs as specs
-from RattleGenerated.Prelude use ◌++◌, ◌≤◌, ◌-◌, length, ◌+◌, ◌≡◌
+from RattleGenerated.Prelude use ◌<◌, ◌⊎◌, ◌++◌, ◌≤◌, ◌-◌, length, ◌+◌, ◌≡◌
 from Rattle.records.specs use delimiter
 
 abbrev pub field_len {𝓁} : field_len-given {𝓁, _}
@@ -41,4 +41,13 @@ abbrev pub survivors {𝓁} : survivors-given {𝓁, _}
 survivors = record {
   loop-offset = λ now. now.kept ++ specs.survivors now.first now.limit now.offset-iterator ≡
     specs.survivors now.first now.limit now.hits.now;
+}
+
+abbrev pub walk_text {𝓁} : walk_text-given {𝓁, _}
+walk_text = record {
+  loop-cursor = λ now. (now.start ≤ now.cursor) × (now.cursor ≤ now.limit) ×
+    (now.limit ≤ length now.bytes.now) × (now.active ≤ now.limit) ×
+    ((now.active ≡ 0) ⊎ (now.cursor < now.active)) ×
+    (now.written ≤ now.cursor - now.start) × (now.written ≤ length now.out.old);
+  loop-cursor-measure = λ now. now.limit - now.cursor;
 }

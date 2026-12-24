@@ -284,3 +284,57 @@ pub fn index_pair(input: &[u8]) -> Option<(&[u8], &[u8], &[u8])>
     let (value, tail) = field(rest)?;
     Some((ns, value, tail))
 }
+
+/// Copy only the requested interval and leave both surrounding slices intact.
+#[total]
+pub fn emit_bytes(out: &mut [u8], at: usize, payload: &[u8]) -> Option<usize>
+    ensures {
+        elim result [ None ↦ out.new ≡ out.old | Some n ↦
+          (n ≡ at + length payload.now) × (n ≤ length out.old) ×
+          (out.new ≡ take at out.old ++ payload.now ++ drop (length payload.now) (drop at out.old)) ]
+    }
+{
+    if at > out.len() || payload.len() > out.len() - at { return None; }
+    let (_, rest) = out.split_at_mut(at);
+    let (slot, _) = rest.split_at_mut(payload.len());
+    slot.copy_from_slice(payload);
+    Some(at + payload.len())
+}
+
+/// Traverse a complete element range. Each successful step advances under
+/// its enclosing limit. Return the final cursor, output size and remaining field boundary.
+#[total]
+pub fn walk_text(bytes: &[u8], start: usize, limit: usize, rows: bool,
+                 out: &mut [u8]) -> Option<(usize, usize, usize)>
+    ensures {
+        elim result [ None ↦ ⊤ | Some p ↦ (p.0 ≡ limit) × (start ≤ p.0) ×
+          (p.0 ≤ length bytes.now) × (p.1 ≤ length out.old) ×
+          (p.1 ≤ limit - start) × (p.2 ≡ 0) ]
+    }
+{
+    if start > limit || limit > bytes.len() { return None; }
+    let mut cursor = start;
+    let mut active = 0;
+    let mut written = 0;
+    while cursor < limit {
+        let record = bytes.split_at(cursor).1;
+        if record.len() < 9 { return None; }
+        let kind = record[0];
+        let end = u32::from_le_bytes([record[5], record[6], record[7], record[8]]) as usize;
+        let next = if kind == 1 {
+            if record.len() < 13 { return None; }
+            u32::from_le_bytes([record[9], record[10], record[11], record[12]]) as usize
+        } else { end };
+        let bound = if active == 0 { limit } else { active };
+        if !text_step(cursor, next, end, bound, kind == 1) { return None; }
+        let (copy, close, carry) = group_step(rows, active, kind, end, next);
+        if copy {
+            let payload = record.split_at(9).1.split_at(end - cursor - 10).0;
+            written = emit_bytes(out, written, payload)?;
+        }
+        if close { written = emit_bytes(out, written, b"\0")?; }
+        active = carry;
+        cursor = next;
+    }
+    Some((cursor, written, active))
+}

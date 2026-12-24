@@ -115,3 +115,19 @@ fn index_slices() {
     assert!(super::index_header(b"abc").is_none());
     assert!(super::index_pair(b"uri\0value").is_none());
 }
+
+#[test]
+fn bounded_text_output() {
+    let mut out = [7, 7, 7, 7];
+    assert_eq!(super::emit_bytes(&mut out, 1, b"xy"), Some(3));
+    assert_eq!(out, [7, 120, 121, 7]);
+    assert_eq!(super::emit_bytes(&mut out, 3, b"xy"), None);
+    assert_eq!(out, [7, 120, 121, 7]);
+    let tape = b"\0\x03\0\0\0\0\x0c\0\0\0x\0";
+    assert_eq!(super::walk_text(tape, 1, 12, false, &mut out), Some((12, 1, 0)));
+    assert_eq!(out[0], 120);
+    assert_eq!(super::walk_text(tape, 1, 12, true, &mut out), Some((12, 0, 0)));
+    assert_eq!(super::walk_text(tape, 1, 11, false, &mut out), None);
+    assert_eq!(super::walk_text(tape, 1, 12, false, &mut []), None);
+    assert_eq!(super::walk_text(tape, 12, 12, true, &mut []), Some((12, 0, 0)));
+}
