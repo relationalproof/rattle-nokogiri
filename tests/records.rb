@@ -24,7 +24,8 @@ def markup(node)
   end
 end
 
-def check(bytes, cursor, parent, node, elements)
+def check(bytes, cursor, parent, node, elements, positions = nil)
+  positions << cursor if positions
   kind, data, attrs, children = node
   start = cursor
   tag, owner, limit = bytes.unpack("CVV", offset: start)
@@ -41,7 +42,7 @@ def check(bytes, cursor, parent, node, elements)
   end
   raise "payload" unless bytes.byteslice(cursor, payload.bytesize) == payload.b
   cursor += payload.bytesize
-  children.each { |child| cursor = check(bytes, cursor, start, child, elements) }
+  children.each { |child| cursor = check(bytes, cursor, start, child, elements, positions) }
   raise "wrong subtree end" unless cursor == limit
   cursor
 end
@@ -135,3 +136,20 @@ end
   rescue ArgumentError
   end
 end
+
+# Derive all ordinals by walking the source tree, including non-elements.
+128.times do |i|
+  root = tree(rng, 1 + rng.rand(5))
+  root[2]["xmlns"] = "urn:tree"
+  tape = Native.tape(markup(root), document: true)
+  if tape.getbyte(-1) == 255
+    tape = tape.byteslice(0, tape.unpack1("V", offset: tape.bytesize - 5))
+  end
+  raise unless tape.getbyte(-1) == 254
+  base = tape.unpack1("V", offset: tape.bytesize - 5)
+  expected = []
+  raise unless check(tape, 1, 0, root, {}, expected) == base
+  actual = tape.byteslice(base, tape.bytesize - base - 5)
+  raise "ordinal table #{i}" unless actual == expected.pack("V*")
+end
+puts "128 namespace ordinal tables including text, comments and CDATA"
