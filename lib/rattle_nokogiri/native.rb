@@ -3,51 +3,53 @@ require "fiddle/import"
 
 module RattleNokogiri
   module Native
+    NUL = "\0".b.freeze
     extend Fiddle::Importer
     dlload ENV.fetch("RATTLE_NOKOGIRI_LIBRARY") { File.expand_path("../../bazel-bin/native/backend", __dir__) }
-    extern "size_t rn_axis(void*, size_t, unsigned char, void*, size_t)"
+    AXIS = extern("size_t rn_axis(void*, size_t, unsigned char, void*, size_t)")
 
     def self.axis(parents, sources, tests, deep)
       n = parents.length
       raise ArgumentError unless n.between?(1, 65536) && sources.length == n && tests.length == n
       words = Array.new(n) { |i| (parents[i] << 2) | (sources[i] ? 2 : 0) | (tests[i] ? 1 : 0) }
       input = words.pack("L<*")
-      output = "\0".b * n
-      raise ArgumentError, "invalid parents" unless rn_axis(input, n, deep ? 1 : 0, output, n) == n
+      output = NUL * n
+      raise ArgumentError, "invalid parents" unless AXIS.call(input, n, deep ? 1 : 0, output, n) == n
       output.bytes.map! { |b| b == 1 }
     end
 
-    extern "size_t rn_html(void*, size_t, void*, size_t)"
+    HTML = extern("size_t rn_html(void*, size_t, void*, size_t)")
 
-    extern "size_t rn_xml(void*, size_t, void*, size_t)"
+    XML = extern("size_t rn_xml(void*, size_t, void*, size_t)")
 
-    extern "size_t rn_document(void*, size_t, void*, size_t)"
+    DOCUMENT = extern("size_t rn_document(void*, size_t, void*, size_t)")
 
-    extern "size_t rn_find(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, void*, size_t)"
+    FIND = extern("size_t rn_find(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, void*, size_t)")
 
     # Each returned offset represents at least a thirteen-byte header, a
     # nonempty terminated element name and the empty attribute sentinel.
     def self.find(bytes, name, key, value, mode)
-      output = "\0".b * (4 * [bytes.bytesize / 16, 32_768].min)
-      size = rn_find(bytes, bytes.bytesize, name, name.bytesize, key, key.bytesize,
+      output = NUL * (4 * [bytes.bytesize / 16, 32_768].min)
+      size = FIND.call(bytes, bytes.bytesize, name, name.bytesize, key, key.bytesize,
                      value, value.bytesize, mode, output, output.bytesize)
       raise ArgumentError, "invalid XML record" if size.zero?
       output.unpack("V#{size - 1}")
     end
 
+    private_constant :NUL, :AXIS, :FIND, :HTML, :XML, :DOCUMENT
     private_class_method :rn_find, :rn_axis, :rn_html, :rn_xml, :rn_document
 
     def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
       input = source.b
       capacity = document ? [input.bytesize * 6, input.bytesize + 16 * 65536].min : input.bytesize * 4
-      output = "\0".b * (capacity + 32)
+      output = NUL * (capacity + 32)
       size = if document
-        rn_document(input, input.bytesize, output, output.bytesize)
+        DOCUMENT.call(input, input.bytesize, output, output.bytesize)
       elsif html
-        rn_html(input, input.bytesize, output, output.bytesize)
+        HTML.call(input, input.bytesize, output, output.bytesize)
       else
-        rn_xml(input, input.bytesize, output, output.bytesize)
+        XML.call(input, input.bytesize, output, output.bytesize)
       end
       raise ArgumentError, "invalid or unsupported markup" if size.zero?
       result = output.byteslice(0, size - 1)
