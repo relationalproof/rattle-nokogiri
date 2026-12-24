@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
+from native.List use take-append-drop
 from std.List use append-nil, append_assoc
 
 from Rattle.records.specs use empty_walk, advance, initial, emit, miss, begin, visited, empty_siblings, sibling, begin_walk, unwind, skip_text, visit_tag
@@ -119,3 +120,8 @@ pub short_end : (start stop limit q r low : ℕ) →
   start < stop → stop ≤ limit → limit < start + 256 →
   stop ≡ q * 256 + low → limit ≡ r * 256 + low → stop ≡ limit
 short_end start stop limit q r low advances inside small first last = grind
+
+pub seal_record-returns-clause-bytes {𝓁} : needs.seal_record-returns-clause-bytes-goal {𝓁}
+seal_record-returns-clause-bytes known =
+  grind (auto, append_assoc, take-append-drop (known.args.start + 5) known.args.out.old,
+    take-append-drop known.if-element.width known.split_at_mut-rest.result.1.old)

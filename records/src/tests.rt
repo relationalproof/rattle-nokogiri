@@ -203,3 +203,18 @@ fn unsealed_record() {
     super::append_record(&mut text, 3, 1, b"x", &[]);
     assert_eq!(text.as_slice(), &[3, 1, 0, 0, 0, 0, 0, 0, 0, 120, 0]);
 }
+
+#[test]
+fn seal_in_place() {
+    let mut element = [99, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 97, 0, 0, 3, 1];
+    assert!(super::seal_record(&mut element, 1, 17, true));
+    assert_eq!(element, [99, 1, 0, 0, 0, 0, 19, 0, 0, 0, 17, 0, 0, 0, 97, 0, 0, 3, 1]);
+    let saved = element;
+    assert!(!super::seal_record(&mut element, 1, 20, true));
+    assert!(!super::seal_record(&mut element, 10, 19, true));
+    assert!(!super::seal_record(&mut element, usize::MAX, 0, false));
+    assert_eq!(element, saved);
+    let mut text = [99, 3, 1, 0, 0, 0, 0, 0, 0, 0, 120, 0];
+    assert!(super::seal_record(&mut text, 1, 12, false));
+    assert_eq!(text, [99, 3, 1, 0, 0, 0, 12, 0, 0, 0, 120, 0]);
+}

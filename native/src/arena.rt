@@ -5,8 +5,7 @@
 use xml::{NodeKind, Nodes};
 
 fn finish_element(bytes: &mut [u8], (_, start, child): (usize, usize, usize)) -> Option<()> {
-    let end = bytes.len();
-    if !records::seal(&mut bytes[start + 5..start + 13], start, child, end) { return None; }
+    if !records::seal_record(bytes, start, child, true) { return None; }
     Some(())
 }
 
@@ -41,7 +40,7 @@ pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u
             path.push((i, start, bytes.len()));
         } else {
             let end = bytes.len();
-            if !records::seal(&mut bytes[start + 5..start + 9], start, end, end) { return None; }
+            if !records::seal_record(&mut bytes, start, end, false) { return None; }
         }
     }
     for entry in path { finish_element(&mut bytes, entry)?; }

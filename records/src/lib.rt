@@ -491,3 +491,21 @@ pub fn append_record(out: &mut Vec<u8>, kind: u8, owner: u32, data: &[u8],
         out.push(0);
     }
 }
+
+/// Update only the reserved offset words in a previously emitted record.
+#[total]
+pub fn seal_record(out: &mut [u8], start: usize, child: usize, element: bool) -> bool
+    ensures { result ≡ specs.valid (cond element 8 4) start child (length out.old) }
+    ensures bytes {
+        out.new ≡ cond result
+          (take (start + 5) out.old ++ specs.offsets (cond element 8 4) child (length out.old)
+            ++ drop (cond element 8 4) (drop (start + 5) out.old)) out.old
+    }
+{
+    let end = out.len();
+    let width = if element { 8usize } else { 4usize };
+    if start > end || end - start < width + 5 { return false; }
+    let (_, rest) = out.split_at_mut(start + 5);
+    let (slots, _) = rest.split_at_mut(width);
+    seal(slots, start, child, end)
+}

@@ -63,6 +63,7 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("end - start < width + 5", "end - start < width + 7", "seal_record", "returns"),
     ("out.extend_from_slice(attr.1.as_slice());", "out.extend_from_slice(attr.0.as_slice());", "append_record"),
     ("append_header(out, kind, owner);", "append_header(out, kind, 0);", "append_record", "returns"),
     ("&(start as u32).to_le_bytes()", "&(child as u32).to_le_bytes()", "output_path_step", "returns"),
