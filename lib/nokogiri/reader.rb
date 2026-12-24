@@ -30,6 +30,9 @@ module Nokogiri
       private def unpack_tree(tape, html:)
         parent = self
         namespaces = !html && (tape.include?("xmlns") || tape.include?(":"))
+        if namespaces
+          scopes = [{"xml" => Namespace.new(document, "xml", "http://www.w3.org/XML/1998/namespace")}]
+        end
         fields = tape.split("\0", -1)
         i = 0
         while i < fields.length - 1
@@ -37,6 +40,7 @@ module Nokogiri
           i += 1
           kind = field.getbyte(0)
           if kind == 15
+            scopes.pop if namespaces
             parent = parent.parent
             next
           end
@@ -52,7 +56,7 @@ module Nokogiri
             end
             i += 1
             parent = parent.send(:append_parsed, Element.allocate, value, 1, nil, attrs)
-            parent.send(:bind_namespaces, value) if namespaces
+            scopes << parent.send(:bind_namespaces, value, scopes.last) if namespaces
           when 3
             value = RattleNokogiri::HTML.decode(value) if html
             parent.send(:append_parsed, Text.allocate, "text", 3, value, nil)

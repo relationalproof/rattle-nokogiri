@@ -40,3 +40,8 @@ path.replace("//r")
 puts ctx.evaluate(path).first.name
 ctx.register_ns("n", "urn:A")
 puts ctx.evaluate("//n:x").first["id"]
+
+doc = Nokogiri.XML("<r xmlns='urn:r' xmlns:p='urn:a'><p:g><x xml:lang='en'/></p:g><t xmlns:p='urn:b'><p:x/></t><p:x/></r>")
+puts doc.xpath("//*").map { |e| [e.name, e.namespace&.href] }.inspect
+puts doc.xpath("//*[@xml:lang]").first["xml:lang"]
+puts doc.root.element_children.last.namespace.equal?(doc.root.element_children.first.namespace)
