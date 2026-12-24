@@ -17,3 +17,17 @@ end
 2.times { wrapper_sizes }
 puts "Shallow bytes for 500 items, 1500 fields, 120 decorated paragraphs"
 puts wrapper_sizes.join(" / ")
+
+def empty_element_allocations(html)
+  GC.start
+  before = GC.stat(:total_allocated_objects)
+  fragment = Loofah.html4_fragment(html)
+  fragment.scrub!(:strip)
+  count = GC.stat(:total_allocated_objects) - before
+  raise unless fragment.children.size == 100
+  count
+end
+
+html = "<p><br><img><i></i></p>" * 100
+2.times { empty_element_allocations(html) }
+puts "Allocations to parse and scrub 300 empty elements: #{empty_element_allocations(html)}"

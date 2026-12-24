@@ -76,3 +76,14 @@ puts [visited, para.attributes.keys, fragment.to_html].inspect
   raise unless fragment.to_html == first
   puts [first, fragment.children.first["title"], fragment.children.first.content].inspect
 end
+
+fragment = Loofah.html4_fragment("<p><i></i><b></b><br></p>")
+para = fragment.children.first
+italic, bold, br = para.children.to_a
+before = italic.children
+separate = bold.children
+raise unless before.respond_to?(:scrub!) && separate.respond_to?(:scrub!)
+before << br
+italic.add_child(bold)
+puts [before.map(&:name), separate.length, italic.children.map(&:name), fragment.to_html].inspect
+puts [bold.children.empty?, br.children.empty?, italic.children.first.equal?(bold)].inspect

@@ -191,9 +191,9 @@ module Nokogiri
         @document = parent.document
         @node_name = name
         @node_type = type
-        @nodes = [] if type == ELEMENT_NODE
-        @attrs = attrs
-        @value = value
+        @nodes = NO_CHILDREN if type == ELEMENT_NODE
+        @attrs = attrs if attrs
+        @value = value if value
         @document.decorate(self)
       end
 
