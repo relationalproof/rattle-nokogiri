@@ -7,7 +7,7 @@ if ARGV.first == "worker"
   require_relative "../lib/rattle_nokogiri" if ARGV.last == "rattle"
   require_relative "../tests/workloads"
   abort "unexpected backend" unless Nokogiri.uses_libxml? == (ARGV.last == "original")
-  results = %i[catalog feed feed_batch drawing article].to_h do |kind|
+  results = %i[catalog catalog_batch feed feed_batch drawing article].to_h do |kind|
     input = Workloads.public_send(kind)
     control = Workloads.process(kind, input)
     samples = Array.new(5) do
@@ -26,7 +26,7 @@ if ARGV.first == "worker"
   exit
 end
 
-budgets = {"catalog" => 70_000, "feed" => 7_000, "feed_batch" => 4_000, "drawing" => 5_500, "article" => 47_000}
+budgets = {"catalog" => 70_000, "catalog_batch" => 18_000, "feed" => 7_000, "feed_batch" => 4_000, "drawing" => 3_500, "article" => 47_000}
 runs = %w[original rattle].map do |backend|
   out, err, status = Open3.capture3(RbConfig.ruby, __FILE__, "worker", backend)
   abort err unless status.success?

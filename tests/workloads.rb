@@ -13,6 +13,10 @@ module Workloads
     "<catalog>#{rows.join}</catalog>"
   end
 
+  def catalog_batch
+    catalog
+  end
+
   def feed
     items = Array.new(500) do |i|
       "<item><title>更新 #{i}</title><guid>urn:news:#{i}</guid>" \
@@ -42,12 +46,13 @@ module Workloads
 
   def process(kind, input)
     case kind
-    when :catalog
+    when :catalog, :catalog_batch
       doc = Nokogiri.XML(input)
       local = doc.css("product.local")
       raise unless local.size == 3000
       local.first.unlink
       raise unless doc.css("product.local").size == 2999
+      return local.attribute_text_rows("sku") if kind == :catalog_batch && local.respond_to?(:attribute_text_rows)
       local.map { |node| [node["sku"], node.text] }
     when :feed, :feed_batch
       items = Nokogiri.XML(input).xpath("/rss/channel/item")
@@ -67,7 +72,7 @@ module Workloads
 end
 
 if $PROGRAM_NAME == __FILE__
-  %i[catalog feed feed_batch drawing article].each do |kind|
+  %i[catalog catalog_batch feed feed_batch drawing article].each do |kind|
     result = Workloads.process(kind, Workloads.public_send(kind))
     puts kind
     puts result
