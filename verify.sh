@@ -15,3 +15,4 @@ export RATTLE_NOKOGIRI_LIBRARY="$PWD/bazel-bin/native/backend"
 ruby tests/check.rb
 python3 tests/proof_mutations.py
 ruby bench/compare.rb --check
+ruby bench/soak.rb

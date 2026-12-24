@@ -96,4 +96,5 @@ jobs:
       - name: Check Rattle proofs, differential tests and coverage
         env:
           BAZEL: bazel
+          SOAK_SECONDS: "60"
         run: ./verify.sh
