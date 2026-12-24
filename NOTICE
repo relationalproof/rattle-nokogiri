@@ -3,3 +3,6 @@ Rattle Nokogiri
 This product includes software developed at Anthropic PBC.
 The Ruby interface and compatibility probes are adapted from the
 RattleRuby example in Rattle (Copyright 2026 Anthropic PBC).
+
+The record query kernel adapts the whole-word matching function,
+specification and loop invariants from RattleXML (Apache-2.0).

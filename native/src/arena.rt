@@ -70,19 +70,14 @@ pub fn find(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8,
         cursor += records::header_width(kind);
         let tag = read_field(bytes, &mut cursor)?;
         if kind != 1 { continue; }
-        let candidate = name == b"*" || tag == name;
+        let candidate = records::candidate(tag, name);
         let mut matched = mode == 0;
         loop {
             let key = read_field(bytes, &mut cursor)?;
             if key.is_empty() { break; }
             let value = read_field(bytes, &mut cursor)?;
-            if candidate && key == attr {
-                matched = match mode {
-                    1 => true,
-                    2 => value == expected,
-                    3 => value.split(|&c| matches!(c, 9 | 10 | 13 | 32)).any(|s| s == expected),
-                    _ => false,
-                };
+            if candidate && !matched && records::matches_field(mode, key, attr, value, expected) {
+                matched = true;
             }
         }
         if candidate && matched {

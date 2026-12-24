@@ -45,5 +45,70 @@ pub fn field_len(bytes: &[u8]) -> Option<usize>
     None
 }
 
+// Whole-word semantics adapted from the pinned RattleXML query kernel.
+// Its private helpers take XML rows. Direct queries operate on borrowed fields.
+#[total]
+fn query_space(b: u8) -> bool
+    ensures { result ≡ specs.query_space b }
+{
+    b == 32 || b == 9 || b == 10 || b == 13
+}
+
+#[total]
+fn single_word(word: &[u8]) -> bool
+    ensures { result ≡ specs.no_space word.now }
+{
+    for &byte in word {
+        if query_space(byte) {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+fn word_end(rest: &[u8]) -> bool
+    ensures { result ≡ specs.word_end rest.now }
+{
+    let Some((&next, _)) = rest.split_first() else { return true };
+    query_space(next)
+}
+
+#[total]
+fn contains_word(input: &[u8], word: &[u8]) -> bool
+    ensures { result ≡ specs.contains_word word.now input.now }
+{
+    if word.len() == 0 || !single_word(word) {
+        return false;
+    }
+    let mut rest = input;
+    let mut boundary = true;
+    while rest.len() > 0 {
+        if boundary && rest.starts_with(word) && word_end(rest.split_at(word.len()).1) {
+            return true;
+        }
+        boundary = query_space(rest[0]);
+        rest = rest.split_at(1).1;
+    }
+    false
+}
+
+#[total]
+pub fn candidate(tag: &[u8], name: &[u8]) -> bool
+    ensures { result ≡ specs.candidate tag.now name.now }
+{
+    name == b"*" || tag == name
+}
+
+#[total]
+pub fn matches_field(mode: u8, key: &[u8], attr: &[u8], value: &[u8], expected: &[u8]) -> bool
+    ensures { result ≡ specs.matches mode key.now attr.now value.now expected.now }
+{
+    if key != attr { return false; }
+    if mode == 1 { return true; }
+    if mode == 2 { return value == expected; }
+    mode == 3 && contains_word(value, expected)
+}
+
 #[cfg(test)]
 mod tests;

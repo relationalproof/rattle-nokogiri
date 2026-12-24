@@ -15,3 +15,21 @@ fn fields() {
     assert_eq!(super::field_len(b"\0"), Some(0));
     assert_eq!(super::field_len(b"ab\0c\0"), Some(2));
 }
+
+#[test]
+fn queries() {
+    use super::{candidate, matches_field};
+    assert!(candidate(b"r", b"*"));
+    assert!(candidate(b"r", b"r"));
+    assert!(!candidate(b"r", b"R"));
+    assert!(matches_field(1, b"id", b"id", b"", b"x"));
+    assert!(!matches_field(1, b"i", b"id", b"x", b"x"));
+    assert!(matches_field(2, b"id", b"id", b"", b""));
+    assert!(!matches_field(2, b"id", b"id", b"xy", b"x"));
+    assert!(matches_field(3, b"a", b"a", b"a\tb\nc\rd", b"b"));
+    assert!(matches_field(3, b"a", b"a", b"a b", b"b"));
+    assert!(!matches_field(3, b"a", b"a", b"xab abx", b"ab"));
+    assert!(!matches_field(3, b"a", b"a", b"a b", b"a b"));
+    assert!(!matches_field(3, b"a", b"a", b"a  b", b""));
+    assert!(!matches_field(4, b"a", b"a", b"a", b"a"));
+}
