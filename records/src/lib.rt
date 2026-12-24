@@ -223,3 +223,13 @@ pub fn path_step(tag: &[u8], test: &[u8], depth: usize, count: usize,
     if depth == count { return Some((end, true, false)); }
     Some((child, false, true))
 }
+
+/// Validate each text traversal jump, including empty elements.
+#[total]
+pub fn text_step(start: usize, next: usize, end: usize, bound: usize, element: bool) -> bool
+    ensures { result ≡ specs.text_step start next end bound element }
+    ensures progress { result ≡ true → (start < next) × (next ≤ bound) }
+{
+    if next <= start || next > end || end > bound { return false; }
+    if element { next - start > 13 } else { next == end && next - start > 9 }
+}

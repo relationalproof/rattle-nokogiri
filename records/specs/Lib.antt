@@ -115,3 +115,8 @@ path_step tag test depth count start child end limit =
 abbrev pub cuts : List (ℕ × ℕ) → List ℕ → List ℕ
 cuts [] xs = xs
 cuts (c ∷ rest) xs = cuts rest (survivors c.0 c.1 xs)
+
+abbrev pub text_step : ℕ → ℕ → ℕ → ℕ → Bool → Bool
+text_step start next end bound element =
+  leb next end && leb end bound &&
+    cond element (ltb (start + 13) next) (eqb next end && ltb (start + 9) next)

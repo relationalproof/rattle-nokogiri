@@ -73,3 +73,12 @@ fn transitions() {
     assert!(path_step(b"a", b"b", 2, 2, 5, 18, 40, 41).is_none());
     assert!(path_step(b"a", b"b", 2, 2, 5, 25, 40, 39).is_none());
 }
+
+#[test]
+fn text_bounds() {
+    assert!(super::text_step(1, 15, 15, 15, true));
+    assert!(!super::text_step(1, 14, 15, 15, true));
+    assert!(super::text_step(1, 11, 11, 11, false));
+    assert!(!super::text_step(1, 11, 12, 12, false));
+    assert!(!super::text_step(1, 15, 16, 15, true));
+}
