@@ -28,3 +28,18 @@ begin
 rescue Nokogiri::XML::SyntaxError
   puts "syntax error"
 end
+
+mixed = Nokogiri.XML("<r><x first='1' id='é' empty='' last='三'>字</x><y keep='ok'/></r>")
+x = mixed.root.element_children.first
+%w[first id empty last absent].each { |k| p [x.key?(k), x[k]] }
+x["id"].replace("mutated")
+x.name.replace("mutated")
+puts [x.name, x["id"], x.content].join("/")
+id = x.attribute("id")
+x["new"] = "new"
+puts x.attribute("id").equal?(id)
+puts x.attribute_nodes.map { |a| [a.name, a.value].join("=") }.join("/")
+puts mixed.root.element_children.last["keep"]
+dense = Nokogiri.XML("<r>" + "<i/>x" * 1000 + "</r>")
+puts dense.root.content.length
+puts dense.xpath("//i").length

@@ -29,7 +29,7 @@ module Nokogiri
       end
 
       def node_name
-        @node_name && @node_name.dup
+        @storage ? @storage.name(@record) : @node_name&.dup
       end
 
       def node_name=(name)
@@ -71,8 +71,8 @@ module Nokogiri
 
       def content
         return @value.dup if @value
-        if !@nodes && @start
-          text = document.send(:arena).text(@start, @limit)
+        if !@nodes && @storage
+          text = @storage.text(@start, @limit)
           return text if text
         end
         buffer = String.new(encoding: Encoding::UTF_8)
@@ -81,12 +81,14 @@ module Nokogiri
       end
 
       def attribute_nodes
+        @attrs ||= @storage.attributes(@record) if @storage
         return [] unless @attrs
         @attrs.each_key { |k| attribute(k) }
         @attrs.values
       end
 
       def attribute(name)
+        @attrs ||= @storage.attributes(@record) if @storage
         value = @attrs && @attrs[name]
         return value unless value.is_a?(String)
         attr = Attr.new(document, name)
@@ -96,6 +98,7 @@ module Nokogiri
       end
 
       def key?(name)
+        return !@storage.get(@record, name).nil? if @storage && !@attrs
         !!@attrs && @attrs.key?(name)
       end
 
@@ -139,6 +142,7 @@ module Nokogiri
       end
 
       def get(name)
+        return @storage.get(@record, name) if @storage && !@attrs
         attr = @attrs && @attrs[name]
         attr.is_a?(String) ? attr.dup : attr&.value
       end

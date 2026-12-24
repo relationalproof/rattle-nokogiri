@@ -61,7 +61,7 @@ pub fn document(input: &[u8]) -> Option<Vec<u8>> {
     let qualified = rows.iter().any(|row| matches!(row.0, NodeKind::Element)
         && (row.2.contains(&b':') || row.3.iter().any(|a| a.0 == b"xmlns" || a.0.contains(&b':'))));
     if !qualified {
-        let capacity = input.len() + rows.len() * 10;
+        let capacity = input.len() + rows.len() * 14;
         return super::arena::encode(rows, capacity);
     }
     {

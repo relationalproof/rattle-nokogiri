@@ -1,6 +1,7 @@
 //! Preorder records in a Ruby-owned byte string. Byte zero is the document
 //! sentinel. Each record starts with kind, parent and exclusive subtree end.
-//! The latter two are little-endian byte offsets, never process addresses.
+//! Elements add the first child (equal to end if childless). All three
+//! references are little-endian byte offsets, never process addresses.
 use super::field;
 use xml::{NodeKind, Nodes};
 
@@ -26,10 +27,8 @@ pub fn encode(rows: Nodes, capacity: usize) -> Option<Vec<u8>> {
             NodeKind::CommentNode => 8,
             NodeKind::ProcessingInstruction(_) => return None,
         };
-        bytes.push(tag);
         let owner = path.last().map(|p| p.1).unwrap_or(0);
-        bytes.extend_from_slice(&(owner as u32).to_le_bytes());
-        bytes.extend_from_slice(&[0u8; 4]);
+        records::append_header(&mut bytes, tag, owner as u32);
         field(&mut bytes, &data);
         if tag == 1 {
             if path.len() >= 128 || attrs.len() >= remaining { return None; }
@@ -40,6 +39,8 @@ pub fn encode(rows: Nodes, capacity: usize) -> Option<Vec<u8>> {
                 field(&mut bytes, &v);
             }
             bytes.push(0);
+            let child = bytes.len() as u32;
+            bytes[start + 9..start + 13].copy_from_slice(&child.to_le_bytes());
         } else {
             finish(&mut bytes, start);
         }
@@ -50,7 +51,7 @@ pub fn encode(rows: Nodes, capacity: usize) -> Option<Vec<u8>> {
 
 fn read_field<'a>(bytes: &'a [u8], cursor: &mut usize) -> Option<&'a [u8]> {
     let tail = bytes.get(*cursor..)?;
-    let len = tail.iter().position(|&b| b == 0)?;
+    let len = records::field_len(tail)?;
     *cursor += len + 1;
     Some(&tail[..len])
 }
@@ -66,7 +67,7 @@ pub fn find(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8,
     while cursor < bytes.len() {
         let offset = cursor;
         let kind = bytes[offset];
-        cursor += 9;
+        cursor += records::header_width(kind);
         let tag = read_field(bytes, &mut cursor)?;
         if kind != 1 { continue; }
         let candidate = name == b"*" || tag == name;

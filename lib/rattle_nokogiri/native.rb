@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 require "fiddle/import"
 
 module RattleNokogiri
@@ -24,10 +25,10 @@ module RattleNokogiri
 
     extern "size_t rn_find(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, void*, size_t)"
 
-    # Each returned offset represents at least a nine-byte header, a
+    # Each returned offset represents at least a thirteen-byte header, a
     # nonempty terminated element name and the empty attribute sentinel.
     def self.find(bytes, name, key, value, mode)
-      output = "\0".b * (4 * [bytes.bytesize / 12, 32_768].min)
+      output = "\0".b * (4 * [bytes.bytesize / 16, 32_768].min)
       size = rn_find(bytes, bytes.bytesize, name, name.bytesize, key, key.bytesize,
                      value, value.bytesize, mode, output, output.bytesize)
       raise ArgumentError, "invalid XML record" if size.zero?
@@ -39,7 +40,7 @@ module RattleNokogiri
     def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
       input = source.b
-      capacity = document ? [input.bytesize * 5, input.bytesize + 12 * 65536].min : input.bytesize * 4
+      capacity = document ? [input.bytesize * 6, input.bytesize + 16 * 65536].min : input.bytesize * 4
       output = "\0".b * (capacity + 32)
       size = if document
         rn_document(input, input.bytesize, output, output.bytesize)

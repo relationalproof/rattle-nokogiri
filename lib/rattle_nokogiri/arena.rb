@@ -37,9 +37,38 @@ module RattleNokogiri
 
     # Avoid creating a Text wrapper just to read a single text-only child.
     def text(start, limit)
-      return "" if start == limit
+      return +"" if start == limit
       return unless @bytes.getbyte(start) == 3 && word(start + 5) == limit
       string(start + 9, limit - 1)
+    end
+
+    def name(record)
+      string(record, @bytes.index("\0", record))
+    end
+
+    # Compare one key at a time, without retaining a hash or decoding
+    # unrelated values. A zero-length value differs from a missing key.
+    def get(record, key)
+      cursor = @bytes.index("\0", record) + 1
+      until @bytes.getbyte(cursor) == 0
+        mid = @bytes.index("\0", cursor)
+        last = @bytes.index("\0", mid + 1)
+        return string(mid + 1, last) if string(cursor, mid) == key
+        cursor = last + 1
+      end
+      nil
+    end
+
+    def attributes(record)
+      attrs = {}
+      cursor = @bytes.index("\0", record) + 1
+      until @bytes.getbyte(cursor) == 0
+        mid = @bytes.index("\0", cursor)
+        last = @bytes.index("\0", mid + 1)
+        attrs[string(cursor, mid)] = string(mid + 1, last)
+        cursor = last + 1
+      end
+      attrs
     end
 
     private
@@ -49,7 +78,7 @@ module RattleNokogiri
     end
 
     def string(start, limit)
-      @bytes.byteslice(start, limit - start).force_encoding("UTF-8")
+      @bytes.byteslice(start, limit - start).force_encoding(Encoding::UTF_8)
     end
 
     def node(offset, owner = nil, limit = nil)
@@ -57,24 +86,13 @@ module RattleNokogiri
         owner ||= node(word(offset + 1))
         kind = @bytes.getbyte(offset)
         limit ||= word(offset + 5)
-        start = offset + 9
         if kind == 1
-          stop = @bytes.index("\0", start)
-          name = string(start, stop)
-          attrs = {}
-          cursor = stop + 1
-          until @bytes.getbyte(cursor) == 0
-            mid = @bytes.index("\0", cursor)
-            last = @bytes.index("\0", mid + 1)
-            attrs[string(cursor, mid)] = string(mid + 1, last)
-            cursor = last + 1
-          end
           child = Nokogiri::XML::Element.allocate
-          child.send(:setup_record, owner, name, kind, attrs, nil, cursor + 1, limit)
+          child.send(:setup_record, owner, self, offset + 13, word(offset + 9), limit)
         else
           klass, name = TYPES.fetch(kind)
           child = klass.allocate
-          child.send(:setup_record, owner, name, kind, {}, string(start, limit - 1), nil, nil)
+          child.send(:setup_parsed, owner, name, kind, string(offset + 9, limit - 1), nil)
         end
         child
       end
@@ -87,22 +105,28 @@ module Nokogiri
     class Node
       private
 
-      def setup_record(parent, name, kind, attrs, value, start, limit)
+      def setup_record(parent, arena, record, start, limit)
         @parent = parent
         @document = parent.document
-        @node_name = name
-        @node_type = kind
+        @node_type = ELEMENT_NODE
         @line = 0
-        @attrs = attrs
-        @value = value
-        @definitions = {}
+        @storage = arena
+        @record = record
         @start = start
         @limit = limit
         @document.decorate(self)
       end
 
       def child_list
-        @nodes ||= @start ? document.send(:arena).children(@start, @limit, self) : []
+        @nodes ||= @storage ? @storage.children(@start, @limit, self) : []
+      end
+
+      def expand_record
+        @node_name = @storage.name(@record)
+        @attrs ||= @storage.attributes(@record)
+        children = child_list
+        @storage = nil
+        children
       end
     end
 
@@ -123,7 +147,7 @@ module Nokogiri
         pending = @nodes.dup
         until pending.empty?
           current = pending.pop
-          pending.concat(current.send(:child_list)) if current.element?
+          pending.concat(current.send(:expand_record)) if current.element?
         end
         @arena = nil
       end
