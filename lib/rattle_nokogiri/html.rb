@@ -13,6 +13,9 @@ module RattleNokogiri
 
     def self.decode(text)
       return text unless text.include?("&")
+      # A literal replacement avoids per-reference MatchData and block
+      # dispatch. Mixed references still require the single-pass decoder.
+      return text.gsub("&amp;", "&") unless text.match?(/&(?!amp;)/)
       text.gsub(REFERENCE) do |ref|
         next COMMON[ref] if COMMON.key?(ref)
         key = Regexp.last_match(1)

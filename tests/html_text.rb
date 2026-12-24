@@ -3,6 +3,7 @@ require "rails-html-sanitizer"
 
 safe = Rails::HTML4::SafeListSanitizer.new
 [
+  "<p title='a&amp;b'>&amp;amp; &amp;lt; &amp;</p>", "<p>&amp;lt; &lt; &#38;</p>",
   "<ScRiPt>if (x < 4 && x > 1) y++</sCrIPT>",
   "<style>p > b { content: '<'; }</style>",
   "<title>10 < 20 &amp; 30</title>",
