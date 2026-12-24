@@ -36,7 +36,7 @@ coverage.each do |kind, hits|
   n = hits.values.count(true)
   ratio = 100.0 * n / hits.size
   printf "Ruby adapter %s %d/%d (%.2f%%)\n", kind, n, hits.size, ratio
-  abort "coverage regression for #{kind}" if ratio < {lines: 95, branches: 80}.fetch(kind)
+  abort "coverage regression for #{kind}" if ratio < {lines: 97, branches: 85}.fetch(kind)
   if ENV["SHOW_MISSES"] && kind == :lines
     hits.reject { |_, hit| hit }.keys.group_by(&:first).each { |f, lines| puts "#{File.basename(f)} #{lines.map(&:last).join(',')}" }
   end
