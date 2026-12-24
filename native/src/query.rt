@@ -83,7 +83,7 @@ pub fn index(rows: &xml::NsNodes, tape: &mut Vec<u8>, capacity: usize) {
     if base + 5 > capacity { return; }
     for (i, row) in rows.iter().enumerate() {
         let Some(uri) = &row.2 else { continue };
-        tape.extend_from_slice(&(i as u32).to_le_bytes());
+        qualified::append_word(tape, i as u32);
         super::field(tape, uri);
         super::field(tape, &row.3);
         for (ns, key, value) in &row.4 {
@@ -98,7 +98,7 @@ pub fn index(rows: &xml::NsNodes, tape: &mut Vec<u8>, capacity: usize) {
             return;
         }
     }
-    tape.extend_from_slice(&(base as u32).to_le_bytes());
+    qualified::append_word(tape, base as u32);
     tape.push(255);
 }
 

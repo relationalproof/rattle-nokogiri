@@ -30,3 +30,17 @@ pub fn attribute(uri: &[u8], local: &[u8], value: &[u8], wanted: &[u8], key: &[u
 {
     uri == wanted && local == key && (present || value == expected)
 }
+
+/// Each qualified row begins with its original little-endian ordinal.
+/// The trailer uses the same representation for the lexical prefix size.
+#[total]
+pub fn append_word(out: &mut Vec<u8>, index: u32)
+    ensures { out.new ≡ out.old ++ specs.word index }
+    ensures size { length out.new ≡ length out.old + 4 }
+{
+    let bytes = index.to_le_bytes();
+    out.push(bytes[0]);
+    out.push(bytes[1]);
+    out.push(bytes[2]);
+    out.push(bytes[3]);
+}

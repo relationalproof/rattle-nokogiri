@@ -76,6 +76,7 @@ check("records", "records", [
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
 check("qualified", "qualified", [
+    ("out.push(bytes[2])", "out.push(bytes[1])", "append_word", "returns"),
     ("(true, xml::NsMatch", "(false, xml::NsMatch", "select", "returns"),
     ("uri == wanted && (name", "uri != wanted && (name", "accepts", "returns"),
     ("present || value", "present && value", "attribute", "returns"),

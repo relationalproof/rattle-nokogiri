@@ -1,3 +1,4 @@
+from Rattle.core.specs.Numbers.Bits use little_endian
 from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, eqb, ◌&&◌, ◌||◌
 from RattleGenerated.Prelude use List, None, Option, Some, [], true, ℕ, ⊤, ◌≡◌, ◌∷◌
@@ -17,3 +18,7 @@ accepts uri local wanted name = list_eq eqb uri wanted &&
 abbrev pub attribute : List ℕ → List ℕ → List ℕ → List ℕ → List ℕ → List ℕ → Bool → Bool
 attribute uri local value wanted key expected present =
   list_eq eqb uri wanted && list_eq eqb local key && (present || list_eq eqb value expected)
+
+
+abbrev pub word : ℕ → List ℕ
+word index = little_endian 4 index

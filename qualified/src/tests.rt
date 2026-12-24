@@ -16,3 +16,11 @@ fn indexed_names() {
     assert!(!super::attribute(b"u", b"k", b"x", b"u", b"k", b"", false));
     assert!(!super::attribute(b"u", b"k", b"x", b"", b"k", b"x", false));
 }
+
+#[test]
+fn index_word() {
+    let mut v = Vec::new();
+    v.push(9);
+    super::append_word(&mut v, 0x04030201);
+    assert_eq!(v.as_slice(), &[9, 1, 2, 3, 4]);
+}
