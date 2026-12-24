@@ -4,6 +4,20 @@ require "open3"
 require "rbconfig"
 
 unless ARGV.first == "worker"
+  abort "usage: ruby bench/compare.rb [--check]" unless [[], ["--check"]].include?(ARGV)
+  # These are regression ceilings on the fixed fixtures, not speed targets.
+  # Columns are time relative to upstream and Ruby objects per operation.
+  limits = {
+    "XML parse" => [2.0, 60],
+    "parse + visit all" => [4.5, 3200],
+    "HTML4 fragment" => [2.5, 180],
+    "Rails safe list" => [3.0, 750],
+    "parse + first XPath" => [2.0, 160],
+    "varying XPath" => [1.5, 100],
+    "repeated XPath" => [0.5, 60],
+    "repeated CSS" => [0.5, 60]
+  }
+  failures = []
   order = %w[original rattle]
   results = {"original" => [], "rattle" => []}
   5.times do
@@ -26,7 +40,15 @@ unless ARGV.first == "worker"
     original, allocs = medians.first
     candidate, other = medians.last
     printf "%-23s %11.2f %11.2f %9.2fx %12s\n", key, original, candidate, candidate / original, "#{allocs}/#{other}"
+    if ARGV.include?("--check")
+      max_time, max_allocs = limits.delete(key)
+      abort "missing budget for #{key}" unless max_time
+      failures << "#{key} time exceeded #{max_time}x" if candidate > max_time * original
+      failures << "#{key} allocations exceeded #{max_allocs}" if other > max_allocs
+    end
   end
+  abort "missing benchmarks: #{limits.keys}" if ARGV.include?("--check") && !limits.empty?
+  abort failures.join("\n") unless failures.empty?
   exit
 end
 

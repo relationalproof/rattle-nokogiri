@@ -14,3 +14,4 @@ test -s bazel-bin/native/rnbridge.theorem
 export RATTLE_NOKOGIRI_LIBRARY="$PWD/bazel-bin/native/backend"
 ruby tests/check.rb
 python3 tests/proof_mutations.py
+ruby bench/compare.rb --check
