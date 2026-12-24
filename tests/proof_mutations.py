@@ -68,5 +68,7 @@ check("records", "records", [
     ("mode == 0", "mode == 1", "step", "opened"),
     ("tail.len(), false", "tail.len(), true", "step", "leaf"),
     ("hits.push(cursor)", "hits.push(0)", "scan", "emit"),
+    ("offset >= limit", "offset > limit", "survivors"),
+    ("offset < first", "offset <= first", "survivors"),
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])

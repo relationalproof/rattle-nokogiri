@@ -75,8 +75,8 @@ pub extern "C" fn rn_document(input: &[u8], output: &mut [u8]) -> usize {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rn_find(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8],
-                          mode: u8, output: &mut [u8]) -> usize {
-    match arena::find(bytes, name, attr, expected, mode, output) {
+                          mode: u8, first: usize, limit: usize, output: &mut [u8]) -> usize {
+    match arena::find(bytes, name, attr, expected, mode, first, limit, output) {
         Some(count) => count + 1,
         None => 0,
     }

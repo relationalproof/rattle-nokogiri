@@ -97,3 +97,9 @@ pub data Exact (bytes name attr expected : List ℕ) (mode : ℕ) : List ℕ →
     Exact bytes name attr expected mode xs i →
     Step (drop i bytes) name attr expected mode n hit →
     Exact bytes name attr expected mode (cond hit (xs ++ [ i ]) xs) (i + n)
+
+-- Deleting [first, limit) leaves each surviving identity unchanged.
+abbrev pub survivors : ℕ → ℕ → List ℕ → List ℕ
+survivors _ _ [] = []
+survivors first limit (x ∷ xs) =
+  cond (ltb x first || leb limit x) [ x ] [] ++ survivors first limit xs

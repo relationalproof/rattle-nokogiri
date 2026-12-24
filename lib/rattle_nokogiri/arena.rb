@@ -27,8 +27,7 @@ module RattleNokogiri
       op, key, expected = filters.first
       mode = MODES[op]
       return unless mode && !key.is_a?(Array)
-      offsets = Native.find(@bytes, name, key.to_s, expected.to_s, mode)
-      offsets.reject! { |offset| @removed.cover?(offset) } if @removed
+      offsets = Native.find(@bytes, name, key.to_s, expected.to_s, mode, @removed)
       offsets.map! { |offset| node(offset) }
     end
 

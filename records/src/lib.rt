@@ -195,3 +195,15 @@ pub fn scan(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8) -
     }
     Some(hits)
 }
+
+/// Preserve the original byte identities in preorder, without renumbering.
+#[total]
+pub fn survivors(hits: &[usize], first: usize, limit: usize) -> Vec<usize>
+    ensures { result ≡ specs.survivors first limit hits.now }
+{
+    let mut kept = Vec::new();
+    for &offset in hits {
+        if offset < first || offset >= limit { kept.push(offset); }
+    }
+    kept
+}

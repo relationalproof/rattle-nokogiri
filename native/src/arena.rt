@@ -52,9 +52,11 @@ pub fn encode(rows: Nodes, capacity: usize) -> Option<Vec<u8>> {
 /// The checked scanner returns byte positions in document order.
 /// Reject positions that cannot be represented by the Ruby wire format.
 pub fn find(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8,
-            out: &mut [u8]) -> Option<usize> {
+            first: usize, limit: usize, out: &mut [u8]) -> Option<usize> {
     if bytes.len() > u32::MAX as usize { return None; }
     let hits = records::scan(bytes, name, attr, expected, mode)?;
+    if first > limit || limit > bytes.len() { return None; }
+    let hits = if first < limit { records::survivors(&hits, first, limit) } else { hits };
     if hits.len() > out.len() / 4 { return None; }
     for (slot, &offset) in out.chunks_exact_mut(4).zip(&hits) {
         slot.copy_from_slice(&(offset as u32).to_le_bytes());

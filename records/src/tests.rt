@@ -55,3 +55,11 @@ fn scan_order() {
     assert!(super::scan(b"\0\x01", b"*", b"", b"", 0).is_none());
     assert!(super::scan(b"\0\x01............a\0id\0", b"*", b"id", b"", 1).is_none());
 }
+
+#[test]
+fn cut_interval() {
+    let ids = [1usize, 9, 13, 21, 22];
+    assert_eq!(super::survivors(&ids, 9, 21).as_slice(), &[1, 21, 22]);
+    assert_eq!(super::survivors(&ids, 9, 9).as_slice(), &ids);
+    assert!(super::survivors(&ids, 1, 23).is_empty());
+}

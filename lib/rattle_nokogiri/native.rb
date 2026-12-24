@@ -24,14 +24,15 @@ module RattleNokogiri
 
     DOCUMENT = extern("size_t rn_document(void*, size_t, void*, size_t)")
 
-    FIND = extern("size_t rn_find(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, void*, size_t)")
+    FIND = extern("size_t rn_find(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, size_t, size_t, void*, size_t)")
 
     # Each returned offset represents at least a thirteen-byte header, a
     # nonempty terminated element name and the empty attribute sentinel.
-    def self.find(bytes, name, key, value, mode)
+    def self.find(bytes, name, key, value, mode, removed = nil)
       output = NUL * (4 * [bytes.bytesize / 16, 32_768].min)
       size = FIND.call(bytes, bytes.bytesize, name, name.bytesize, key, key.bytesize,
-                     value, value.bytesize, mode, output, output.bytesize)
+                     value, value.bytesize, mode, removed ? removed.begin : 0, removed ? removed.end : 0,
+                       output, output.bytesize)
       raise ArgumentError, "invalid XML record" if size.zero?
       output.unpack("V#{size - 1}")
     end
