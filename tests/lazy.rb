@@ -77,3 +77,12 @@ g, a = wide.root.element_children.to_a
 raise unless g.element_children.first.equal?(b) && b.text == "tail" && a.text.empty?
 raise unless wide.root.children.first.content.bytesize == 69000
 puts "large offsets and mixed sibling bounds"
+
+feed = Nokogiri.XML("<rss><channel>t<item><title>A</title></item><item><title>B</title></item></channel></rss>")
+items = feed.xpath("/rss/channel/item")
+raise unless wrappers(feed) == 4 && items.length == 2
+raise unless feed.root.xpath("./*/item").first.equal?(items.first)
+raise unless feed.xpath("/rss/other/item").empty?
+items.last.unlink
+raise unless feed.xpath("/rss/channel/item").length == 1 && items.length == 2
+puts "child-only paths leave deeper nodes untouched"

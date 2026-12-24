@@ -22,7 +22,8 @@ module Nokogiri
       # Avoid constructing a NodeSet and checking for duplicates for each
       # sibling while taking a snapshot. The tree already owns unique nodes.
       def xpath_children
-        child_list.select { |node| node.element? }
+        return @element_nodes ||= @storage.children(@start, @limit, self, true).freeze if @storage && !@nodes
+        child_list.select(&:element?)
       end
     end
 
@@ -67,6 +68,23 @@ module Nokogiri
         # different values without rescanning every element of a stable tree.
         deep, name, filters = paths.first.last.first
         simple = paths.length == 1 && paths.first.last.length == 1 && deep == true
+        # Each child has exactly one parent. Walking a single child-only
+        # path in parent order needs neither deduplication nor a DOM snapshot.
+        if paths.length == 1 && root.document.send(:arena) &&
+            paths.first.last.all? { |axis, _, predicates| axis == false && predicates.empty? }
+          parents = [root]
+          paths.first.last.each do |_, test, _|
+            children = []
+            parents.each do |parent|
+              parent.send(:xpath_children).each do |child|
+                children << child if matches_name(child, test)
+              end
+            end
+            parents = children
+            break if parents.empty?
+          end
+          return parents
+        end
         if simple && root.document? && (arena = root.send(:arena))
           hits = arena.lookup(name, filters)
           return hits if hits
