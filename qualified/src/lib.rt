@@ -106,3 +106,27 @@ pub fn append_index(out: &mut Vec<u8>, rows: &[xml::NsNodeRow], capacity: usize)
     }
     true
 }
+
+#[total]
+fn match_row<'a>(input: &'a [u8], wanted: &[u8], name: &[u8], scope: &[u8], key: &[u8],
+                 expected: &[u8], present: bool) -> Option<(&'a [u8], &'a [u8], bool)>
+    ensures {
+        elim result [ None ↦ ⊤ | Some p ↦
+          (p.0.now ≡ take 4 input.now) × (length p.0.now ≡ 4) × (length p.1.now < length input.now) ]
+    }
+    ensures decision {
+        elim result [ None ↦ ⊤ | Some p ↦
+          specs.Decision input.now wanted.now name.now scope.now key.now expected.now present p.1.now p.2 ]
+    }
+{
+    let (id, uri, tag, mut rest) = records::index_header(input)?;
+    let eligible = accepts(uri, tag, wanted, name);
+    let mut hit = key.len() == 0;
+    'attrs: loop {
+        let (local, more) = records::field(rest)?;
+        if local.len() == 0 { return Some((id, more, eligible && hit)); }
+        let (ns, value, tail) = records::index_pair(more)?;
+        if eligible && !hit && attribute(ns, local, value, scope, key, expected, present) { hit = true; }
+        rest = tail;
+    }
+}

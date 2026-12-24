@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.qualified.crate.given use field-given, append_attrs-given, append_index-given
-from RattleGenerated.Prelude use ◌++◌, ◌≡◌, ◌+◌, length, ◌≤◌
+from Rattle.qualified.crate.given use match_row-given, field-given, append_attrs-given, append_index-given
+from RattleGenerated.Prelude use ◌<◌, ◌++◌, ◌≡◌, ◌+◌, length, ◌≤◌
 use Rattle.qualified.specs as specs
 
 abbrev pub field {𝓁} : field-given {𝓁, _}
@@ -19,4 +19,12 @@ append_index = record {
   loop-row = λ now. (now.ordinal + length now.row-iterator ≡ length now.rows.now) ×
     (length now.out.old ≤ now.capacity) ×
     (now.out.old ++ specs.index now.ordinal now.row-iterator ≡ now.args.out.old ++ specs.index 0 now.rows.now);
+}
+
+abbrev pub match_row {𝓁} : match_row-given {𝓁, _}
+match_row = record {
+  attrs = λ now. (length now.rest.now < length now.input.now) ×
+    specs.Parsed now.input.now now.wanted.now now.name.now now.scope.now now.key.now
+      now.expected.now now.present now.rest.now now.eligible now.hit;
+  attrs-measure = λ now. length now.rest;
 }

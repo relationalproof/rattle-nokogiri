@@ -2,7 +2,7 @@ load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 
 rattle_library(
     name = "records",
-    visibility = ["//native:__pkg__"],
+    visibility = ["//:__subpackages__"],
     deps = ["@rattle//library/std"],
 )
 

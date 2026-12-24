@@ -6,7 +6,8 @@ from std.List use append-nil, append_assoc
 from RattleGenerated.Prelude use Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
 from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs
 from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
-from Rattle.qualified.specs use accepts, attribute
+from Rattle.qualified.specs use accepts, attribute, header, attr, done
+use Rattle.qualified.crate.needs as needs
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
 -- The index uses '*' for the empty-name wildcard of the XML core.
@@ -35,3 +36,24 @@ pub unqualified : (local value key expected : List ℕ) →
   attribute [] local value [] key expected false ≡
     matches_ns_field NoNs key Equal expected [ (None, local, value) ]
 unqualified local value key expected = grind
+
+pub match_row-attrs-init {𝓁} : needs.match_row-attrs-init-goal {𝓁}
+match_row-attrs-init known =
+  let h = rw known.in_ok-id.is at known.index_header-id.ensures.value in
+  (grind (auto), rw (known.accepts-eligible.ensures.value, known.hit.is, known.len.ensures.value)
+    (header _ _ _ h.2))
+
+pub match_row-returns-then-len-eq0-clause-decision {𝓁} : needs.match_row-returns-then-len-eq0-clause-decision-goal {𝓁}
+match_row-returns-then-len-eq0-clause-decision known =
+  let key = rw known.in_ok-local.is at known.field-local.ensures.exact in
+  let test : known.after-if-eligible.value ≡ (known.accepts-eligible.result && known.attrs.hit) = grind in
+  rw test (done _ _ _ _ _ known.attrs.invariant.1 key (grind))
+
+pub match_row-attrs-preserved {𝓁} : needs.match_row-attrs-preserved-goal {𝓁}
+match_row-attrs-preserved known =
+  let key = rw known.in_ok-local.is at known.field-local.ensures.exact in
+  let pair = rw known.in_ok-ns.is at known.index_pair-ns.ensures.value in
+  let test : known.after-if-eligible-2.hit ≡ (known.attrs.hit || (known.accepts-eligible.result &&
+    attribute known.in_ok-ns.field-0.0.now known.in_ok-local.field-0.0.now known.in_ok-ns.field-0.1.now
+      known.args.scope.now known.args.key.now known.args.expected.now known.args.present)) = grind (auto) in
+  (grind (auto), rw test (attr _ _ _ _ _ _ _ _ known.attrs.invariant.1 key (grind) pair.0))

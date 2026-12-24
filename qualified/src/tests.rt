@@ -47,3 +47,14 @@ fn reused_entry() {
     assert_eq!(out.as_slice(), b"\x09\x03\0\0u\0r\0\0");
     assert!(!super::append_entry(&mut out, &row, 778, 10));
 }
+
+#[test]
+fn decoded_row() {
+    let input = b"\x07\0\0\0u\0a\0id\0\0v\0k\0p\0z\0\0tail";
+    let (id, rest, hit) = super::match_row(input, b"u", b"*", b"p", b"k", b"z", false).unwrap();
+    assert_eq!(id, &[7, 0, 0, 0]);
+    assert_eq!(rest, b"tail");
+    assert!(hit);
+    assert!(!super::match_row(input, b"u", b"a", b"p", b"id", b"v", true).unwrap().2);
+    assert!(!super::match_row(input, b"v", b"a", b"", b"", b"", false).unwrap().2);
+}

@@ -1,3 +1,5 @@
+from Rattle.records.specs use Pair, Field
+from RattleGenerated.Prelude use take, drop, length, cond, ◌≢◌
 from RattleGenerated.Prelude use ◌++◌, ◌+◌
 from Rattle.xml.specs use NsAttrs, NsRow
 from Rattle.core.specs.Numbers.Bits use little_endian
@@ -45,3 +47,23 @@ entry i row = elim row.2 [
 abbrev pub index : ℕ → NsNodes → List ℕ
 index _ [] = []
 index i (row ∷ rest) = entry i row ++ index (i + 1) rest
+
+-- Consume the header, then exactly one local key and URI/value pair
+-- per attribute. The empty local key closes the entry.
+pub data Parsed (input wanted name scope key expected : List ℕ) (present : Bool) :
+    List ℕ → Bool → Bool → Type 0 where
+  header : (uri tag rest : List ℕ) →
+    Pair (drop 4 input) uri tag rest →
+    Parsed input wanted name scope key expected present rest (accepts uri tag wanted name) (eqb (length key) 0)
+  attr : (rest local more ns value tail : List ℕ) (eligible hit : Bool) →
+    Parsed input wanted name scope key expected present rest eligible hit →
+    Field rest local more → length local ≢ 0 → Pair more ns value tail →
+    Parsed input wanted name scope key expected present tail eligible
+      (hit || (eligible && attribute ns local value scope key expected present))
+
+pub data Decision (input wanted name scope key expected : List ℕ) (present : Bool) :
+    List ℕ → Bool → Type 0 where
+  done : (rest local more : List ℕ) (eligible hit : Bool) →
+    Parsed input wanted name scope key expected present rest eligible hit →
+    Field rest local more → length local ≡ 0 →
+    Decision input wanted name scope key expected present more (eligible && hit)
