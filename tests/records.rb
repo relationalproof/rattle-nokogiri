@@ -93,3 +93,29 @@ puts "rejected #{one.bytesize - 2} partial records"
 end
 raise unless Native.path_find(one, (["*"] * 129).join("\0")).empty?
 puts "bounded child-path jumps"
+
+128.times do |trial|
+  hits = (1..128).select { rng.rand(2).zero? }
+  cuts = Array.new(trial % 12) do
+    first = rng.rand(1..128)
+    [first, first + rng.rand(1..32)]
+  end.sort
+  expected = hits.reject { |hit| cuts.any? { |a, b| hit >= a && hit < b } }
+  raise "cut union #{trial}" unless Native.exclude(hits, cuts.flatten.pack("V*")) == expected
+end
+puts "128 ordered offset sets filtered by interval unions"
+
+source = "<r xmlns='urn:a' xmlns:x='urn:b'><i id='文'/><x:i x:id='文'/>" \
+         "<g xmlns:x='urn:a'><x:i x:id=''/></g><i xmlns=''/></r>"
+tape = Native.tape(source, document: true)
+raise unless tape.getbyte(-1) == 255
+base = tape.unpack1("V", offset: tape.bytesize - 5)
+index = tape.byteslice(base, tape.bytesize - base - 5)
+filters = [["", "", "", ""]] + ["", "urn:a", "urn:b"].product(["id"], ["", "文"], ["present", "equal"])
+cases = %w[urn:a urn:b urn:c].product(%w[* i g], filters)
+cases.each do |uri, local, filter|
+  query = [uri, local, *filter].join("\0")
+  expected = Native.ns_find(source, query, 20, false)
+  raise "index mismatch #{query.inspect}" unless Native.ns_find(index, query, 20, true) == expected
+end
+puts "#{cases.size} indexed queries agree with namespace resolution"
