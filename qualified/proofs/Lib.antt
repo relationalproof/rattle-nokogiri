@@ -3,4 +3,35 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
+from RattleGenerated.Prelude use Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
+from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs
+from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
+from Rattle.qualified.specs use accepts, attribute
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+-- The index uses '*' for the empty-name wildcard of the XML core.
+pub wildcard : (uri local wanted : List ℕ) (parent : Option ℕ) (attrs : NsAttrs) →
+  accepts uri local wanted [ 42 ] ≡
+    matches_ns_row (Element, parent, Some uri, local, attrs) (true, Uri wanted, [], [])
+wildcard uri local wanted parent attrs = grind
+
+pub named : (uri local wanted : List ℕ) (head : ℕ) (tail : List ℕ)
+  (parent : Option ℕ) (attrs : NsAttrs) → head ≢ 42 →
+  accepts uri local wanted (head ∷ tail) ≡
+    matches_ns_row (Element, parent, Some uri, local, attrs) (true, Uri wanted, head ∷ tail, [])
+named uri local wanted head tail parent attrs valid = grind
+
+pub present : (uri local value wanted key expected : List ℕ) →
+  attribute uri local value wanted key expected true ≡
+    matches_ns_field (Uri wanted) key Present expected [ (Some uri, local, value) ]
+present uri local value wanted key expected = grind
+
+pub equal : (uri local value wanted key expected : List ℕ) →
+  attribute uri local value wanted key expected false ≡
+    matches_ns_field (Uri wanted) key Equal expected [ (Some uri, local, value) ]
+equal uri local value wanted key expected = grind
+
+pub unqualified : (local value key expected : List ℕ) →
+  attribute [] local value [] key expected false ≡
+    matches_ns_field NoNs key Equal expected [ (None, local, value) ]
+unqualified local value key expected = grind
