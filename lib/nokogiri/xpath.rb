@@ -53,7 +53,7 @@ module Nokogiri
             cache[key] = result
           end
         end
-        NodeSet.from_unique(doc, result)
+        NodeSet.from_snapshot(doc, result.freeze)
       end
 
       private

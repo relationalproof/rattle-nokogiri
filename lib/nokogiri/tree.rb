@@ -51,11 +51,11 @@ module Nokogiri
 
       def element_children
         elements = if @storage && !@nodes
-          @storage.children(@start, @limit, self, true)
+          @element_nodes ||= @storage.children(@start, @limit, self, true).freeze
         else
           child_list.select(&:element?)
         end
-        NodeSet.from_owned(document, elements)
+        NodeSet.from_snapshot(document, elements)
       end
 
       def next_sibling
@@ -345,17 +345,18 @@ module Nokogiri
       # Tree children and axis results are already unique. Copy on write
       # keeps the returned set independent of both source and cache.
       def self.from_unique(document, nodes)
-        from_owned(document, nodes.empty? ? EMPTY_MEMBERS : nodes.dup)
+        from_snapshot(document, nodes.empty? ? EMPTY_MEMBERS : nodes.dup)
       end
 
-      # Use only with a fresh result array that has no other owner.
-      def self.from_owned(document, nodes)
+      # Accept either a private result array or a frozen snapshot.
+      def self.from_snapshot(document, nodes)
         set = new(document, EMPTY_MEMBERS)
         set.instance_variable_set(:@members, nodes) unless nodes.empty?
         set
       end
 
       def push(node)
+        @members = @members.dup if @members && @members.frozen?
         @members ||= []
         if @members.length < 8
           @members << node unless @members.include?(node)

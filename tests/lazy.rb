@@ -56,3 +56,16 @@ saved = Nokogiri.XML(source)
 GC.start
 raise unless saved.root["name"] == "文" && saved.root.text == "é"
 puts "frozen input and owned result survive scratch buffer reuse"
+
+doc = Nokogiri.XML("<r>" + "<i/>" * 12 + "</r>")
+left = doc.root.element_children
+right = doc.root.element_children
+left << doc.root
+left << left.first
+raise unless left.length == 13 && right.length == 12
+hits = doc.xpath("//i")
+hits << doc.root
+raise unless hits.length == 13 && doc.xpath("//i").length == 12
+right.first.unlink
+raise unless right.size == 12 && doc.root.element_children.size == 11
+puts "copy on write for shared traversal and search results"

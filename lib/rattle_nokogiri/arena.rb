@@ -133,6 +133,7 @@ module Nokogiri
         @node_name = @storage.name(@record)
         @attrs ||= @storage.attributes(@record)
         children = child_list
+        @element_nodes = nil
         @storage = nil
         children
       end
