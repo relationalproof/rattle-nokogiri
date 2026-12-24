@@ -23,14 +23,25 @@ module RattleNokogiri
       self
     end
 
+    def changed(offset, node)
+      (@changes ||= {})[offset] = node
+      self
+    end
+
     def lookup(name, filters)
       return unless name.is_a?(String) && filters.length <= 1
       op, key, expected = filters.first
       mode = MODES[op]
       return unless mode && !key.is_a?(Array)
-      single = @cuts && @cuts.size == 1 && @cuts.first
+      single = !@changes && @cuts && @cuts.size == 1 && @cuts.first
       removed = single && (single[0]...single[1])
       offsets = Native.find(@bytes, name, key.to_s, expected.to_s, mode, removed)
+      if @changes
+        # Replace old decisions at changed offsets before removing cuts.
+        offsets.reject! { |offset| @changes.key?(offset) }
+        @changes.each { |offset, node| offsets << offset if yield(node) }
+        offsets.sort!
+      end
       if @cuts && !single && !offsets.empty?
         @packed_cuts ||= @cuts.sort.flatten.pack("V*").freeze
         offsets = Native.exclude(offsets, @packed_cuts)
@@ -172,6 +183,10 @@ module Nokogiri
         @start = start
         @limit = limit
         @document.decorate(self)
+      end
+
+      def track_change(arena)
+        arena.changed(@record - 13, self) if @storage.equal?(arena)
       end
 
       def exclude_subtree(arena)

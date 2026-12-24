@@ -140,3 +140,18 @@ cuts.root.add_child(all.first)
 raise if cuts.send(:search_arena)
 raise unless cuts.xpath("//a").map { |n| n["id"] } == %w[4 5 1]
 puts "nested and out-of-order subtree removals, then reattachment"
+
+overlay = Nokogiri.XML("<r><a id='1'/><b id='2'/><a id='3'/><a id='4'/></r>")
+a, b, c, d = overlay.root.element_children.to_a
+previous = overlay.xpath("//a[@id]")
+a["id"] = "5"
+b.name = "a"
+c.remove_attribute("id")
+d.unlink
+d["id"] = "6"
+raise unless overlay.send(:search_arena)
+raise unless overlay.xpath("//a[@id]").to_a == [a, b] && previous.to_a == [a, c, d]
+raise unless overlay.at_xpath("//a[@id='5']").equal?(a)
+raise unless overlay.xpath("//a[@id='6']").empty?
+raise unless overlay.xpath("//a").to_a == [a, b, c]
+puts "direct queries merge changed records before excluding detached subtrees"

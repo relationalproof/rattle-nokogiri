@@ -105,7 +105,9 @@ module Nokogiri
           return hits if hits
         end
         if simple && root.document? && (arena = root.send(:search_arena))
-          hits = arena.lookup(name, filters)
+          hits = arena.lookup(name, filters) do |node|
+            matches_name(node, name) && filters.all? { |filter| matches_field(node, *filter) }
+          end
           return hits if hits
         end
         if simple && filters.length == 1 && filters.first[0] == :equal && path.bytesize <= 4096

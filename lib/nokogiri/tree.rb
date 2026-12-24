@@ -33,7 +33,7 @@ module Nokogiri
       end
 
       def node_name=(name)
-        document.send(:invalidate_queries)
+        document.send(:invalidate_queries, nil, self)
         @node_name = name.dup
       end
 
@@ -192,10 +192,11 @@ module Nokogiri
       end
 
       def detach(node)
-        document.send(:invalidate_queries, node)
         if node.node_type == ATTRIBUTE_NODE
+          document.send(:invalidate_queries, nil, self)
           @attrs.delete(node.instance_variable_get(:@qualified_key) || node.node_name)
         else
+          document.send(:invalidate_queries, node)
           list = child_list
           index = list.index { |child| child.equal?(node) }
           list.delete_at(index) if index
@@ -257,10 +258,13 @@ module Nokogiri
       attr_reader :encoding
 
       # Removal preserves the original order of the remaining records.
-      private def invalidate_queries(removed = nil)
+      private def invalidate_queries(removed = nil, changed = nil)
         active = @arena || @pruned
-        @pruned = removed.send(:exclude_subtree, active) if active && removed
-        @pruned = nil unless removed
+        @pruned = if active && removed
+          removed.send(:exclude_subtree, active)
+        elsif active && changed
+          changed.send(:track_change, active)
+        end
         @namespace_index = @namespace_source = @namespace_rows = nil if @namespace_rows
         @arena = nil
         @query_cache = nil
@@ -341,7 +345,7 @@ module Nokogiri
       end
 
       def value=(value)
-        document.send(:invalidate_queries)
+        document.send(:invalidate_queries, nil, @parent)
         @value = value.to_s.dup
       end
     end
