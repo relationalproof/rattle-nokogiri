@@ -58,6 +58,12 @@ went from 20,380 to 20,580 KiB, peak RSS was 20,580 KiB, and live slots went
 from 34,198 to 34,064. This short run does not establish long-term leak freedom
 or predict memory use on larger workloads.
 
+Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all six application
+cases below. Each cycle reparses each input and compares all outputs with
+the warmup results. Three warmup cycles precede the first memory reading.
+The same memory ceilings apply. CI runs each mode in a fresh process for
+at least 60 seconds and the large mode completes at least ten cycles.
+
 ## Application workloads
 
 Run `ruby bench/workloads.rb` for six cases on four generated documents. The runner
@@ -85,17 +91,17 @@ selection and check every field against ordinary Nokogiri iteration. The
 though its input fits in 1 MiB. The limits suite checks its rejection.
 
 
-| Ruby objects per operation | Before (`82f7e19`) | Local measurement | CI maximum |
+| Ruby objects per operation | Before (`968a838`) | Local measurement | CI maximum |
 | --- | ---: | ---: | ---: |
-| Catalog | 24,155 | 24,154 | 30,000 |
+| Catalog | 24,154 | 24,154 | 30,000 |
 | Batched catalog | 15,166 | 15,166 | 18,000 |
-| Feed | 5,580 | 5,079 | 5,500 |
+| Feed | 5,079 | 5,079 | 5,500 |
 | Batched feed | 3,589 | 3,589 | 4,000 |
-| Drawing | 2,804 | 2,163 | 2,500 |
-| Article | 44,456 | 43,256 | 44,000 |
+| Drawing | 2,163 | 2,163 | 2,500 |
+| Article | 43,256 | 42,655 | 44,000 |
 
 These counts exclude native allocations. The baseline comes from the
-[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51529778329).
+[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51533615576).
 
 ## Locating the cost of a query
 
@@ -107,3 +113,13 @@ The script reports the median of seven batches of 100 operations and the
 Ruby object count in that batch. Independent samples can fluctuate, so the
 stage differences are estimates. The end-to-end comparison above checks
 results against the gem.
+
+## Rails decoration
+
+Run `ruby bench/decorators.rb` in a separate process to count calls to
+`Document#decorate` and Ruby allocations during each call, grouped by
+receiver node class. The instrumented sanitizer must produce the same
+output as an uninstrumented run. One local article run recorded 2,882
+calls and 7,325 allocations inside them, including 1,321 calls for
+NodeSets. These counters include Ruby dispatch overhead. The benchmark
+does not change the scrubber policy or skip decorators.
