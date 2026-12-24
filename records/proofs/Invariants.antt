@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.records.crate.given use field_len-given
+from RattleGenerated.Prelude use length, ◌+◌, ◌≡◌
+from Rattle.records.specs use delimiter
+
+abbrev pub field_len {𝓁} : field_len-given {𝓁, _}
+field_len = record {
+  loop-byte = λ now. (now.i + length now.byte-iterator ≡ length now.bytes.now) ×
+    (delimiter now.i now.byte-iterator ≡ delimiter 0 now.bytes.now);
+}

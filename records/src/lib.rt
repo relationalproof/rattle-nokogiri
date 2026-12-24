@@ -1,0 +1,49 @@
+//! Byte layout shared by the document encoder and the direct query scan.
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn header_width(kind: u8) -> usize
+    ensures { result ≡ specs.width kind }
+{
+    if kind == 1 { 13 } else { 9 }
+}
+
+/// Reserve the exclusive subtree end and, for elements, the first child.
+#[total]
+pub fn append_header(out: &mut Vec<u8>, kind: u8, parent: u32)
+    ensures { out.new ≡ out.old ++ specs.header kind parent }
+    ensures size { length out.new ≡ length out.old + specs.width kind }
+{
+    out.push(kind);
+    let bytes = parent.to_le_bytes();
+    out.push(bytes[0]);
+    out.push(bytes[1]);
+    out.push(bytes[2]);
+    out.push(bytes[3]);
+    out.push(0);
+    out.push(0);
+    out.push(0);
+    out.push(0);
+    if kind == 1 {
+        out.push(0);
+        out.push(0);
+        out.push(0);
+        out.push(0);
+    }
+}
+
+#[total]
+pub fn field_len(bytes: &[u8]) -> Option<usize>
+    ensures { result ≡ specs.delimiter 0 bytes.now }
+    ensures bound { (i : ℕ) → result ≡ Some i → i < length bytes.now }
+{
+    let mut i = 0;
+    for &byte in bytes {
+        if byte == 0 { return Some(i); }
+        i += 1;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests;

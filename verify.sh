@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 bazel=${BAZEL:-../rattle/rattle/build/bazel}
 test -f vendor/rattle-xml/xml/BUILD.bazel || { echo "Run git submodule update --init" >&2; exit 1; }
-"$bazel" test //axis:axis_test //html:html_test @rattle_xml//xml:xml_test
-for target in axis/axis html/html external/rattle_xml+/xml/xml; do
+"$bazel" test //axis:axis_test //html:html_test //records:records_test @rattle_xml//xml:xml_test
+for target in axis/axis html/html records/records external/rattle_xml+/xml/xml; do
   base="bazel-bin/${target}_test_harness"
   test -s "$base.verdict"
   cmp "$base.verdict" "$base"

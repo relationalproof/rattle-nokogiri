@@ -1,0 +1,17 @@
+#[test]
+fn layout() {
+    let mut out = Vec::new();
+    super::append_header(&mut out, 1, 0x04030201);
+    assert_eq!(out.len(), super::header_width(1));
+    assert_eq!(out.as_slice(), &[1, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0]);
+    super::append_header(&mut out, 3, 0);
+    assert_eq!(out.len(), 13 + super::header_width(3));
+}
+
+#[test]
+fn fields() {
+    assert_eq!(super::field_len(b""), None);
+    assert_eq!(super::field_len(b"abc"), None);
+    assert_eq!(super::field_len(b"\0"), Some(0));
+    assert_eq!(super::field_len(b"ab\0c\0"), Some(2));
+}

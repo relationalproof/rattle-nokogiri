@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "records",
+    visibility = ["//native:__pkg__"],
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "records_test",
+    size = "small",
+    crate = ":records",
+)

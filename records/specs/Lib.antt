@@ -1,0 +1,12 @@
+from Rattle.core.specs.Numbers.Bits use little_endian
+from RattleGenerated.Prelude use List, None, Option, Some, [], cond, eqb, ℕ, ◌++◌, ◌+◌, ◌∷◌
+
+abbrev pub width : ℕ → ℕ
+width k = cond (eqb k 1) 13 9
+
+abbrev pub header : ℕ → ℕ → List ℕ
+header k parent = [ k ] ++ little_endian 4 parent ++ [ 0, 0, 0, 0 ] ++ cond (eqb k 1) [ 0, 0, 0, 0 ] []
+
+abbrev pub delimiter : ℕ → List ℕ → Option ℕ
+delimiter _ [] = None
+delimiter i (c ∷ rest) = cond (eqb c 0) (Some i) (delimiter (i + 1) rest)
