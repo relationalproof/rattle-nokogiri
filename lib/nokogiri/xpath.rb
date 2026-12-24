@@ -196,6 +196,7 @@ module Nokogiri
         when :contains then value.include?(expected)
         when :prefix then value.start_with?(expected)
         when :present then true
+        else invalid_path
         end
       end
 

@@ -127,3 +127,12 @@ puts "XPath snapshot bounds apply after edits"
 rejects(LoadError) { load File.expand_path("../lib/rattle_nokogiri.rb", __dir__) }
 raise if Nokogiri.uses_libxml?
 puts "adapter refuses to load over an initialized Nokogiri"
+
+# An unexpected internal event or operator must fail explicitly.
+fragment = Nokogiri::HTML4.fragment("")
+rejects { fragment.send(:unpack_html, "\x09unknown\0".b) }
+raise unless fragment.children.empty?
+node = Nokogiri.XML("<r k='v'/>").root
+context = Nokogiri::XML::XPathContext.new(node)
+rejects(Nokogiri::XML::XPath::SyntaxError) { context.send(:matches_field, node, :unknown, "k", "v") }
+puts "unknown HTML events and XPath field operations are rejected"

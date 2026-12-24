@@ -74,6 +74,8 @@ module Nokogiri
             parent.send(:append_parsed, CDATA.allocate, "#cdata-section", 4, value, nil)
           when 8
             parent.send(:append_parsed, Comment.allocate, "comment", 8, value, nil)
+          else
+            raise ArgumentError, "unknown HTML event kind"
           end
         end
         self
