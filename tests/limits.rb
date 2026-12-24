@@ -93,3 +93,17 @@ reader = Nokogiri::XML::Reader.new("<a/>")
 raise unless reader.depth.zero? && reader.attribute_hash.empty? && reader.read && !reader.read
 raise unless reader.depth.zero? && reader.attribute_hash.empty?
 puts "incomplete predicates, fragment options, reader boundaries and malformed native ranges"
+
+rejects { Class.new(Nokogiri::XML::Document).read_memory("<a/>", nil, nil, 0) }
+rejects(Nokogiri::XML::SyntaxError) { Nokogiri::XML::Reader.new("<p:a xmlns:p='urn:a'/>").read }
+
+# Mutations may introduce invalid names even when the original HTML parsed.
+node = Nokogiri::HTML4.fragment("<p>ok</p>").children.first
+node.name = "not valid"
+rejects { node.to_html }
+node.name = "p"
+node["bad key"] = "value"
+rejects { node.to_html }
+comment = Nokogiri::XML::Comment.new(node.document, "bad--comment")
+rejects { comment.to_html }
+puts "unsupported document subclasses, qualified reader events and invalid HTML output"
