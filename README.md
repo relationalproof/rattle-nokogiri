@@ -147,12 +147,11 @@ eight selections or indexes and returns independent NodeSets.
 - The [sibling walk](records/specs/Lib.antt) proves that a successful traversal reaches the requested limit by following exclusive subtree ends. Every element writes one eight-byte word containing its record, child and end offsets, in order. Character records leave the buffer unchanged. The proof covers the Rattle loop and packed output. The ABI converts bytes to words and Ruby unpacks them outside the proof.
 - [Fifty-nine mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 paths in both output layouts and 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
 - [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
-- Coverage gates apply to Ruby adapter code under `lib/` at 100% line and 99% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
+- Coverage gates apply to Ruby adapter code under `lib/` at 100% line and 100% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines and branches.
 
 The functional proofs cover specific Rattle kernels. The native bridge uses the
 Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,
-header placement, root-scope classification,
-correspondence between
+header placement, root-scope classification, correspondence between
 all emitted bytes and XML text semantics, ordering edited offsets, packing
 results for Ruby, Ruby object identity, cache invalidation, selector parsing,
 HTML recovery and sanitization policy lie outside those proofs. There is no end-to-end correctness or security claim.
