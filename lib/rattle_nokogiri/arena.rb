@@ -196,8 +196,10 @@ module RattleNokogiri
 
     def node(offset)
       @nodes[offset] ||= begin
-        owner = node(word(offset + 1))
-        limit = word(offset + 5)
+        header = @bytes.unpack1("Q<", offset: offset + 1)
+        parent = header & 0xffff_ffff
+        owner = @nodes[parent] || node(parent)
+        limit = header >> 32
         if @bytes.getbyte(offset) == 1
           element(offset, owner, word(offset + 9), limit)
         else
