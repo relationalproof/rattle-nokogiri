@@ -65,6 +65,24 @@ module RattleNokogiri
       output.byteslice(0, size - 1).force_encoding(Encoding::UTF_8)
     end
 
+    ATTRIBUTE_TEXT = extern("size_t rn_attribute_text(void*, size_t, void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :ATTRIBUTE_TEXT
+    private_class_method :rn_attribute_text
+
+    def self.attribute_text(bytes, ranges, key, capacity)
+      output = NUL * capacity
+      size = ATTRIBUTE_TEXT.call(bytes, bytes.bytesize, ranges, ranges.bytesize,
+                                 key, key.bytesize, output, capacity)
+      raise ArgumentError, "invalid attribute ranges" unless size.between?(1, capacity + 1)
+      fields = output.byteslice(0, size - 1).split(NUL, -1)
+      fields.pop
+      Array.new(fields.length / 2) do |i|
+        value = fields[2 * i]
+        [value.getbyte(0) == 255 ? nil : value.force_encoding(Encoding::UTF_8),
+         fields[2 * i + 1].force_encoding(Encoding::UTF_8)]
+      end
+    end
+
     TEXT_ROWS = extern("size_t rn_text_rows(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :TEXT_ROWS
     private_class_method :rn_text_rows

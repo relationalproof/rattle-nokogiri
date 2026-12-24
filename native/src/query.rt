@@ -206,3 +206,37 @@ pub fn exclude(hits: &[u8], cuts: &[u8], output: &mut [u8]) -> Option<usize> {
     }
     Some(count / 4)
 }
+
+/// Pair one unqualified attribute with the complete descendant text.
+/// Each input triple identifies the lexical name, first child and end.
+/// Missing attributes start with FF, distinct from an empty UTF-8 value.
+pub fn attribute_text(bytes: &[u8], ranges: &[u8], key: &[u8], output: &mut [u8]) -> Option<usize> {
+    if ranges.len() % 12 != 0 { return None; }
+    let mut previous = 1;
+    let mut written = 0;
+    for triple in ranges.chunks_exact(12) {
+        let record = word(triple, 0)?;
+        let child = word(triple, 4)?;
+        if record < previous { return None; }
+        let mut fields = bytes.get(record..child)?;
+        next(&mut fields)?;
+        let mut found = None;
+        loop {
+            let name = next(&mut fields)?;
+            if name.is_empty() { break; }
+            let value = next(&mut fields)?;
+            if name == key { found = Some(value); }
+        }
+        if !fields.is_empty() { return None; }
+        let value = found.unwrap_or(b"\xff");
+        output.get_mut(written..written + value.len())?.copy_from_slice(value);
+        written += value.len();
+        *output.get_mut(written)? = 0;
+        written += 1;
+        written += texts(bytes, &triple[4..], output.get_mut(written..)?, false)?;
+        *output.get_mut(written)? = 0;
+        written += 1;
+        previous = word(triple, 8)?;
+    }
+    Some(written)
+}

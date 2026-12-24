@@ -146,3 +146,11 @@ pub extern "C" fn rn_text_rows(bytes: &[u8], ranges: &[u8], output: &mut [u8]) -
         None => 0,
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_attribute_text(bytes: &[u8], ranges: &[u8], key: &[u8], output: &mut [u8]) -> usize {
+    match query::attribute_text(bytes, ranges, key, output) {
+        Some(size) => size + 1,
+        None => 0,
+    }
+}

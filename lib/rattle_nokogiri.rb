@@ -42,6 +42,15 @@ module RattleNokogiri
       map { |node| node.element_children.map(&:text) }
     end
 
+    def attribute_text_rows(key)
+      if @members && key.is_a?(String) && (arena = document.send(:search_arena)) &&
+          !document.instance_variable_get(:@decorators)
+        result = arena.attribute_text(@members, key)
+        return result if result
+      end
+      map { |node| [node[key], node.text] }
+    end
+
     def inner_text
       if @members && @members.length > 1 && (arena = document.send(:arena)) &&
           !document.instance_variable_get(:@decorators)

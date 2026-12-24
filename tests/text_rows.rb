@@ -19,3 +19,18 @@ chunks = ["", "字", "a&amp;b", "<!--skip-->", "<![CDATA[<x>]]>", "<b>c<i>d</i><
     puts rows.element_text_rows.inspect
   end
 end
+
+64.times do
+  entries = Array.new(12) do |i|
+    sku = ["", " sku=''", " sku='茶&amp;#{i}'"].sample(random: rng)
+    "<entry#{sku}><name>#{chunks.sample(random: rng)}</name>#{i}</entry>"
+  end
+  doc = Nokogiri.XML("<r>#{entries.join}</r>")
+  selection = doc.xpath("//entry")
+  selection[rng.rand(12)].unlink
+  if Nokogiri.uses_libxml?
+    puts selection.map { |n| [n["sku"], n.text] }.inspect
+  else
+    puts selection.attribute_text_rows("sku").inspect
+  end
+end

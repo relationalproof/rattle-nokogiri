@@ -103,6 +103,29 @@ module RattleNokogiri
       Native.texts(@bytes, packed, capacity)
     end
 
+    # Removing a whole selected node preserves its own contents. Removing a
+    # descendant changes the text, so defer to the live tree in that case.
+    def attribute_text(nodes, key)
+      return if @changes
+      cuts = @cuts&.keys&.sort
+      ranges = []
+      previous = 1
+      capacity = 0
+      nodes.each do |node|
+        return unless node.instance_variable_get(:@storage).equal?(self)
+        record = node.instance_variable_get(:@record)
+        start = node.instance_variable_get(:@start)
+        limit = node.instance_variable_get(:@limit)
+        return if record < previous
+        cut = cuts&.bsearch { |offset| offset >= start }
+        return if cut && cut < limit
+        ranges << record << start << limit
+        capacity += limit - record
+        previous = limit
+      end
+      Native.attribute_text(@bytes, ranges.pack("V*"), key, capacity)
+    end
+
     def name(record)
       string(record, @bytes.index("\0", record))
     end

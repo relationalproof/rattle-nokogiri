@@ -1,7 +1,7 @@
 require "nokogiri"
 # This test checks implementation guarantees that the upstream gem need not share.
 def wrappers(doc)
-  doc.send(:arena).instance_variable_get(:@nodes).length - 1
+  doc.send(:search_arena).instance_variable_get(:@nodes).length - 1
 end
 
 source = "<r>" + 200.times.map { |i| "<item id='#{i}'>#{i}</item>" }.join + "</r>"
@@ -197,3 +197,16 @@ raise unless use.attribute_with_ns("k", "urn:x").value == "77"
 dense = Nokogiri.XML("<r xmlns='urn:r'>" + "<a/>x" * 500 + "</r>")
 raise unless dense.root.text == "x" * 500 && dense.xpath("//r:a", "r" => "urn:r").length == 500
 puts "lazy qualified ancestors, mixed row offsets and detached scope"
+
+catalog = Nokogiri.XML("<r><i sku='字'><b>A</b><!--c-->B</i><i sku=''/><i><![CDATA[X]]></i></r>")
+items = catalog.xpath("//i")
+expected = [["字", "AB"], ["", ""], [nil, "X"]]
+raise unless items.attribute_text_rows("sku") == expected && wrappers(catalog) == 4
+items.last.unlink
+raise unless items.attribute_text_rows("sku") == expected && wrappers(catalog) == 4
+items.first.element_children.first.unlink
+raise unless items.attribute_text_rows("sku").first == ["字", "B"]
+items.first["sku"] = "changed"
+raise unless items.attribute_text_rows("sku").first == ["changed", "B"]
+raise unless catalog.xpath("//none").attribute_text_rows("sku").empty?
+puts "attribute and text batches preserve detached snapshots, missing and empty values"

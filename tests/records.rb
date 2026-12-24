@@ -127,3 +127,11 @@ puts "#{cases.size} indexed queries agree with namespace resolution"
   rescue ArgumentError
   end
 end
+
+[[1, 0, 0], [14, one.bytesize, one.bytesize], [14, one.bytesize, one.bytesize + 1]].each do |triple|
+  begin
+    Native.attribute_text(one, triple.pack("V*"), "id", 1)
+    raise "accepted invalid attribute range or short output"
+  rescue ArgumentError
+  end
+end
