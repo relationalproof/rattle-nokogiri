@@ -119,3 +119,11 @@ entry = Nokogiri.XML("<entry first='文字' empty='' last='A&amp;B'/>").root
 puts entry.attribute_nodes.map { |a| [a.name, a.value, a.value.encoding.name] }.inspect
 entry["first"].clear
 puts [entry["first"], entry["last"]].inspect
+
+created = Nokogiri::XML::Node.new("item", tree) { |n| n["k"] = "v" }
+text = Nokogiri::XML::Text.new("old", tree) { |n| n.content = "new" }
+created.add_child(text)
+puts [created["k"], created.content, text.parent.equal?(created)].inspect
+
+cleared = Nokogiri.XML("<r xmlns=''><a/></r>")
+puts [cleared.root.namespace&.href, cleared.root.element_children.first.namespace&.href].inspect
