@@ -94,6 +94,8 @@ check("records", "records", [
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
 check("qualified", "qualified", [
+    ("index += 1;", "index += 0;", "shared"),
+    ("ordinal == 0", "ordinal != 0", "append_slot", "returns"),
     ("ids.push(id);", "ids.push(0);", "sample_table", "add_row"),
     ("else { Some(0) }", "else { Some(1) }", "observe", "returns"),
     ("if id > 16", "if id >= 16", "intern", "returns"),

@@ -1,3 +1,4 @@
+from native.List use get_elem?
 from Rattle.records.specs use Pair, Field
 from RattleGenerated.Prelude use take, drop, length, cond, ◌≢◌
 from RattleGenerated.Prelude use ◌++◌, ◌+◌
@@ -131,3 +132,15 @@ pub data Table (root : Row) (input : Nodes) : Nodes → Nodes → List ℕ → T
 abbrev pub cached_entry : ℕ → NsRow → Fields → List ℕ
 cached_entry i row values =
   entry i (row.0, row.1, row.2, row.3, rebound row.4 values)
+
+abbrev pub indexed_entry : NsNodes → ℕ → ℕ → Row → List ℕ
+indexed_entry names slot i row = elim (get_elem? names slot) [
+  | None ↦ []
+  | Some sample ↦ cond (element_kind row.0)
+      (cond (eqb i 0) (entry i sample) (cached_entry i sample row.3)) []
+]
+
+abbrev pub shared : NsNodes → ℕ → Nodes → List ℕ → List ℕ
+shared names i (row ∷ rows) (slot ∷ slots) =
+  indexed_entry names slot i row ++ shared names (i + 1) rows slots
+shared _ _ _ _ = []

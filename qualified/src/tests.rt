@@ -143,3 +143,23 @@ fn sample_ordinals() {
     assert_eq!(single.len(), 1);
     assert_eq!(first.as_slice(), &[0]);
 }
+
+#[test]
+fn shared_matches_full_index() {
+    let input = b"<r xmlns='u' xmlns:p='v'><a p:k='first'/>text<a p:k=''/><!--c--><b/><a p:k='last'/></r>";
+    let rows = xml::parse_dom(input).unwrap();
+    let (root, rest) = rows.as_slice().split_first().unwrap();
+    let (samples, slots) = super::sample_table(root, rest).unwrap();
+    let names = xml::resolve_namespaces(&samples).unwrap();
+    let resolved = xml::resolve_namespaces(&rows).unwrap();
+    let mut expected = Vec::new();
+    assert!(super::append_index(&mut expected, &resolved, 1024));
+    assert!(expected.len() > 0);
+    let mut out = Vec::new();
+    assert_eq!(super::shared(&mut out, &names, &rows, &slots, expected.len()), Some(true));
+    assert_eq!(out.as_slice(), expected.as_slice());
+    assert_eq!(super::shared(&mut Vec::new(), &names, &rows, &slots, expected.len() - 1), Some(false));
+    assert_eq!(super::shared(&mut Vec::new(), &names, &rows, &[], 1024), None);
+    assert_eq!(super::shared(&mut Vec::new(), &[], &rows, &slots, 1024), None);
+    assert_eq!(super::shared(&mut Vec::new(), &names, &rows, &[0, 2, 0, 1, 0, 2, 1], 1024), None);
+}

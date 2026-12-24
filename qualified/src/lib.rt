@@ -296,3 +296,41 @@ pub fn append_cached(out: &mut Vec<u8>, row: &xml::NsNodeRow, values: &[(Vec<u8>
     }
     true
 }
+
+/// Only the root contains declarations. Descendants have one lexical
+/// value per expanded attribute. Character rows still consume an ordinal.
+#[total]
+fn append_slot(out: &mut Vec<u8>, names: &[xml::NsNodeRow], slot: usize,
+               row: &xml::NodeRow, ordinal: u32, capacity: usize) -> Option<bool>
+    ensures { result ≡ Some true → out.new ≡ out.old ++ specs.indexed_entry names.now slot ordinal row.now }
+    ensures fits { result ≡ Some true → length out.new ≤ capacity }
+    ensures full { result ≡ Some false → capacity < length out.new }
+{
+    if out.len() > capacity { return Some(false); }
+    if slot >= names.len() { return None; }
+    if !matches!(&row.0, xml::NodeKind::Element) { return Some(true); }
+    let sample = &names[slot];
+    if ordinal == 0 { return Some(append_entry(out, sample, ordinal, capacity)); }
+    if sample.4.len() != row.3.len() { return None; }
+    Some(append_cached(out, sample, row.3.as_slice(), ordinal, capacity))
+}
+
+#[total]
+pub fn shared(out: &mut Vec<u8>, names: &[xml::NsNodeRow], rows: &[xml::NodeRow],
+              slots: &[usize], capacity: usize) -> Option<bool>
+    ensures { result ≡ Some true → out.new ≡ out.old ++ specs.shared names.now 0 rows.now slots.now }
+    ensures fits { result ≡ Some true → length out.new ≤ capacity }
+    ensures full { result ≡ Some false → capacity < length out.new }
+{
+    if out.len() > capacity { return Some(false); }
+    if slots.len() != rows.len() || rows.len() > 65536 { return None; }
+    let mut rest = slots;
+    let mut index = 0usize;
+    for row in rows {
+        let (slot, tail) = rest.split_first()?;
+        if !append_slot(out, names, *slot, row, index as u32, capacity)? { return Some(false); }
+        rest = tail;
+        index += 1;
+    }
+    Some(true)
+}

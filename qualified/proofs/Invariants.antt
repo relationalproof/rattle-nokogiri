@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.qualified.crate.given use search-given, append_hit-given, match_row-given, field-given, append_attrs-given, append_index-given, same_shape-given, candidate-given, copy_bytes-given, copy_fields-given, sample_table-given, append_rebound-given
+from Rattle.qualified.crate.given use search-given, append_hit-given, match_row-given, field-given, append_attrs-given, append_index-given, same_shape-given, candidate-given, copy_bytes-given, copy_fields-given, sample_table-given, append_rebound-given, shared-given
 from RattleGenerated.Prelude use ◌<◌, ◌++◌, ◌≡◌, ◌+◌, length, ◌≤◌, true
 use Rattle.qualified.specs as specs
 
@@ -74,4 +74,12 @@ append_rebound = record {
   loop-attr = λ now. (length now.attr-iterator ≡ length now.rest.now) ×
     (now.out.old ++ specs.fields (specs.rebound now.attr-iterator now.rest.now) ≡
       now.args.out.old ++ specs.fields (specs.rebound now.attrs.now now.values.now));
+}
+
+abbrev pub shared {𝓁} : shared-given {𝓁, _}
+shared = record {
+  loop-row = λ now. (now.index + length now.row-iterator ≡ length now.rows.now) ×
+    (length now.row-iterator ≡ length now.rest.now) × (length now.out.old ≤ now.capacity) ×
+    (now.out.old ++ specs.shared now.names.now now.index now.row-iterator now.rest.now ≡
+      now.args.out.old ++ specs.shared now.names.now 0 now.rows.now now.slots.now);
 }
