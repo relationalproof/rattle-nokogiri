@@ -198,3 +198,39 @@ pub fn candidate(samples: &[xml::NodeRow], row: &xml::NodeRow) -> usize
     }
     slot
 }
+
+/// The root supplies the common namespace scope. Attach a new sample
+/// directly to it, preserving its lexical name and ordered fields.
+#[total]
+pub fn intern(samples: &mut xml::Nodes, row: &xml::NodeRow) -> Option<usize>
+    ensures { (samples.new, result) ≡ specs.intern samples.old row.now }
+    ensures bound { elim result [ None ↦ ⊤ | Some id ↦ (0 < id) × (id < length samples.new) ] }
+{
+    let (_, rest) = samples.as_slice().split_first()?;
+    let id = 1 + candidate(rest, row);
+    if id == samples.len() {
+        if id > 16 { return None; }
+        samples.push((xml::NodeKind::Element, Some(0), copy_bytes(row.2.as_slice()), copy_fields(row.3.as_slice())));
+    }
+    Some(id)
+}
+
+#[total]
+fn copy_bytes(input: &[u8]) -> Vec<u8>
+    ensures { result ≡ input.now }
+{
+    let mut bytes = Vec::with_capacity(input.len());
+    for &byte in input { bytes.push(byte); }
+    bytes
+}
+
+#[total]
+fn copy_fields(input: &[(Vec<u8>, Vec<u8>)]) -> xml::Attributes
+    ensures { result ≡ input.now }
+{
+    let mut fields = Vec::with_capacity(input.len());
+    for attr in input {
+        fields.push((copy_bytes(attr.0.as_slice()), copy_bytes(attr.1.as_slice())));
+    }
+    fields
+}

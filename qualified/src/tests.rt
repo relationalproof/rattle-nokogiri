@@ -105,3 +105,20 @@ fn first_matching_sample() {
     let other = xml::parse_dom(b"<a z='1'/>").unwrap();
     assert_eq!(super::candidate(&rows, other.get(0).unwrap()), rows.len());
 }
+
+#[test]
+fn bounded_sample_table() {
+    let rows = xml::parse_dom(b"<r><r/><a x='1'/><a x='2'/><b/><c/><d/><e/><f/><g/><h/><i/><j/><k/><l/><m/><n/><o/><p/></r>").unwrap();
+    let mut samples = Vec::new();
+    assert_eq!(super::intern(&mut samples, rows.get(1).unwrap()), None);
+    samples.push((xml::NodeKind::Element, None, Vec::new(), Vec::new()));
+    assert_eq!(super::intern(&mut samples, rows.get(1).unwrap()), Some(1));
+    assert_eq!(super::intern(&mut samples, rows.get(2).unwrap()), Some(2));
+    assert_eq!(super::intern(&mut samples, rows.get(3).unwrap()), Some(2));
+    for i in 4..18 {
+        assert_eq!(super::intern(&mut samples, rows.get(i).unwrap()), Some(i - 1));
+    }
+    assert_eq!(super::intern(&mut samples, rows.get(18).unwrap()), None);
+    assert_eq!(super::intern(&mut samples, rows.get(3).unwrap()), Some(2));
+    assert_eq!(samples.len(), 17);
+}

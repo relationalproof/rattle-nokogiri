@@ -86,6 +86,8 @@ check("records", "records", [
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
 check("qualified", "qualified", [
+    ("if id > 16", "if id >= 16", "intern", "returns"),
+    ("copy_bytes(attr.1.as_slice())", "copy_bytes(attr.0.as_slice())", "copy_fields"),
     ("return slot;", "return 0;", "candidate", "returns"),
     ("slot += 1;", "slot += 0;", "candidate"),
     ("if tag != name", "if tag == name", "same_shape", "returns"),

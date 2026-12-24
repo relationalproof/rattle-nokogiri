@@ -4,10 +4,10 @@ from RattleGenerated.Prelude use ◌++◌, ◌+◌
 from Rattle.xml.specs use NsAttrs, NsRow, Fields, Nodes, Row
 from Rattle.core.specs.Numbers.Bits use little_endian
 from Rattle.core.specs.Traits.Cmp use list_eq
-from RattleGenerated.Prelude use Bool, eqb, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use Bool, eqb, ltb, ◌&&◌, ◌||◌
 from RattleGenerated.Prelude use List, None, Option, Some, [], true, false, ℕ, ⊤, ◌≡◌, ◌∷◌
 from Rattle.xml.specs use NsNodes, NsFilters, ParsedNs, select_ns
-from Rattle.xml.types use Uri
+from Rattle.xml.types use Uri, Element
 
 abbrev pub Selection : List ℕ → List ℕ → List ℕ → NsFilters → Option (List ℕ) → Type 0
 Selection _ _ _ _ None = ⊤
@@ -104,3 +104,16 @@ abbrev pub candidate : ℕ → Nodes → Row → ℕ
 candidate i [] _ = i
 candidate i (s ∷ rest) row =
   cond (same_tag s.2 row.2 && same_keys s.3 row.3) i (candidate (i + 1) rest row)
+
+-- Slot zero is reserved for the original root. Only a miss can extend
+-- the table. Even a full table must still answer a hit.
+abbrev pub insertion : Nodes → Row → ℕ → (Nodes × Option ℕ)
+insertion samples row id =
+  cond (eqb id (length samples))
+    (cond (ltb 16 id) (samples, None)
+      (samples ++ [ (Element, Some 0, row.2, row.3) ], Some id))
+    (samples, Some id)
+
+abbrev pub intern : Nodes → Row → (Nodes × Option ℕ)
+intern [] _ = ([], None)
+intern (root ∷ rest) row = insertion (root ∷ rest) row (1 + candidate 0 rest row)
