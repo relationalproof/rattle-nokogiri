@@ -8,14 +8,14 @@ unless ARGV.first == "worker"
   # These are regression ceilings on the fixed fixtures, not speed targets.
   # Columns are time relative to upstream and Ruby objects per operation.
   limits = {
-    "XML parse" => [2.0, 60],
-    "parse + visit all" => [4.5, 3200],
-    "HTML4 fragment" => [2.5, 180],
-    "Rails safe list" => [3.0, 750],
-    "parse + first XPath" => [2.0, 160],
-    "varying XPath" => [1.5, 100],
-    "repeated XPath" => [0.5, 60],
-    "repeated CSS" => [0.5, 60]
+    "XML parse" => [2.0, 30],
+    "parse + visit all" => [2.5, 950],
+    "HTML4 fragment" => [2.0, 90],
+    "Rails safe list" => [2.0, 420],
+    "parse + first XPath" => [2.0, 95],
+    "varying XPath" => [1.5, 75],
+    "repeated XPath" => [0.5, 35],
+    "repeated CSS" => [0.5, 35]
   }
   failures = []
   order = %w[original rattle]
