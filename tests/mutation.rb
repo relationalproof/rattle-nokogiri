@@ -61,3 +61,20 @@ puts cut.xpath("//i").map { |n| n["id"] }.inspect
   tree.root.add_child(cut)
   puts tree.xpath("/r/g/n").map { |n| n["id"] }.inspect
 end
+
+# Interleave changes on existing wrappers with fresh selections after each edit.
+rng = Random.new(29)
+32.times do
+  tree = Nokogiri.XML("<r>" + Array.new(12) { |i| "<g><n id='#{i}' class='tag'/></g>" }.join + "</r>")
+  nodes = tree.xpath("//n").to_a.shuffle(random: rng)
+  nodes.each_with_index do |node, i|
+    case i % 4
+    when 0 then node.name = "m"
+    when 1 then node["class"] = "other"
+    when 2 then node.parent.unlink
+    when 3 then node.remove_attribute("class")
+    end
+    puts [tree.css("n.tag"), tree.xpath("//m"), tree.xpath("//n[@class]"),
+          tree.xpath("//n[@class='other']")].map { |set| set.map { |n| n["id"] } }.inspect
+  end
+end
