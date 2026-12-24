@@ -98,7 +98,7 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Feed | 5,079 | 5,080 | 5,500 |
 | Batched feed | 3,589 | 3,589 | 4,000 |
 | Drawing | 2,163 | 1,272 | 1,400 |
-| Article | 43,256 | 40,855 | 41,500 |
+| Article | 43,256 | 40,735 | 41,000 |
 
 These counts exclude native allocations. The baseline comes from the
 [previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51533615576).

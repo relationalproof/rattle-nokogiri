@@ -240,7 +240,7 @@ module RattleNokogiri
       result = {}
       @attrs&.each_key do |key|
         attr = attribute(key)
-        result[attr.node_name] = attr
+        result[attr.send(:html_name)] = attr
       end
       result
     end

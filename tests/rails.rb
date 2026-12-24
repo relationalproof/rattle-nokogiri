@@ -121,3 +121,10 @@ nodes = Loofah.html4_fragment("<div>#{"<i>item</i>" * 100}</div>").children.firs
 slice = nodes[1, 80]
 slice << nodes[0] << nodes[2] << nodes[0]
 puts [slice.length, slice.last.equal?(nodes[0]), nodes.length, slice.respond_to?(:scrub!)].inspect
+
+node = Loofah.html4_fragment("<a href='here' title='茶'>go</a>").children.first
+snapshot = node.attributes
+title = snapshot.delete("title")
+title.node_name.replace("changed")
+snapshot.clear
+puts [node.attributes.keys, node.attributes["title"].equal?(title), node["title"]].inspect
