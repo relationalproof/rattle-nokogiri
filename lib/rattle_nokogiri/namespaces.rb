@@ -3,7 +3,12 @@ module Nokogiri
   module XML
     class Node
       def attribute_with_ns(local, uri)
-        attribute_nodes.find { |attr| attr.name == local && attr.namespace&.href == uri }
+        @attrs ||= @storage.attributes(@record) if @storage
+        @attrs&.each_key do |key|
+          attr = attribute(key)
+          return attr if attr.name == local && attr.namespace&.href == uri
+        end
+        nil
       end
 
       private

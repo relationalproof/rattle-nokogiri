@@ -165,6 +165,8 @@ id = item.attribute(key)
 key.clear
 raise unless attrs["p:key"].is_a?(String) && id.namespace.equal?(doc.root.namespace_definitions.first)
 raise unless item.attribute_with_ns("id", "urn:p").equal?(id)
+raise unless attrs["p:key"].is_a?(String)
+raise if item.attribute_with_ns("missing", "urn:p")
 id.unlink
 raise if item.key?("p:id")
 puts "qualified attributes materialize individually with stable namespace and key"
