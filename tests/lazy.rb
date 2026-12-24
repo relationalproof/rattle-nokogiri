@@ -389,3 +389,15 @@ raise unless node.key?("id") && node.key?("name") && node.key?("data")
 raise if node.key?("dat") || node.key?(nil) || node.instance_variable_get(:@attrs)
 raise unless node["data"] == "茶" * 512 && node["name"] == ""
 puts "presence checks stop before value decoding on the first and later fields"
+
+feed = Nokogiri.XML("<r><t>a</t><t><![CDATA[茶]]></t><t>b<!--note-->c</t></r>")
+titles = feed.root.element_children
+3.times do
+  values = titles.map(&:text)
+  raise unless values == ["a", "茶", "bc"] && values.all?(&:valid_encoding?)
+  values.each(&:clear)
+end
+raise unless wrappers(feed) == 4
+titles[1].children.first.content = "revised"
+raise unless titles.map(&:text) == ["a", "revised", "bc"]
+puts "warm RSS text reads share encoding metadata and still observe edited CDATA"

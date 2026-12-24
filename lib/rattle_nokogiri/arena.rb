@@ -103,7 +103,7 @@ module RattleNokogiri
       return +"" if start == limit
       kind = @bytes.getbyte(start)
       if (kind == 3 || kind == 4) && @bytes.unpack1("V", offset: start + 5) == limit
-        return utf8.byteslice(start + 9, limit - start - 10)
+        return (@utf8 || utf8).byteslice(start + 9, limit - start - 10)
       end
       return unless @document.send(:search_arena).equal?(self)
       return if @document.instance_variable_get(:@decorators) || (@cuts && cut_inside?(start, limit))
