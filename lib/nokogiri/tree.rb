@@ -103,7 +103,7 @@ module Nokogiri
         attr = Attr.allocate
         attr.send(:setup_parsed, self, -name, ATTRIBUTE_NODE, value, nil)
         if @attribute_scope && name.include?(":")
-          prefix, _, local = name.partition(":")
+          prefix, local = @storage.attribute_parts(name)
           attr.instance_variable_set(:@node_name, local)
           attr.instance_variable_set(:@qualified_key, -name)
           attr.instance_variable_set(:@namespace, @attribute_scope.fetch(prefix))

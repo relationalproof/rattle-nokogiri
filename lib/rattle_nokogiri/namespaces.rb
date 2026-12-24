@@ -4,9 +4,17 @@ module Nokogiri
     class Node
       def attribute_with_ns(local, uri)
         @attrs ||= @storage.attributes(@record) if @storage
-        @attrs&.each_key do |key|
-          attr = attribute(key)
-          return attr if attr.name == local && attr.namespace&.href == uri
+        @attrs&.each do |key, value|
+          if value.is_a?(String)
+            if @attribute_scope
+              prefix, name = @storage.attribute_parts(key)
+              next unless name == local && (prefix && @attribute_scope.fetch(prefix).href) == uri
+            else
+              next unless key == local && uri.nil?
+            end
+            return attribute(key)
+          end
+          return value if value.name == local && value.namespace&.href == uri
         end
         nil
       end

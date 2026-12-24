@@ -166,6 +166,22 @@ module RattleNokogiri
       nil
     end
 
+    # Share only lexical parts. The same prefix may point at a different
+    # namespace on another element, even within a single document.
+    def attribute_parts(key)
+      @parts ||= {}
+      @parts[key] || begin
+        colon = key.byteindex(":")
+        parts = if colon
+          [key.byteslice(0, colon).freeze, key.byteslice(colon + 1..).freeze].freeze
+        else
+          [nil, -key].freeze
+        end
+        @parts[key] = parts if @parts.length < 128
+        parts
+      end
+    end
+
     def attributes(record)
       attrs = {}
       cursor = @bytes.index("\0", record) + 1

@@ -248,3 +248,21 @@ raise unless catalog.root.text == "0!2!4!"
 products[2].element_children.first.unlink
 raise unless products[2].text == "!" && catalog.root.text == "0!!4!"
 puts "mixed text ranges before, inside and after multiple cuts"
+
+doc = Nokogiri.XML("<r xmlns:x='urn:x'><a before='v' x:k='1' after='w'/><a xmlns:x='urn:y' x:k='2'/></r>")
+left, right = doc.root.element_children.to_a
+raise if left.attribute_with_ns("missing", "urn:x")
+attrs = left.instance_variable_get(:@attrs)
+raise unless attrs.values.all?(String)
+hit = left.attribute_with_ns("k", "urn:x")
+raise unless hit.equal?(left.attribute("x:k")) && attrs["before"].is_a?(String) && attrs["after"].is_a?(String)
+raise unless right.attribute_with_ns("k", "urn:y").value == "2" && !right.attribute_with_ns("k", "urn:x")
+raise unless left.attribute_with_ns("before", nil).value == "v"
+puts "namespace lookup skips unrelated attribute wrappers and honors shadowing"
+
+keys = Array.new(140) { |i| "p:k#{i}='#{i}'" }.join(" ")
+node = Nokogiri.XML("<r xmlns:p='urn:p'><a #{keys}/></r>").root.element_children.first
+raise unless node.attribute_with_ns("k139", "urn:p").value == "139"
+raise unless node.instance_variable_get(:@storage).instance_variable_get(:@parts).size == 128
+raise unless Nokogiri.XML("<r a='b'/>").root.attribute_with_ns("a", nil).value == "b"
+puts "bounded lexical cache still resolves uncached names"
