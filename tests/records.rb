@@ -229,3 +229,22 @@ puts "qualified search rejects short destinations and malformed suffixes"
   raise unless tape.getbyte(base - 1) == (i.zero? ? 253 : 254)
 end
 puts "scope flags distinguish attribute prefixes, element prefixes and late declarations"
+
+siblings = Native.tape("<r>字<!--c--><a><b/></a><![CDATA[!]]><c/></r>", document: true)
+limit, first = siblings.unpack("VV", offset: 6)
+a = siblings.unpack1("V", offset: siblings.unpack1("V", offset: first + 5) + 5)
+a_end, a_child = siblings.unpack("VV", offset: a + 5)
+c = siblings.unpack1("V", offset: a_end + 5)
+packed = Native.siblings(siblings, first, limit)
+raise unless packed == [a | (a_child << 20) | (a_end << 40), c | (limit << 20) | (limit << 40)]
+raise unless Native.siblings(siblings, first, first).empty?
+[[siblings, first, limit - 1], [siblings, first, 1 << 20], [siblings, 0, limit],
+ [siblings.dup.tap { |s| s.setbyte(first, 9) }, first, limit],
+ [siblings.dup.tap { |s| s[a + 9, 4] = [a].pack("V") }, first, limit]].each do |args|
+  begin
+    Native.siblings(*args)
+    raise "accepted invalid sibling stream"
+  rescue ArgumentError
+  end
+end
+puts "direct sibling records exclude nested children and reject invalid bounds"

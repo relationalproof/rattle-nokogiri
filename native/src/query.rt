@@ -236,3 +236,28 @@ fn exchange_values(resolved: &mut xml::NsAttrs, lexical: &mut xml::Attributes) {
         qualified::swap_value(&mut a.2, &mut b.1);
     }
 }
+
+/// Emit one immediate-sized word per direct element. The three 20-bit
+/// offsets identify a wrapper, its first child and the next sibling.
+pub fn siblings(bytes: &[u8], start: usize, limit: usize, output: &mut [u8]) -> Option<usize> {
+    if start == 0 || start > limit || limit > bytes.len() || limit >= 1048576 { return None; }
+    let mut at = start;
+    let mut count = 0;
+    while at < limit {
+        let kind = bytes[at];
+        let end = word(bytes, at + 5)?;
+        let child = match kind {
+            1 => word(bytes, at + 9)?,
+            3 | 4 | 8 => end,
+            _ => return None,
+        };
+        if !records::text_step(at, child, end, limit, kind == 1) { return None; }
+        if kind == 1 {
+            let packed = at as u64 | ((child as u64) << 20) | ((end as u64) << 40);
+            output.get_mut(count * 8..count * 8 + 8)?.copy_from_slice(&packed.to_le_bytes());
+            count += 1;
+        }
+        at = end;
+    }
+    Some(count)
+}

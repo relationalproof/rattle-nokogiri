@@ -54,6 +54,19 @@ module RattleNokogiri
       output.unpack("V#{size - 1}")
     end
 
+    SIBLINGS = extern("size_t rn_siblings(void*, size_t, size_t, size_t, void*, size_t)")
+    private_constant :SIBLINGS
+    private_class_method :rn_siblings
+
+    def self.siblings(bytes, start, limit)
+      raise ArgumentError, "invalid sibling range" unless start.between?(1, limit) && limit < (1 << 20)
+      # Each element occupies at least 16 bytes in a validated record stream.
+      output = NUL * ((limit - start) / 16 * 8)
+      size = SIBLINGS.call(bytes, bytes.bytesize, start, limit, output, output.bytesize)
+      raise ArgumentError, "invalid sibling records" unless size.between?(1, output.bytesize / 8 + 1)
+      output.unpack("Q<#{size - 1}")
+    end
+
     TEXTS = extern("size_t rn_texts(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :TEXTS
     private_class_method :rn_texts

@@ -31,3 +31,6 @@ measure("RSS batched") { Workloads.process(:feed_batch, feed) }
 mixed = Nokogiri.XML("<r>#{"<p>茶<!--skip--><b>!</b><![CDATA[&]]></p>" * 256}</r>").root
 raise unless mixed.text == "茶!&" * 256
 measure("Mixed subtree text") { mixed.text }
+
+wide = "<r>#{"text<a/><!--x--><![CDATA[y]]>" * 2000}</r>".freeze
+measure("Wide mixed parse + children") { raise unless Nokogiri.XML(wide).root.element_children.size == 2000 }

@@ -154,3 +154,11 @@ pub extern "C" fn rn_attribute_text(bytes: &[u8], ranges: &[u8], key: &[u8], out
         None => 0,
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_siblings(bytes: &[u8], start: usize, limit: usize, output: &mut [u8]) -> usize {
+    match query::siblings(bytes, start, limit, output) {
+        Some(count) => count + 1,
+        None => 0,
+    }
+}

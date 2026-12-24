@@ -292,3 +292,14 @@ values.each { |value| raise unless value.encoding == Encoding::UTF_8 && value.va
 values.first.force_encoding(Encoding::BINARY).clear
 raise unless doc.root.text == "茶🙂冷水" && doc.root.children.last.content == "字"
 puts "UTF-8 payload slices remain independent of binary record headers and caller edits"
+
+rows = Array.new(512) { |i| "字<a id='#{i}'><b/></a><!--skip--><![CDATA[&]]>" }
+doc = Nokogiri.XML("<r>#{rows.join}</r>")
+known = doc.at_xpath("//a[@id='4']")
+elements = doc.root.element_children
+raise unless elements.size == 512 && elements[4].equal?(known) && wrappers(doc) == 513
+raise unless elements.map { |node| node["id"].to_i } == (0...512).to_a
+known.unlink
+raise unless elements.size == 512 && doc.root.element_children.size == 511
+raise unless elements.last.equal?(doc.root.element_children.last)
+puts "wide mixed child scans preserve identity, order and pre-edit snapshots"
