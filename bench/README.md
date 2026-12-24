@@ -85,17 +85,17 @@ selection and check every field against ordinary Nokogiri iteration. The
 though its input fits in 1 MiB. The limits suite checks its rejection.
 
 
-| Ruby objects per operation | Before (`b7e2627`) | Local measurement | CI maximum |
+| Ruby objects per operation | Before (`82f7e19`) | Local measurement | CI maximum |
 | --- | ---: | ---: | ---: |
-| Catalog | 57,153 | 24,155 | 30,000 |
-| Batched catalog | unavailable | 15,166 | 18,000 |
-| Feed | 5,580 | 5,580 | 7,000 |
+| Catalog | 24,155 | 24,154 | 30,000 |
+| Batched catalog | 15,166 | 15,166 | 18,000 |
+| Feed | 5,580 | 5,079 | 5,500 |
 | Batched feed | 3,589 | 3,589 | 4,000 |
-| Drawing | 4,851 | 2,804 | 3,500 |
-| Article | 45,418 | 44,456 | 46,000 |
+| Drawing | 2,804 | 2,163 | 2,500 |
+| Article | 44,456 | 43,256 | 44,000 |
 
 These counts exclude native allocations. The baseline comes from the
-[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51526351581).
+[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51529778329).
 
 ## Locating the cost of a query
 
