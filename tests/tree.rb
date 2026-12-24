@@ -139,3 +139,8 @@ end
   root = Nokogiri.XML("<r>字<!--#{'x' * size}--></r>").root
   puts [root.text, root.children.size].inspect
 end
+
+doc = Nokogiri.XML("<r/>")
+puts [doc.node_name, doc.name].inspect
+link = Nokogiri::HTML4.fragment("<a title='tea'>text</a>").children.first
+puts link.attribute_with_ns("title", nil).value
