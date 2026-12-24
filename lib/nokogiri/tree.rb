@@ -100,9 +100,8 @@ module Nokogiri
         @attrs ||= @storage.attributes(@record) if @storage
         value = @attrs && @attrs[name]
         return value unless value.is_a?(String)
-        attr = Attr.new(document, name)
-        attr.send(:attach_to, self)
-        attr.instance_variable_set(:@value, value)
+        attr = Attr.allocate
+        attr.send(:setup_parsed, self, -name, ATTRIBUTE_NODE, value, nil)
         @attrs[name] = attr
       end
 
@@ -197,7 +196,9 @@ module Nokogiri
         if node.node_type == ATTRIBUTE_NODE
           @attrs.delete(node.instance_variable_get(:@qualified_key) || node.node_name)
         else
-          child_list.delete(node)
+          list = child_list
+          index = list.index { |child| child.equal?(node) }
+          list.delete_at(index) if index
         end
       end
 
@@ -238,7 +239,9 @@ module Nokogiri
         node.unlink
         document.send(:invalidate_queries)
         if pivot
-          child_list.insert(child_list.index(pivot) + offset, node)
+          list = child_list
+          index = list.index { |child| child.equal?(pivot) }
+          list.insert(index + offset, node)
         else
           child_list << node
         end

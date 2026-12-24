@@ -28,3 +28,13 @@ puts text.children.empty?
   markup = "<p title='#{title}'>茶 &amp; &lt; &gt; &quot; &nbsp; &#x41; &amp;lt;</p>"
   puts safe.sanitize(markup, tags: %w[p], attributes: %w[title]).inspect
 end
+
+article = "<p>" + 64.times.map { |i| "<span><b id='b#{i}'>#{i}</b>!</span>" }.join + "</p>"
+puts safe.sanitize(article, tags: %w[p b], attributes: %w[id])
+link = Loofah.html4_fragment("<a title='文'>text</a>").children.first
+key = +"title"
+title = link.attribute(key)
+key.replace("other")
+puts [title.name, title.value, title.parent.equal?(link)].inspect
+title.remove
+puts link.to_html
