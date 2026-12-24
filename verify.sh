@@ -17,3 +17,4 @@ python3 tests/proof_mutations.py
 ruby bench/compare.rb --check
 ruby bench/workloads.rb
 ruby bench/soak.rb
+ruby bench/soak.rb large
