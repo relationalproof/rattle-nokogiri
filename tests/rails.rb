@@ -152,3 +152,13 @@ fragment.scrub!(Loofah::Scrubber.new do |node|
   Loofah::Scrubber::CONTINUE
 end)
 puts [before.map(&:text), parent.children.map(&:text), before.last.equal?(parent.children.first)].inspect
+
+# Block formatting must track the tag just written, even when inline
+# siblings, text or comments interrupt a run of blocks.
+["<div><p>a</p><i>b</i><p>c</p></div>",
+ "<div><p>a</p>x<!--note--><p>c</p></div>",
+ "<div><hr><p>a<br>b</p><div>c</div></div>"].each do |markup|
+  fragment = Loofah.html4_fragment(markup)
+  puts fragment.to_html.inspect
+  puts fragment.children.first.to_html.inspect
+end

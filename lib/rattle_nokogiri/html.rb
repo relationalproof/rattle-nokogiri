@@ -3,7 +3,7 @@
 # apply to each new node. Policy decisions stay in the installed scrubbers.
 module RattleNokogiri
   module HTML
-    BLOCK = %w[div ul ol li table tbody tr td blockquote dl dt dd form head body html].to_h { |name| [name, true] }.freeze
+    BLOCK = %w[div hr ul ol li table tbody tr td blockquote dl dt dd form head body html].to_h { |name| [name, true] }.freeze
     TRANSITIONAL = '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN" "http://www.w3.org/TR/REC-html40/loose.dtd">'.freeze
     CONTENT_TYPE = '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">'.freeze
     VOID = %w[area base br col embed hr img input link meta param source track wbr].to_h { |name| [name, true] }.freeze
@@ -52,11 +52,12 @@ module RattleNokogiri
     end
 
     def self.write(io, node, owned = false)
-      if node.document?
+      case node.type
+      when Nokogiri::XML::Node::HTML_DOCUMENT_NODE, Nokogiri::XML::Node::DOCUMENT_NODE
         io << (node.short_doctype? ? "<!DOCTYPE html>" : TRANSITIONAL) << "\n"
         write(io, node.root) if node.root
         io << "\n"
-      elsif node.element?
+      when Nokogiri::XML::Node::ELEMENT_NODE
         name = owned ? node.send(:html_name) : node.name
         raise ArgumentError, "invalid HTML name" unless name.match?(/\A[a-zA-Z][\w-]*\z/)
         io << "<" << name
@@ -86,25 +87,24 @@ module RattleNokogiri
             children.each { |child| write(io, child, owned) }
             io << "\n" unless children.empty?
             io << "</head>"
-            return
+            return name
           end
           indent = children.length > 1 && BLOCK.include?(name)
           newline = indent
           children.each do |child|
             io << "\n" if newline && child.element?
-            write(io, child, owned)
-            child_name = child.element? && (owned ? child.send(:html_name) : child.name)
+            child_name = write(io, child, owned)
             newline = child_name && (BLOCK.include?(child_name) || child_name == "p")
           end
           io << "\n" if indent && children.last.element?
           io << "</" << name << ">"
         end
-      elsif node.text?
+      when Nokogiri::XML::Node::TEXT_NODE
         io << escape(owned ? node.send(:html_value) : node.content)
-      elsif node.comment?
+      when Nokogiri::XML::Node::COMMENT_NODE
         raise ArgumentError, "invalid HTML comment" if node.content.include?("--")
         io << "<!--" << node.content << "-->"
-      elsif node.cdata?
+      when Nokogiri::XML::Node::CDATA_SECTION_NODE
         data = node.content
         if !%w[script style].include?(node.parent&.name) && data.match?(/[<>]/)
           raise ArgumentError, "unescaped CDATA outside raw text"
@@ -113,6 +113,9 @@ module RattleNokogiri
       else
         raise NotImplementedError, "unsupported HTML node"
       end
+      # The parent uses the emitted tag for block formatting. Non-elements
+      # leave name nil, so no second dispatch to a decorated child is needed.
+      name
     end
   end
 end
