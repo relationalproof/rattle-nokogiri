@@ -94,3 +94,14 @@ fn lexical_shapes() {
     assert!(!super::same_shape(b"a", &rows.get(4).unwrap().3, b"a", pair));
     assert!(super::same_shape(b"a", &[], b"a", &[]));
 }
+
+#[test]
+fn first_matching_sample() {
+    let rows = xml::parse_dom(b"<r><a x='1'/><b/><a x='2'/><a y='3'/></r>").unwrap();
+    let row = rows.get(3).unwrap();
+    assert_eq!(super::candidate(&[], row), 0);
+    assert_eq!(super::candidate(&rows, row), 1);
+    assert_eq!(super::candidate(&rows, rows.get(2).unwrap()), 2);
+    let other = xml::parse_dom(b"<a z='1'/>").unwrap();
+    assert_eq!(super::candidate(&rows, other.get(0).unwrap()), rows.len());
+}

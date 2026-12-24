@@ -201,12 +201,8 @@ pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Shared> {
             ids.push(0);
             continue;
         }
-        let mut id = 1;
-        while id < samples.len() {
-            let sample = &samples[id];
-            if qualified::same_shape(&sample.2, &sample.3, &row.2, &row.3) { break; }
-            id += 1;
-        }
+        // The root carries declarations and cannot be reused by a descendant.
+        let id = 1 + qualified::candidate(&samples[1..], row);
         if id == samples.len() {
             if id > 16 { return None; }
             samples.push((xml::NodeKind::Element, Some(0), row.2.clone(), row.3.clone()));

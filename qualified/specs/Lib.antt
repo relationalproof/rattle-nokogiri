@@ -1,7 +1,7 @@
 from Rattle.records.specs use Pair, Field
 from RattleGenerated.Prelude use take, drop, length, cond, ◌≢◌
 from RattleGenerated.Prelude use ◌++◌, ◌+◌
-from Rattle.xml.specs use NsAttrs, NsRow, Fields
+from Rattle.xml.specs use NsAttrs, NsRow, Fields, Nodes, Row
 from Rattle.core.specs.Numbers.Bits use little_endian
 from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, eqb, ◌&&◌, ◌||◌
@@ -98,3 +98,9 @@ same_keys _ _ = false
 
 abbrev pub same_tag : List ℕ → List ℕ → Bool
 same_tag tag name = list_eq eqb tag name
+
+-- Walk the descendant samples in order. A miss yields the insertion slot.
+abbrev pub candidate : ℕ → Nodes → Row → ℕ
+candidate i [] _ = i
+candidate i (s ∷ rest) row =
+  cond (same_tag s.2 row.2 && same_keys s.3 row.3) i (candidate (i + 1) rest row)

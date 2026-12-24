@@ -182,3 +182,19 @@ pub fn same_shape(tag: &[u8], sample: &[(Vec<u8>, Vec<u8>)],
     }
     rest.len() == 0
 }
+
+/// Return the first matching descendant sample or the next free slot.
+#[total]
+pub fn candidate(samples: &[xml::NodeRow], row: &xml::NodeRow) -> usize
+    ensures { result ≡ specs.candidate 0 samples.now row.now }
+    ensures bound { result ≤ length samples.now }
+{
+    let mut slot = 0usize;
+    for sample in samples {
+        if same_shape(sample.2.as_slice(), sample.3.as_slice(), row.2.as_slice(), row.3.as_slice()) {
+            return slot;
+        }
+        slot += 1;
+    }
+    slot
+}
