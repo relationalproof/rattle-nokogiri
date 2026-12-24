@@ -10,6 +10,7 @@ module RattleNokogiri
     }.freeze
 
     def initialize(doc, bytes)
+      @document = doc
       @bytes = bytes
       @nodes = {0 => doc}
     end
@@ -25,11 +26,13 @@ module RattleNokogiri
       offsets.map! { |offset| node(offset) }
     end
 
-    def children(start, limit, owner)
+    def children(start, limit, owner, elements_only = false)
       list = []
       while start < limit
-        finish = word(start + 5)
-        list << node(start, owner, finish)
+        finish = @bytes.unpack1("V", offset: start + 5)
+        if !elements_only || @bytes.getbyte(start) == 1
+          list << (@nodes[start] ||= materialize(start, owner, finish))
+        end
         start = finish
       end
       list
@@ -38,8 +41,8 @@ module RattleNokogiri
     # Avoid creating a Text wrapper just to read a single text-only child.
     def text(start, limit)
       return +"" if start == limit
-      return unless @bytes.getbyte(start) == 3 && word(start + 5) == limit
-      string(start + 9, limit - 1)
+      return unless @bytes.getbyte(start) == 3 && @bytes.unpack1("V", offset: start + 5) == limit
+      @bytes.byteslice(start + 9, limit - start - 10).force_encoding(Encoding::UTF_8)
     end
 
     def name(record)
@@ -86,21 +89,21 @@ module RattleNokogiri
       @bytes.byteslice(start, limit - start).force_encoding(Encoding::UTF_8)
     end
 
-    def node(offset, owner = nil, limit = nil)
-      @nodes[offset] ||= begin
-        owner ||= node(word(offset + 1))
-        kind = @bytes.getbyte(offset)
-        limit ||= word(offset + 5)
-        if kind == 1
-          child = Nokogiri::XML::Element.allocate
-          child.send(:setup_record, owner, self, offset + 13, word(offset + 9), limit)
-        else
-          klass, name = TYPES.fetch(kind)
-          child = klass.allocate
-          child.send(:setup_parsed, owner, name, kind, string(offset + 9, limit - 1), nil)
-        end
-        child
+    def node(offset)
+      @nodes[offset] ||= materialize(offset, node(word(offset + 1)), word(offset + 5))
+    end
+
+    def materialize(offset, owner, limit)
+      kind = @bytes.getbyte(offset)
+      if kind == 1
+        child = Nokogiri::XML::Element.allocate
+        child.send(:setup_record, owner, @document, self, offset + 13, @bytes.unpack1("V", offset: offset + 9), limit)
+      else
+        klass, name = TYPES.fetch(kind)
+        child = klass.allocate
+        child.send(:setup_parsed, owner, name, kind, string(offset + 9, limit - 1), nil)
       end
+      child
     end
   end
 end
@@ -110,9 +113,9 @@ module Nokogiri
     class Node
       private
 
-      def setup_record(parent, arena, record, start, limit)
+      def setup_record(parent, document, arena, record, start, limit)
         @parent = parent
-        @document = parent.document
+        @document = document
         @node_type = ELEMENT_NODE
         @line = 0
         @storage = arena

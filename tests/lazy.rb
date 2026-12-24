@@ -39,3 +39,13 @@ raise unless a.parent.equal?(root.root.element_children.last)
 a.unlink
 raise unless root.xpath("//a").length == 1
 puts "selective materialization and invalidation"
+
+mixed = Nokogiri.XML("<r>before<a/><!--text--><b/>after</r>")
+selected = mixed.root.element_children
+raise unless selected.length == 2 && wrappers(mixed) == 3
+selected << mixed.root
+raise unless mixed.root.element_children.length == 2
+raise unless mixed.root.children[1].equal?(selected.first)
+selected.last["changed"] = "yes"
+raise unless mixed.root.children[3].equal?(selected[1]) && mixed.root.text == "beforeafter"
+puts "element traversal skips non-element wrappers and preserves identity"
