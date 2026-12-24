@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 # In-memory primitives for the gem's Ruby node operations. Only nodes
 # constructed in one document are supported. No markup is parsed here.
 module Nokogiri
@@ -74,16 +75,19 @@ module Nokogiri
           text = document.send(:arena).text(@start, @limit)
           return text if text
         end
-        child_list.reject { |node| node.node_type == COMMENT_NODE }.map { |node| node.content }.join
+        buffer = String.new(encoding: Encoding::UTF_8)
+        append_content(buffer)
+        buffer
       end
 
       def attribute_nodes
+        return [] unless @attrs
         @attrs.each_key { |k| attribute(k) }
         @attrs.values
       end
 
       def attribute(name)
-        value = @attrs[name]
+        value = @attrs && @attrs[name]
         return value unless value.is_a?(String)
         attr = Attr.new(document, name)
         attr.send(:attach_to, self)
@@ -92,21 +96,32 @@ module Nokogiri
       end
 
       def key?(name)
-        @attrs.key?(name)
+        !!@attrs && @attrs.key?(name)
       end
 
       def add_namespace_definition(prefix, href)
         document.send(:invalidate_queries)
-        ns = @definitions[prefix] ||= Namespace.new(document, prefix, href)
+        ns = (@definitions ||= {})[prefix] ||= Namespace.new(document, prefix, href)
         @namespace = ns if prefix.nil?
         ns
       end
 
       def namespace_definitions
-        @definitions.values
+        @definitions ? @definitions.values : []
       end
 
       private
+
+      def append_content(buffer)
+        child_list.each do |child|
+          next if child.node_type == COMMENT_NODE
+          if child.element?
+            child.send(:append_content, buffer)
+          else
+            buffer << child.content
+          end
+        end
+      end
 
       def setup_node(name, document, type)
         @node_name = name && name.dup
@@ -115,7 +130,6 @@ module Nokogiri
         @line = 0
         @nodes = []
         @attrs = {}
-        @definitions = {}
         document.decorate(self) unless equal?(document)
       end
 
@@ -125,12 +139,12 @@ module Nokogiri
       end
 
       def get(name)
-        attr = @attrs[name]
+        attr = @attrs && @attrs[name]
         attr.is_a?(String) ? attr.dup : attr&.value
       end
 
       def set(name, value)
-        attr = attribute(name) || (@attrs[name] = Attr.new(document, name))
+        attr = attribute(name) || ((@attrs ||= {})[name] = Attr.new(document, name))
         attr.send(:attach_to, self)
         attr.value = value
       end
@@ -144,12 +158,21 @@ module Nokogiri
       # Only used while unpacking a fresh, validated preorder tree.
       # No sibling search, detach or reparenting is required.
       def append_parsed(node, name, type, value, attrs)
-        node.send(:setup_node, name, document, type)
-        node.instance_variable_set(:@value, value) if value
-        node.instance_variable_set(:@attrs, attrs) if attrs
-        node.send(:attach_to, self)
+        node.send(:setup_parsed, self, name, type, value, attrs)
         @nodes << node
         node
+      end
+
+      def setup_parsed(parent, name, type, value, attrs)
+        @parent = parent
+        @document = parent.document
+        @node_name = name
+        @node_type = type
+        @line = 0
+        @nodes = [] if type == ELEMENT_NODE
+        @attrs = attrs
+        @value = value
+        @document.decorate(self)
       end
 
       def attach_to(parent)

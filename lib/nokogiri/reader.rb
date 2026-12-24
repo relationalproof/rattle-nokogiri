@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 module Nokogiri
   module XML
     class Document
@@ -36,7 +37,7 @@ module Nokogiri
             parent = parent.parent
             next
           end
-          value = field.byteslice(1..)
+          value = field.byteslice(1, field.bytesize - 1)
           case kind
           when 1
             attrs = {}

@@ -13,7 +13,7 @@ module Nokogiri
         @attrs.delete_if do |key, value|
           next false unless key == "xmlns" || key.start_with?("xmlns:")
           prefix = key == "xmlns" ? nil : key.delete_prefix("xmlns:")
-          @definitions[prefix] = Namespace.new(document, prefix, value)
+          (@definitions ||= {})[prefix] = Namespace.new(document, prefix, value)
           true
         end
         scope = namespace_scopes.to_h { |ns| [ns.prefix, ns] }
