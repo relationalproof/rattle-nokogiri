@@ -78,11 +78,16 @@ module RattleNokogiri
     end
 
     def children(start, limit, owner, elements_only = false)
+      mixed = false
       if elements_only && limit < (1 << 20) && limit - start >= 4096
-        return Native.siblings(@bytes, start, limit).map! do |packed|
+        list = Native.siblings(@bytes, start, limit).map! do |packed|
           offset = packed & 0xfffff
-          @nodes[offset] ||= element(offset, owner, (packed >> 20) & 0xfffff, packed >> 40)
+          mixed = true if offset != start
+          start = packed >> 40
+          @nodes[offset] ||= element(offset, owner, (packed >> 20) & 0xfffff, start)
         end
+        owner.instance_variable_set(:@mixed_children, true) if mixed || start != limit
+        return list
       end
       list = []
       while start < limit
@@ -92,11 +97,13 @@ module RattleNokogiri
           finish = bounds & 0xffff_ffff
           list << (@nodes[start] ||= element(start, owner, bounds >> 32, finish))
         else
+          mixed = true
           finish = word(start + 5)
           list << (@nodes[start] ||= character(start, owner, finish)) unless elements_only
         end
         start = finish
       end
+      owner.instance_variable_set(:@mixed_children, true) if elements_only && mixed
       list
     end
 
@@ -338,7 +345,11 @@ module Nokogiri
         return @nodes if @nodes
         # Only materialize siblings where the edit happens. A child list
         # becomes authoritative once built, including after moves.
+        # A contiguous element snapshot is already the complete child list.
+        # writable_children detaches it before an edit.
+        elements = @element_nodes
         @element_nodes = nil
+        return @nodes = elements if elements && !@mixed_children
         @nodes = @storage ? @storage.children(@start, @limit, self) : []
       end
     end

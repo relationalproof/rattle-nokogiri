@@ -472,3 +472,20 @@ last_title.content = "edited"
 raise unless items.last.element_children.map(&:text) == ["edited", "1"]
 raise unless items.first.element_children.map(&:text) == ["字", "1"]
 puts "packed path, direct scan and lazy children share wrappers across edits"
+
+[3, 300].each do |count|
+  rows = "<i/>" * count
+  root = Nokogiri.XML("<r>#{rows}</r>").root
+  elements = root.element_children
+  all = root.children
+  raise unless all.instance_variable_get(:@members).equal?(elements.instance_variable_get(:@members))
+  elements.first.unlink
+  raise unless root.children.length == count - 1 && elements.length == count && all.length == count
+  ["text#{rows}", "#{rows}<!--tail-->", "#{rows}<![CDATA[字]]><b/>"].each do |body|
+    root = Nokogiri.XML("<r>#{body}</r>").root
+    elements = root.element_children
+    raise unless root.children.length == elements.length + 1
+    raise unless root.children.select(&:element?) == elements.to_a
+  end
+end
+puts "only contiguous sibling snapshots can supply all children"
