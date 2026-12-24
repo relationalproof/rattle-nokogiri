@@ -14,21 +14,11 @@ pub fn append_header(out: &mut Vec<u8>, kind: u8, parent: u32)
     ensures { out.new ≡ out.old ++ specs.header kind parent }
     ensures size { length out.new ≡ length out.old + specs.width kind }
 {
-    out.push(kind);
     let bytes = parent.to_le_bytes();
-    out.push(bytes[0]);
-    out.push(bytes[1]);
-    out.push(bytes[2]);
-    out.push(bytes[3]);
-    out.push(0);
-    out.push(0);
-    out.push(0);
-    out.push(0);
     if kind == 1 {
-        out.push(0);
-        out.push(0);
-        out.push(0);
-        out.push(0);
+        out.extend_from_slice(&[kind, bytes[0], bytes[1], bytes[2], bytes[3], 0, 0, 0, 0, 0, 0, 0, 0]);
+    } else {
+        out.extend_from_slice(&[kind, bytes[0], bytes[1], bytes[2], bytes[3], 0, 0, 0, 0]);
     }
 }
 

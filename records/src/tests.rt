@@ -6,6 +6,9 @@ fn layout() {
     assert_eq!(out.as_slice(), &[1, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0]);
     super::append_header(&mut out, 3, 0);
     assert_eq!(out.len(), 13 + super::header_width(3));
+    let mut short = Vec::new();
+    super::append_header(&mut short, 4, 0x04030201);
+    assert_eq!(short.as_slice(), &[4, 1, 2, 3, 4, 0, 0, 0, 0]);
 }
 
 #[test]

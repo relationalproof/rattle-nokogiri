@@ -82,7 +82,7 @@ check("records", "records", [
     ("depth == count", "depth != count", "path_step", "returns"),
     ("child - start <= 13", "child - start < 13", "path_step", "returns"),
     ("kind == 1 { 13", "kind == 1 { 12", "header_width", "returns"),
-    ("out.push(bytes[2])", "out.push(bytes[1])", "append_header", "returns"),
+    ("bytes[2], bytes[3], 0, 0, 0, 0, 0", "bytes[1], bytes[3], 0, 0, 0, 0, 0", "append_header", "returns"),
     ("child - start > 13", "child - start >= 13", "seal", "returns"),
     ("if byte == 0", "if byte == 1", "field_len"),
     ('name == b"*"', 'name == b"?"', "candidate", "returns"),
