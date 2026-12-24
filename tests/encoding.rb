@@ -36,3 +36,4 @@ puts encodings[1]
 puts encodings[19]
 puts encodings[22]
 puts encodings[23].nil?
+puts handler["UTF-16LE"].name
