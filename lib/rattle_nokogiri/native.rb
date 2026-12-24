@@ -65,6 +65,23 @@ module RattleNokogiri
       output.byteslice(0, size - 1).force_encoding(Encoding::UTF_8)
     end
 
+    TEXT_ROWS = extern("size_t rn_text_rows(void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :TEXT_ROWS
+    private_class_method :rn_text_rows
+
+    def self.text_rows(bytes, ranges, capacity)
+      output = NUL * capacity
+      size = TEXT_ROWS.call(bytes, bytes.bytesize, ranges, ranges.bytesize, output, capacity)
+      raise ArgumentError, "invalid field ranges" unless size.between?(1, capacity + 1)
+      rows = output.byteslice(0, size - 1).split("\xff".b, -1)
+      rows.pop
+      rows.map! do |row|
+        fields = row.force_encoding(Encoding::UTF_8).split("\0", -1)
+        fields.pop
+        fields
+      end
+    end
+
     PATH_FIND = extern("size_t rn_path(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :PATH_FIND
     private_class_method :rn_path

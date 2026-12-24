@@ -125,7 +125,7 @@ pub extern "C" fn rn_indexed_ns(data: &[u8], query: &[u8], output: &mut [u8]) ->
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rn_texts(bytes: &[u8], ranges: &[u8], output: &mut [u8]) -> usize {
-    match query::texts(bytes, ranges, output) {
+    match query::texts(bytes, ranges, output, false) {
         Some(size) => size + 1,
         None => 0,
     }
@@ -135,6 +135,14 @@ pub extern "C" fn rn_texts(bytes: &[u8], ranges: &[u8], output: &mut [u8]) -> us
 pub extern "C" fn rn_exclude(hits: &[u8], cuts: &[u8], output: &mut [u8]) -> usize {
     match query::exclude(hits, cuts, output) {
         Some(count) => count + 1,
+        None => 0,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_text_rows(bytes: &[u8], ranges: &[u8], output: &mut [u8]) -> usize {
+    match query::texts(bytes, ranges, output, true) {
+        Some(size) => size + 1,
         None => 0,
     }
 }

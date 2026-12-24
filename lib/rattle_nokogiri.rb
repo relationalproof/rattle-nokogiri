@@ -33,6 +33,15 @@ module RattleNokogiri
       self
     end
 
+    # Adapter extension equivalent to map { |n| n.element_children.map(&:text) }.
+    def element_text_rows
+      if @members && (arena = document.send(:arena)) && !document.instance_variable_get(:@decorators)
+        result = arena.joined_text(@members, rows: true)
+        return result if result
+      end
+      map { |node| node.element_children.map(&:text) }
+    end
+
     def inner_text
       if @members && @members.length > 1 && (arena = document.send(:arena)) &&
           !document.instance_variable_get(:@decorators)

@@ -80,7 +80,7 @@ module RattleNokogiri
       @bytes.byteslice(start + 9, limit - start - 10).force_encoding(Encoding::UTF_8)
     end
 
-    def joined_text(nodes)
+    def joined_text(nodes, rows: false)
       ranges = []
       previous = 1
       capacity = 0
@@ -93,7 +93,9 @@ module RattleNokogiri
         capacity += limit - start
         previous = limit
       end
-      Native.texts(@bytes, ranges.pack("V*"), capacity)
+      packed = ranges.pack("V*")
+      return Native.text_rows(@bytes, packed, capacity + nodes.length) if rows
+      Native.texts(@bytes, packed, capacity)
     end
 
     def name(record)

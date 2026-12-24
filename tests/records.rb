@@ -119,3 +119,11 @@ cases.each do |uri, local, filter|
   raise "index mismatch #{query.inspect}" unless Native.ns_find(index, query, 20, true) == expected
 end
 puts "#{cases.size} indexed queries agree with namespace resolution"
+
+[[1, one.bytesize], [1, one.bytesize + 1], [2, 1]].each do |pair|
+  begin
+    Native.text_rows(one, pair.pack("V*"), 1)
+    raise "accepted short output or invalid row bounds"
+  rescue ArgumentError
+  end
+end

@@ -168,3 +168,16 @@ raise unless item.attribute_with_ns("id", "urn:p").equal?(id)
 id.unlink
 raise if item.key?("p:id")
 puts "qualified attributes materialize individually with stable namespace and key"
+
+xml = "<r><i>skip<a/> <b>字<!--c--><b>A</b><![CDATA[<B>]]></b><c/></i><i/><i><a/></i></r>"
+doc = Nokogiri.XML(xml)
+items = doc.xpath("//i")
+expected = [["", "字A<B>", ""], [], [""]]
+raise unless items.element_text_rows == expected && wrappers(doc) == 4
+raise unless items.element_text_rows.flatten.all? { |s| s.encoding == Encoding::UTF_8 }
+raise unless doc.xpath("//missing").element_text_rows == []
+reverse = Nokogiri::XML::NodeSet.new(doc, items.to_a.reverse)
+raise unless reverse.element_text_rows == expected.reverse
+items.first.element_children.first.content = "new"
+raise unless items.element_text_rows == items.map { |n| n.element_children.map(&:text) }
+puts "batch field boundaries, empty rows, UTF-8, reordered and edited sets"
