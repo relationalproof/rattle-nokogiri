@@ -70,6 +70,25 @@ fn append_attrs(out: &mut Vec<u8>, attrs: &[xml::NsAttr], capacity: usize) -> bo
     true
 }
 
+/// Preserve the source ordinal even when resolved names are reused.
+#[total]
+pub fn append_entry(out: &mut Vec<u8>, row: &xml::NsNodeRow, ordinal: u32, capacity: usize) -> bool
+    ensures { result ≡ true → out.new ≡ out.old ++ specs.entry ordinal row.now }
+    ensures fits { result ≡ true → length out.new ≤ capacity }
+    ensures rejected { result ≡ false → capacity < length out.new }
+{
+    if out.len() > capacity { return false; }
+    if let Some(uri) = &row.2 {
+        append_word(out, ordinal);
+        field(out, uri.as_slice());
+        field(out, row.3.as_slice());
+        if !append_attrs(out, row.4.as_slice(), capacity) { return false; }
+        out.push(0);
+        if out.len() > capacity { return false; }
+    }
+    true
+}
+
 /// Serialize only rows with a resolved URI, preserving original ordinals.
 /// The caller discards the partial suffix on capacity exhaustion.
 #[total]
@@ -82,14 +101,7 @@ pub fn append_index(out: &mut Vec<u8>, rows: &[xml::NsNodeRow], capacity: usize)
     let mut ordinal = 0usize;
     for row in rows {
         if ordinal >= 65536 { return false; }
-        if let Some(uri) = &row.2 {
-            append_word(out, ordinal as u32);
-            field(out, uri.as_slice());
-            field(out, row.3.as_slice());
-            if !append_attrs(out, row.4.as_slice(), capacity) { return false; }
-            out.push(0);
-            if out.len() > capacity { return false; }
-        }
+        if !append_entry(out, row, ordinal as u32, capacity) { return false; }
         ordinal += 1;
     }
     true

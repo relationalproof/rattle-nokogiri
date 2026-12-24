@@ -37,3 +37,13 @@ fn bounded_index() {
     short.push(5);
     assert!(!super::append_index(&mut short, rows.as_slice(), expected.len() - 1));
 }
+
+#[test]
+fn reused_entry() {
+    let mut rows = xml::parse_dom_ns(b"<p:r xmlns:p='u'/>").unwrap();
+    let row = rows.pop().unwrap();
+    let mut out = Vec::new();
+    assert!(super::append_entry(&mut out, &row, 777, 9));
+    assert_eq!(out.as_slice(), b"\x09\x03\0\0u\0r\0\0");
+    assert!(!super::append_entry(&mut out, &row, 778, 10));
+}
