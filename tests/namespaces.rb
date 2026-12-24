@@ -66,3 +66,10 @@ doc = Nokogiri.XML("<r xmlns:t='urn:one'><t:a t:k='1'/><box xmlns:t='urn:two'><t
   hit.attribute_with_ns("k", uri).value = "changed"
   puts doc.xpath("//v:a[@v:k='changed']", binding).first.equal?(hit)
 end
+
+# A prefixed root can have a different default namespace for its children.
+["", " xmlns='urn:default'"].each do |decl|
+  doc = Nokogiri.XML("<p:r xmlns:p='urn:p'#{decl}><a><b p:k='茶' xml:lang='zh'/></a></p:r>")
+  b = doc.root.element_children.first.element_children.first
+  puts [b.namespace&.href, b.name, b["p:k"], b.attribute_with_ns("k", "urn:p").value, b["xml:lang"]].inspect
+end

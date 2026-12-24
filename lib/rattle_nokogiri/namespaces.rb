@@ -13,6 +13,12 @@ module Nokogiri
 
       private
 
+      def inherit_scope(inherited)
+        @attribute_scope = inherited
+        ns = inherited[nil]
+        @namespace = ns unless ns&.href == ""
+      end
+
       # RattleXML validates the complete scope stack before we see this
       # element. Retain declaration identity, including prefix shadowing.
       def resolve_record(inherited)

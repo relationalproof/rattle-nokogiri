@@ -18,7 +18,7 @@ module Nokogiri
           raise SyntaxError, e.message
         end
         return new.send(:install_arena, tape) if tape.getbyte(-1) == 0
-        # A qualified tape ends in an ordinal table (FE), followed by
+        # A qualified tape ends in an ordinal table (FD for root-only scope, FE otherwise), followed by
         # the optional expanded-name index (FF) when it fits.
         if tape.getbyte(-1) == 255
           length = tape.unpack1("V", offset: tape.bytesize - 5)
@@ -34,7 +34,7 @@ module Nokogiri
         @namespace_index = index
         @namespace_source = source unless index
         scope = {"xml" => Namespace.new(self, "xml", "http://www.w3.org/XML/1998/namespace")}
-        @namespace_arena = RattleNokogiri::Arena.new(self, tape.byteslice(0, base).freeze, scope)
+        @namespace_arena = RattleNokogiri::Arena.new(self, tape.byteslice(0, base).freeze, scope, tape.getbyte(-1) == 253)
         @nodes = @namespace_arena.children(1, base, self)
         self
       end

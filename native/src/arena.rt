@@ -15,6 +15,9 @@ pub fn encode(rows: Nodes, capacity: usize, qualified_rows: bool) -> Option<Vec<
     let mut bytes = Vec::with_capacity(capacity);
     bytes.push(0);
     let mut positions = Vec::new();
+    // A single root scope suffices for unprefixed descendants when no
+    // descendant declares a namespace. Qualified attributes are allowed.
+    let mut root_scope = qualified_rows;
     let mut path: Vec<(usize, usize, usize)> = Vec::new();
     let mut remaining = 65536 - rows.len();
     for (i, (kind, parent, data, attrs)) in rows.into_iter().enumerate() {
@@ -36,6 +39,10 @@ pub fn encode(rows: Nodes, capacity: usize, qualified_rows: bool) -> Option<Vec<
         if tag == 1 {
             if path.len() >= 128 || attrs.len() >= remaining { return None; }
             remaining -= attrs.len() + 1;
+            if root_scope && parent.is_some() && (data.contains(&b':') ||
+                attrs.iter().any(|a| a.0 == b"xmlns" || a.0.starts_with(b"xmlns:"))) {
+                root_scope = false;
+            }
             for (k, v) in attrs {
                 field(&mut bytes, &k);
                 field(&mut bytes, &v);
@@ -53,7 +60,7 @@ pub fn encode(rows: Nodes, capacity: usize, qualified_rows: bool) -> Option<Vec<
         let base = bytes.len();
         bytes.extend_from_slice(&positions);
         qualified::append_word(&mut bytes, base as u32);
-        bytes.push(254);
+        bytes.push(if root_scope { 253 } else { 254 });
     }
     Some(bytes)
 }

@@ -9,7 +9,8 @@ module RattleNokogiri
       8 => [Nokogiri::XML::Comment, "comment"]
     }.freeze
 
-    def initialize(doc, bytes, scope = nil)
+    def initialize(doc, bytes, scope = nil, root_scope = false)
+      @root_scope = root_scope
       @scope = scope
       @document = doc
       @bytes = bytes
@@ -210,7 +211,11 @@ module RattleNokogiri
       child.send(:setup_record, owner, @document, self, offset + 13, start, limit)
       if @scope
         inherited = owner.equal?(@document) ? @scope : owner.instance_variable_get(:@attribute_scope)
-        child.send(:resolve_record, inherited)
+        if @root_scope && !owner.equal?(@document)
+          child.send(:inherit_scope, inherited)
+        else
+          child.send(:resolve_record, inherited)
+        end
       end
       child
     end

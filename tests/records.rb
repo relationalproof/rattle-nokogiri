@@ -145,7 +145,7 @@ end
   if tape.getbyte(-1) == 255
     tape = tape.byteslice(0, tape.unpack1("V", offset: tape.bytesize - 5))
   end
-  raise unless tape.getbyte(-1) == 254
+  raise unless tape.getbyte(-1) == 253
   base = tape.unpack1("V", offset: tape.bytesize - 5)
   expected = []
   raise unless check(tape, 1, 0, root, {}, expected) == base
