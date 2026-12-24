@@ -3,16 +3,18 @@
 # apply to each new node. Policy decisions stay in the installed scrubbers.
 module RattleNokogiri
   module HTML
-    BLOCK = %w[div ul ol li table tbody tr td blockquote dl dt dd form head body html].freeze
+    BLOCK = %w[div ul ol li table tbody tr td blockquote dl dt dd form head body html].to_h { |name| [name, true] }.freeze
     TRANSITIONAL = '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN" "http://www.w3.org/TR/REC-html40/loose.dtd">'.freeze
     CONTENT_TYPE = '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">'.freeze
-    VOID = %w[area base br col embed hr img input link meta param source track wbr].freeze
-    BOOLEAN = %w[checked compact declare defer disabled ismap multiple nohref noresize noshade nowrap readonly selected].freeze
+    VOID = %w[area base br col embed hr img input link meta param source track wbr].to_h { |name| [name, true] }.freeze
+    BOOLEAN = %w[checked compact declare defer disabled ismap multiple nohref noresize noshade nowrap readonly selected].to_h { |name| [name, true] }.freeze
+    COMMON = {"&amp;" => "&", "&lt;" => "<", "&gt;" => ">", "&quot;" => '"', "&nbsp;" => "\u00a0"}.freeze
     REFERENCE = /&(#x[0-9a-fA-F]{1,8}|#\d{1,10}|[A-Za-z][A-Za-z0-9]{1,31});/
 
     def self.decode(text)
       return text unless text.include?("&")
       text.gsub(REFERENCE) do |ref|
+        next COMMON[ref] if COMMON.key?(ref)
         key = Regexp.last_match(1)
         n = if key.start_with?("#x")
           key[2..].to_i(16)
@@ -48,8 +50,15 @@ module RattleNokogiri
           io << " " << key
           next if BOOLEAN.include?(key)
           value = escape(attr.value)
-          quote = value.include?('"') && !value.include?("'") ? "'" : '"'
-          io << "=" << quote << (quote == '"' ? value.gsub('"', "&quot;") : value) << quote
+          quote = '"'
+          if value.include?('"')
+            if value.include?("'")
+              value = value.gsub('"', "&quot;")
+            else
+              quote = "'"
+            end
+          end
+          io << "=" << quote << value << quote
         end
         io << ">"
         unless VOID.include?(name)
@@ -69,7 +78,7 @@ module RattleNokogiri
           children.each do |child|
             io << "\n" if newline && child.element?
             write(io, child)
-            newline = child.element? && (BLOCK.include?(child.name) || child.name == "p")
+            newline = child.element? && (BLOCK.include?(child_name = child.name) || child_name == "p")
           end
           io << "\n" if indent && children.last.element?
           io << "</" << name << ">"

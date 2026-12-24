@@ -23,3 +23,8 @@ puts fragment.to_html
 text = italic.children.first
 puts text.children.respond_to?(:scrub!)
 puts text.children.empty?
+
+["plain", "&quot;", "&quot;&apos;"].each do |title|
+  markup = "<p title='#{title}'>茶 &amp; &lt; &gt; &quot; &nbsp; &#x41; &amp;lt;</p>"
+  puts safe.sanitize(markup, tags: %w[p], attributes: %w[title]).inspect
+end
