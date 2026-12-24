@@ -31,10 +31,11 @@ def check(pkg, crate, mutations):
                 raise SystemExit(f"mutation site changed: {before}")
             path.write_text(original.replace(before, after))
             result = build()
-            if goal == "emit":
-                # A hand-written proof fails at the Ordered constructor itself.
-                rejected = ("error: this `emit` lands at index" in result.stdout
-                            and "expected type `Ordered" in result.stdout
+            constructor_types = {"emit": "Ordered", "opened": "Prefix", "leaf": "Step"}
+            if goal in constructor_types:
+                # A hand-written proof fails at the corresponding constructor.
+                rejected = (f"error: this `{goal}` lands at index" in result.stdout
+                            and f"expected type `{constructor_types[goal]}" in result.stdout
                             and "proofs/Lib.antt:" in result.stdout)
             else:
                 rejected = (f"error: `{function}` has goals" in result.stdout
@@ -64,6 +65,8 @@ check("records", "records", [
     ('name == b"*"', 'name == b"?"', "candidate", "returns"),
     ("mode == 2", "mode == 4", "matches_field", "returns"),
     ("input.len() - more.len()", "0", "step", "returns"),
+    ("mode == 0", "mode == 1", "step", "opened"),
+    ("tail.len(), false", "tail.len(), true", "step", "leaf"),
     ("hits.push(cursor)", "hits.push(0)", "scan", "emit"),
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
