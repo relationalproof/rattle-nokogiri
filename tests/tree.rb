@@ -127,3 +127,15 @@ puts [created["k"], created.content, text.parent.equal?(created)].inspect
 
 cleared = Nokogiri.XML("<r xmlns=''><a/></r>")
 puts [cleared.root.namespace&.href, cleared.root.element_children.first.namespace&.href].inspect
+
+# Check both sides of the short text interval, including wraparound and
+# a later record whose end has the same low byte as the first text end.
+[0, 1, 9, 10, 245, 246, 247, 501].each do |size|
+  value = "a" * size
+  doc = Nokogiri.XML("<r pad='#{'x' * 220}'><a>#{value}</a><b><![CDATA[#{value}]]></b></r>")
+  puts doc.root.element_children.map { |child| [child.text.bytesize, child.text == value] }.inspect
+end
+[245, 246, 247].each do |size|
+  root = Nokogiri.XML("<r>字<!--#{'x' * size}--></r>").root
+  puts [root.text, root.children.size].inspect
+end

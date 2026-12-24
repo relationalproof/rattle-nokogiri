@@ -111,8 +111,12 @@ module RattleNokogiri
     def text(start, limit)
       return +"" if start == limit
       kind = @bytes.getbyte(start)
-      if (kind == 3 || kind == 4) && @bytes.unpack1("V", offset: start + 5) == limit
-        return (@utf8 || utf8).byteslice(start + 9, limit - start - 10)
+      if kind == 3 || kind == 4
+        size = limit - start
+        # Both boundaries lie in this validated range. Below 256 bytes
+        # comparing the low byte is exact even across a multiple of 256.
+        single = size < 256 ? @bytes.getbyte(start + 5) == (limit & 255) : @bytes.unpack1("V", offset: start + 5) == limit
+        return (@utf8 || utf8).byteslice(start + 9, size - 10) if single
       end
       return unless @document.send(:search_arena).equal?(self)
       return if @document.instance_variable_get(:@decorators) || (@cuts && cut_inside?(start, limit))

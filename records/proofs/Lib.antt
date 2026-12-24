@@ -5,7 +5,7 @@ from std.List use append-nil, append_assoc
 
 from Rattle.records.specs use empty_walk, advance, initial, emit, miss, begin, visited, empty_siblings, sibling, begin_walk, unwind, skip_text, visit_tag
 from Rattle.records.specs use leaf, opened, closed, pair, matches
-from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌, cond, ◌++◌, [], ◌∷◌
+from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌, cond, ◌++◌, [], ◌∷◌, ℕ, ◌+◌, ◌*◌, ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use inl, inr
 use Rattle.records.crate.needs as needs
 pub mod Edits
@@ -112,3 +112,10 @@ path_walk-loop-limits-preserved-3 known =
       _ known.in_ok-next.field-0.1 known.in_ok-next.field-0.2 _ _
       known.loop-limits.invariant.2 (grind (auto)) (grind (auto)) (grind (auto)) (grind (auto))
       field (grind (auto)) step.0 step.1 step.2))
+
+-- In a validated interval narrower than 256 bytes, distinct boundaries
+-- cannot share the low byte, even when they straddle a page boundary.
+pub short_end : (start stop limit q r low : ℕ) →
+  start < stop → stop ≤ limit → limit < start + 256 →
+  stop ≡ q * 256 + low → limit ≡ r * 256 + low → stop ≡ limit
+short_end start stop limit q r low advances inside small first last = grind
