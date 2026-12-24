@@ -7,3 +7,12 @@ fn shadowed() {
     local.push(b'x');
     assert_eq!(super::select(input, uri, local, Vec::new()).unwrap().as_slice(), &[1, 4]);
 }
+
+#[test]
+fn indexed_names() {
+    assert!(super::accepts(b"u", b"a", b"u", b"*"));
+    assert!(!super::accepts(b"u", b"a", b"v", b"a"));
+    assert!(super::attribute(b"u", b"k", b"x", b"u", b"k", b"", true));
+    assert!(!super::attribute(b"u", b"k", b"x", b"u", b"k", b"", false));
+    assert!(!super::attribute(b"u", b"k", b"x", b"", b"k", b"x", false));
+}

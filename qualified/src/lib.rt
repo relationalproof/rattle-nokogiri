@@ -14,3 +14,19 @@ pub fn select(source: &[u8], uri: Vec<u8>, local: Vec<u8>, filters: xml::NsFilte
 
 #[cfg(test)]
 mod tests;
+
+/// The caller supplies resolved namespace URIs, never lexical prefixes.
+#[total]
+pub fn accepts(uri: &[u8], local: &[u8], wanted: &[u8], name: &[u8]) -> bool
+    ensures { result ≡ specs.accepts uri.now local.now wanted.now name.now }
+{
+    uri == wanted && (name == b"*" || local == name)
+}
+
+#[total]
+pub fn attribute(uri: &[u8], local: &[u8], value: &[u8], wanted: &[u8], key: &[u8],
+                 expected: &[u8], present: bool) -> bool
+    ensures { result ≡ specs.attribute uri.now local.now value.now wanted.now key.now expected.now present }
+{
+    uri == wanted && local == key && (present || value == expected)
+}

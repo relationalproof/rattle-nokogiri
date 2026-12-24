@@ -22,7 +22,7 @@ module RattleNokogiri
 
     XML = extern("size_t rn_xml(void*, size_t, void*, size_t)")
 
-    DOCUMENT = extern("size_t rn_document(void*, size_t, void*, size_t)")
+    DOCUMENT = extern("size_t rn_indexed_document(void*, size_t, void*, size_t)")
 
     FIND = extern("size_t rn_find(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, void*, size_t)")
     FIND_EXCEPT = extern("size_t rn_find_except(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, size_t, size_t, void*, size_t)")
@@ -53,19 +53,22 @@ module RattleNokogiri
       output.unpack("V#{size - 1}")
     end
 
+    INDEX_FIND = extern("size_t rn_indexed_ns(void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :INDEX_FIND
+    private_class_method :rn_indexed_ns
     NS_FIND = extern("size_t rn_ns(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :NS_FIND
     private_class_method :rn_ns
 
-    def self.ns_find(source, query, count)
+    def self.ns_find(source, query, count, indexed)
       output = NUL * (4 * count)
-      size = NS_FIND.call(source, source.bytesize, query, query.bytesize, output, output.bytesize)
+      size = (indexed ? INDEX_FIND : NS_FIND).call(source, source.bytesize, query, query.bytesize, output, output.bytesize)
       raise ArgumentError, "invalid namespace selection" unless size.between?(1, count + 1)
       output.unpack("V#{size - 1}")
     end
 
     private_constant :FIND_EXCEPT, :NUL, :AXIS, :FIND, :HTML, :XML, :DOCUMENT
-    private_class_method :rn_find_except, :rn_find, :rn_axis, :rn_html, :rn_xml, :rn_document
+    private_class_method :rn_find_except, :rn_find, :rn_axis, :rn_html, :rn_xml, :rn_indexed_document
 
     def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576

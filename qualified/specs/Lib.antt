@@ -1,3 +1,5 @@
+from Rattle.core.specs.Traits.Cmp use list_eq
+from RattleGenerated.Prelude use Bool, eqb, ◌&&◌, ◌||◌
 from RattleGenerated.Prelude use List, None, Option, Some, [], true, ℕ, ⊤, ◌≡◌, ◌∷◌
 from Rattle.xml.specs use NsNodes, NsFilters, ParsedNs, select_ns
 from Rattle.xml.types use Uri
@@ -7,3 +9,11 @@ Selection _ _ _ _ None = ⊤
 Selection input uri local filters (Some hits) =
   (rows : NsNodes) × ParsedNs input (Some rows) ×
     (hits ≡ select_ns rows None [ (true, Uri uri, local, filters) ])
+
+abbrev pub accepts : List ℕ → List ℕ → List ℕ → List ℕ → Bool
+accepts uri local wanted name = list_eq eqb uri wanted &&
+  (list_eq eqb name [ 42 ] || list_eq eqb local name)
+
+abbrev pub attribute : List ℕ → List ℕ → List ℕ → List ℕ → List ℕ → List ℕ → Bool → Bool
+attribute uri local value wanted key expected present =
+  list_eq eqb uri wanted && list_eq eqb local key && (present || list_eq eqb value expected)

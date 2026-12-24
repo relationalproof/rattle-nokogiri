@@ -29,13 +29,14 @@ module Nokogiri
 
     class Document
       private def namespace_lookup(name, filters)
-        return unless @namespace_source && filters.size <= 1
+        return unless @namespace_rows && filters.size <= 1 && !name.first.empty?
         op, key, value = filters.first
         return if op && op != :equal && op != :present
         uri, local = key.is_a?(Array) ? key : ["", key]
         fields = [*name, uri, local.to_s, value.to_s, op.to_s]
         return if fields.any? { |s| s.include?("\0") }
-        indices = RattleNokogiri::Native.ns_find(@namespace_source, fields.join("\0"), @namespace_rows.length)
+        indices = RattleNokogiri::Native.ns_find(@namespace_index || @namespace_source, fields.join("\0"),
+                                                       @namespace_rows.length, !!@namespace_index)
         indices.map! { |i| @namespace_rows.fetch(i) }
       end
     end

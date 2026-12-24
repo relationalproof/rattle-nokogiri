@@ -75,3 +75,70 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8]) -> Option<usize> {
     }
     Some(count)
 }
+
+/// Store only qualified elements. The ordinal counts all XML rows,
+/// including text and comments, just like the Ruby wrapper table.
+pub fn index(rows: &xml::NsNodes, tape: &mut Vec<u8>, capacity: usize) {
+    let base = tape.len();
+    if base + 5 > capacity { return; }
+    for (i, row) in rows.iter().enumerate() {
+        let Some(uri) = &row.2 else { continue };
+        tape.extend_from_slice(&(i as u32).to_le_bytes());
+        super::field(tape, uri);
+        super::field(tape, &row.3);
+        for (ns, key, value) in &row.4 {
+            super::field(tape, key);
+            super::field(tape, ns.as_deref().unwrap_or(b""));
+            super::field(tape, value);
+            if tape.len() + 5 > capacity { break; }
+        }
+        tape.push(0);
+        if tape.len() + 5 > capacity {
+            tape.truncate(base);
+            return;
+        }
+    }
+    tape.extend_from_slice(&(base as u32).to_le_bytes());
+    tape.push(255);
+}
+
+fn next<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
+    let len = records::field_len(rest)?;
+    let value = &rest[..len];
+    *rest = &rest[len + 1..];
+    Some(value)
+}
+
+pub fn indexed(mut data: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize> {
+    let mut parts = query.split(|&b| b == 0);
+    let wanted = parts.next()?;
+    let name = parts.next()?;
+    let attr_uri = parts.next()?;
+    let key = parts.next()?;
+    let expected = parts.next()?;
+    let op = parts.next()?;
+    if parts.next().is_some() || wanted.is_empty() { return None; }
+    let mut written = 0;
+    while !data.is_empty() {
+        let id = data.get(..4)?;
+        data = &data[4..];
+        let uri = next(&mut data)?;
+        let tag = next(&mut data)?;
+        let candidate = qualified::accepts(uri, tag, wanted, name);
+        let mut hit = key.is_empty();
+        loop {
+            let local = next(&mut data)?;
+            if local.is_empty() { break; }
+            let ns = next(&mut data)?;
+            let value = next(&mut data)?;
+            if candidate && !hit {
+                hit = qualified::attribute(ns, local, value, attr_uri, key, expected, op == b"present");
+            }
+        }
+        if candidate && hit {
+            output.get_mut(written..written + 4)?.copy_from_slice(id);
+            written += 4;
+        }
+    }
+    Some(written / 4)
+}

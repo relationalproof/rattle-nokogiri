@@ -67,7 +67,7 @@ pub extern "C" fn rn_xml(input: &[u8], output: &mut [u8]) -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn rn_document(input: &[u8], output: &mut [u8]) -> usize {
     if input.len() > 1048576 { return 0; }
-    match reader::document(input) {
+    match reader::document(input, 0) {
         Some(tape) => deliver(tape, output),
         None => 0,
     }
@@ -101,6 +101,23 @@ pub extern "C" fn rn_ns(source: &[u8], query: &[u8], output: &mut [u8]) -> usize
 #[unsafe(no_mangle)]
 pub extern "C" fn rn_path(bytes: &[u8], path: &[u8], output: &mut [u8]) -> usize {
     match query::children(bytes, path, output) {
+        Some(count) => count + 1,
+        None => 0,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_indexed_document(input: &[u8], output: &mut [u8]) -> usize {
+    if input.len() > 1048576 { return 0; }
+    match reader::document(input, output.len()) {
+        Some(tape) => deliver(tape, output),
+        None => 0,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_indexed_ns(data: &[u8], query: &[u8], output: &mut [u8]) -> usize {
+    match query::indexed(data, query, output) {
         Some(count) => count + 1,
         None => 0,
     }

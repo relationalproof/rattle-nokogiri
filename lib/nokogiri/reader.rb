@@ -18,7 +18,14 @@ module Nokogiri
           raise SyntaxError, e.message
         end
         return new.send(:install_arena, tape) if tape.getbyte(0) == 0
-        new.send(:unpack_tree, tape, html: false, source: source)
+        # A normal lexical tape ends in NUL. A bounded optional namespace
+        # index follows it, with the lexical length and a non-UTF-8 marker.
+        if tape.getbyte(-1) == 255
+          length = tape.unpack1("V", offset: tape.bytesize - 5)
+          index = tape.byteslice(length, tape.bytesize - length - 5).b.freeze
+          tape = tape.byteslice(0, length)
+        end
+        new.send(:unpack_tree, tape, html: false, source: source, index: index)
       end
     end
 
@@ -28,11 +35,12 @@ module Nokogiri
 
       # Both parsers emit preorder rows. The Reader uses a different path
       # because an event cursor must also retain lexical empty tags.
-      private def unpack_tree(tape, html:, source: nil)
+      private def unpack_tree(tape, html:, source: nil, index: nil)
         parent = self
         namespaces = !html && (tape.include?("xmlns") || tape.include?(":"))
         if namespaces
-          @namespace_source = source
+          @namespace_index = index
+          @namespace_source = source unless index
           @namespace_rows = []
           scopes = [{"xml" => Namespace.new(document, "xml", "http://www.w3.org/XML/1998/namespace")}]
         end

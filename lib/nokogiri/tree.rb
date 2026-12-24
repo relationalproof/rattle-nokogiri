@@ -261,7 +261,7 @@ module Nokogiri
       private def invalidate_queries(removed = nil)
         @pruned = removed.send(:exclude_subtree, @arena) if @arena && removed
         @pruned = nil unless @arena && removed
-        @namespace_source = @namespace_rows = nil if @namespace_source
+        @namespace_index = @namespace_source = @namespace_rows = nil if @namespace_rows
         @arena = nil
         @query_cache = nil
       end

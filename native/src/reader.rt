@@ -52,7 +52,7 @@ pub fn parse(input: &[u8]) -> Option<Vec<u8>> {
 
 /// A document does not need the Reader's lexical distinction between <x/>
 /// and <x></x>. Encode the verified DOM once, without re-scanning any tags.
-pub fn document(input: &[u8]) -> Option<Vec<u8>> {
+pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
     use xml::NodeKind;
     let rows = xml::parse_dom(input)?;
     if rows.len() > 65536 { return None; }
@@ -72,8 +72,8 @@ pub fn document(input: &[u8]) -> Option<Vec<u8>> {
                 }
             }
         }
-        xml::resolve_namespaces(&rows)?;
     }
+    let resolved = xml::resolve_namespaces(&rows)?;
     let mut parents = Vec::new();
     let mut remaining = 65536 - rows.len();
     let mut tape = Vec::new();
@@ -100,5 +100,6 @@ pub fn document(input: &[u8]) -> Option<Vec<u8>> {
             NodeKind::ProcessingInstruction(_) => return None,
         }
     }
+    if capacity > 0 { super::query::index(&resolved, &mut tape, capacity); }
     Some(tape)
 }

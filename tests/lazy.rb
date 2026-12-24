@@ -102,3 +102,20 @@ b.add_child(x)
 raise unless b.children.last.equal?(x) && x.parent.equal?(b)
 raise unless doc.at_xpath("//renamed[@id='new']").equal?(x)
 puts "local edits preserve untouched subtrees and moved node identity"
+
+svg = Nokogiri.XML("<svg xmlns='urn:s' xmlns:x='urn:x'><g><use x:k='1'/><use x:k='2'/></g></svg>")
+ns = {"s" => "urn:s", "x" => "urn:x"}
+index = svg.instance_variable_get(:@namespace_index)
+raise unless index&.frozen? && !svg.instance_variable_get(:@namespace_source)
+2.times do |i|
+  hit = svg.at_xpath("//s:use[@x:k='#{i + 1}']", ns)
+  raise unless hit.equal?(svg.xpath("//s:use", ns)[i]) && index.equal?(svg.instance_variable_get(:@namespace_index))
+end
+svg.root["id"] = "edited"
+raise if svg.instance_variable_get(:@namespace_index)
+raise unless svg.xpath("//s:use", ns).size == 2
+long = "urn:" + "x" * 900
+overflow = Nokogiri.XML("<r xmlns='#{long}'>" + "<e/>" * 40 + "</r>")
+raise unless overflow.instance_variable_get(:@namespace_source)&.frozen?
+raise unless overflow.xpath("//q:e", "q" => long).size == 40
+puts "shared expanded names, invalidation and bounded overflow"
