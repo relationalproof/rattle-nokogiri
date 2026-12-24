@@ -9,9 +9,7 @@ fn name(bytes: &[u8]) -> Option<(Vec<u8>, &[u8])> {
         n += 1;
     }
     if n == 0 || n > 128 || !bytes[0].is_ascii_alphabetic() { return None; }
-    let mut key = bytes[..n].to_vec();
-    key.make_ascii_lowercase();
-    Some((key, &bytes[n..]))
+    Some((htmlscan::ascii_lower(&bytes[..n]), &bytes[n..]))
 }
 
 fn trim(mut bytes: &[u8]) -> &[u8] {
@@ -72,6 +70,27 @@ fn starts_markup(bytes: &[u8]) -> bool {
         (bytes[1].is_ascii_alphabetic() || matches!(bytes[1], b'!' | b'/' | b'?'))
 }
 
+// Script and style content can contain comparison signs and unrelated
+// closing tags. Advance beyond each slash, always consuming input.
+fn raw_text<'a>(body: &'a [u8], key: &[u8]) -> Option<(&'a [u8], &'a [u8])> {
+    let mut start = 0;
+    loop {
+        let slash = start + htmlscan::closing_slash(&body[start..])?;
+        start = slash + 1;
+        if let Some((end, tail)) = name(&body[start..]) {
+            if end == key {
+                return Some((&body[..slash - 1], trim(tail).strip_prefix(b">")?));
+            }
+        }
+    }
+}
+
+fn closes_paragraph(key: &[u8]) -> bool {
+    matches!(key, b"p" | b"address" | b"blockquote" | b"div" | b"dl" | b"form" |
+        b"h1" | b"h2" | b"h3" | b"h4" | b"h5" | b"h6" | b"hr" | b"li" |
+        b"ol" | b"pre" | b"table" | b"ul")
+}
+
 pub fn parse(mut rest: &[u8]) -> Option<Vec<u8>> {
     let mut tape = Vec::new();
     let mut stack: Vec<Vec<u8>> = Vec::new();
@@ -102,11 +121,12 @@ pub fn parse(mut rest: &[u8]) -> Option<Vec<u8>> {
                 continue;
             }
             let (key, tail) = name(tag)?;
-            if matches!(key.as_slice(), b"svg" | b"math" | b"textarea" | b"xmp" |
+            if matches!(key.as_slice(), b"svg" | b"math" | b"xmp" |
                 b"iframe" | b"plaintext" | b"noscript" | b"noembed" | b"noframes" | b"template") {
                 return None;
             }
-            if (key == b"li" || key == b"p") && stack.last() == Some(&key) {
+            if (key == b"li" && stack.last() == Some(&key))
+                || (stack.last().is_some_and(|s| s == b"p") && closes_paragraph(&key)) {
                 close(&mut stack, &mut tape);
             }
             if stack.len() >= 128 { return None; }
@@ -114,15 +134,11 @@ pub fn parse(mut rest: &[u8]) -> Option<Vec<u8>> {
             let empty = attributes(tail, &mut tape, &mut budget)?;
             if empty || void(&key) {
                 event(&mut tape, 15, b"");
-            } else if key == b"script" || key == b"style" || key == b"title" {
-                let size = rest.iter().position(|&x| x == b'<')?;
-                if !rest[size..].starts_with(b"</") { return None; }
-                let (end, tail) = name(&rest[size + 2..])?;
-                let after = trim(tail);
-                if end != key || !after.starts_with(b">") { return None; }
-                if size > 0 { event(&mut tape, if key == b"title" { 3 } else { 4 }, &rest[..size]); }
+            } else if key == b"script" || key == b"style" {
+                let (data, after) = raw_text(rest, &key)?;
+                if !data.is_empty() { event(&mut tape, 4, data); }
                 event(&mut tape, 15, b"");
-                rest = &after[1..];
+                rest = after;
             } else {
                 stack.push(key);
             }
