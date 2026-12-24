@@ -25,11 +25,12 @@ module RattleNokogiri
       offsets.map! { |offset| node(offset) }
     end
 
-    def children(start, limit)
+    def children(start, limit, owner)
       list = []
       while start < limit
-        list << node(start)
-        start = word(start + 5)
+        finish = word(start + 5)
+        list << (@nodes[start] || node(start, owner, finish))
+        start = finish
       end
       list
     end
@@ -51,11 +52,11 @@ module RattleNokogiri
       @bytes.byteslice(start, limit - start).force_encoding("UTF-8")
     end
 
-    def node(offset)
+    def node(offset, owner = nil, limit = nil)
       @nodes[offset] ||= begin
-        owner = node(word(offset + 1))
+        owner ||= node(word(offset + 1))
         kind = @bytes.getbyte(offset)
-        limit = word(offset + 5)
+        limit ||= word(offset + 5)
         start = offset + 9
         if kind == 1
           stop = @bytes.index("\0", start)
@@ -101,7 +102,7 @@ module Nokogiri
       end
 
       def child_list
-        @nodes ||= @start ? document.send(:arena).children(@start, @limit) : []
+        @nodes ||= @start ? document.send(:arena).children(@start, @limit, self) : []
       end
     end
 
@@ -112,7 +113,7 @@ module Nokogiri
 
       def install_arena(bytes)
         @arena = RattleNokogiri::Arena.new(self, bytes)
-        @nodes = @arena.children(1, bytes.bytesize)
+        @nodes = @arena.children(1, bytes.bytesize, self)
         self
       end
 
