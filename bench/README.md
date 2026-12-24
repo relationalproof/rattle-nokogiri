@@ -17,16 +17,20 @@ deliberately wider than local observations to tolerate runner variability.
 
 | Workload | Nokogiri | Rattle | Time ratio | Ruby objects, upstream / Rattle | Max ratio / objects |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| XML parse and root name | 80.51 | 39.87 | 0.50 | 8 / 21 | 2.0 / 30 |
-| XML parse and visit all items | 209.72 | 265.73 | 1.27 | 810 / 827 | 2.5 / 950 |
-| HTML4 fragment and text | 13.11 | 10.16 | 0.78 | 36 / 68 | 2.0 / 90 |
-| Rails safe list | 83.31 | 96.61 | 1.16 | 265 / 343 | 2.0 / 420 |
-| Parse and first XPath | 166.12 | 63.49 | 0.38 | 23 / 78 | 2.0 / 95 |
-| Varying XPath | 68.96 | 10.66 | 0.15 | 15 / 60 | 1.5 / 75 |
-| Repeated XPath | 63.09 | 2.80 | 0.04 | 15 / 23 | 0.5 / 35 |
-| Repeated CSS | 82.22 | 4.51 | 0.05 | 20 / 29 | 0.5 / 35 |
+| XML parse and root name | 74.61 | 36.12 | 0.48 | 8 / 20 | 2.0 / 30 |
+| XML parse and visit all items | 179.65 | 244.93 | 1.36 | 810 / 823 | 2.5 / 950 |
+| Repeated element children | 1.76 | 0.22 | 0.12 | 1 / 1 | 1.0 / 8 |
+| HTML4 fragment and text | 10.87 | 9.50 | 0.87 | 36 / 57 | 2.0 / 90 |
+| Rails safe list | 68.78 | 70.92 | 1.03 | 265 / 324 | 2.0 / 420 |
+| Parse and first XPath | 142.11 | 47.94 | 0.34 | 23 / 76 | 2.0 / 95 |
+| Varying XPath | 67.98 | 9.05 | 0.13 | 15 / 59 | 1.5 / 75 |
+| Repeated XPath | 60.82 | 2.52 | 0.04 | 15 / 22 | 0.5 / 35 |
+| Repeated CSS | 73.06 | 3.75 | 0.05 | 20 / 28 | 0.5 / 35 |
 
-All XML workloads use 200 sibling items. Both parsers validate the full
+The repeated children workload reads the element count of one unchanged
+root with 200 elements interleaved with 200 text nodes. The first call
+populates a snapshot before timing begins. The other XML workloads use
+200 sibling items. Both parsers validate the full
 input. Reading just the root leaves most Ruby wrappers unallocated. The
 second workload also reads every item's ID and text. The previous version
 (`9540e5f`) allocated 2,435 Ruby objects for a full visit and 529 for Rails
@@ -37,7 +41,7 @@ The first-query case parses a fresh document for every lookup. The last three
 cases retain one document. Varying XPath scans the compact records for changing
 values, while repeated XPath and CSS can reuse cached selections. The HTML
 fixture is a short paragraph. Full traversal and Rails sanitization still take
-longer here, and all eight workloads allocate more Ruby objects than upstream.
+longer here, and only repeated element children matches the upstream Ruby allocation count.
 Results vary with hardware, CPU load, document shape and mutation frequency.
 
 ## Sustained load

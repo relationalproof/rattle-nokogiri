@@ -10,6 +10,7 @@ unless ARGV.first == "worker"
   limits = {
     "XML parse" => [2.0, 30],
     "parse + visit all" => [2.5, 950],
+    "repeated children" => [1.0, 8],
     "HTML4 fragment" => [2.0, 90],
     "Rails safe list" => [2.0, 420],
     "parse + first XPath" => [2.0, 95],
@@ -59,12 +60,14 @@ abort "unexpected backend" unless !!Nokogiri.uses_libxml? == (ARGV.last == "orig
 xml = "<r>" + 200.times.map { |i| "<item id='#{i}' class='#{i.even? ? "even" : "odd"}'>#{i}</item>" }.join + "</r>"
 fragment = "<p>Hello <b>world</b> &amp; <i>friends</i></p>"
 doc = Nokogiri.XML(xml)
+mixed = Nokogiri.XML("<r>" + "<i/>text" * 200 + "</r>").root
 cleaner = Rails::HTML4::SafeListSanitizer.new
 jobs = {
   "XML parse" => [15, ->(_) { Nokogiri.XML(xml).root.name }],
   "parse + visit all" => [15, lambda { |_|
     Nokogiri.XML(xml).root.element_children.sum { |n| n["id"].to_i + n.text.to_i }
   }],
+  "repeated children" => [300, ->(_) { mixed.element_children.length }],
   "HTML4 fragment" => [100, ->(_) { Nokogiri::HTML4.fragment(fragment).text }],
   "Rails safe list" => [50, ->(_) { cleaner.sanitize(fragment, tags: %w[p b]) }],
   "parse + first XPath" => [15, ->(_) { Nokogiri.XML(xml).at_xpath("//item[@id='199']").text }],

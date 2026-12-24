@@ -97,7 +97,7 @@ packing results for Ruby,
 Ruby tree construction, selector parsing,
 HTML recovery and sanitization policy lie outside those proofs. There is no end-to-end correctness or security claim.
 
-Verification also gates the time and Ruby allocations of eight workloads, then
+Verification also gates the time and Ruby allocations of nine workloads, then
 runs a separate Linux process to check RSS growth, peak RSS and retained objects.
 Run `ruby bench/compare.rb` after the build. See [measurements and methodology](bench/README.md).
 
