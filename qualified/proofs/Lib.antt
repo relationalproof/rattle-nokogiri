@@ -6,7 +6,7 @@ from std.List use append-nil, append_assoc
 from RattleGenerated.Prelude use Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
 from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs
 from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
-from Rattle.qualified.specs use accepts, attribute, header, attr, done
+from Rattle.qualified.specs use accepts, attribute, header, attr, done, begin, visit
 use Rattle.qualified.crate.needs as needs
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
@@ -57,3 +57,13 @@ match_row-attrs-preserved known =
     attribute known.in_ok-ns.field-0.0.now known.in_ok-local.field-0.0.now known.in_ok-ns.field-0.1.now
       known.args.scope.now known.args.key.now known.args.expected.now known.args.present)) = grind (auto) in
   (grind (auto), rw test (attr _ _ _ _ _ _ _ _ known.attrs.invariant.1 key (grind) pair.0))
+
+pub search-loop-rest-init {𝓁} : needs.search-loop-rest-init-goal {𝓁}
+search-loop-rest-init known = rw known.new-out.ensures.value begin
+
+pub search-loop-rest-preserved {𝓁} : needs.search-loop-rest-preserved-goal {𝓁}
+search-loop-rest-preserved known =
+  let ranges = rw known.in_ok-id.is at known.match_row-id.ensures.value in
+  let decision = rw known.in_ok-id.is at known.match_row-id.ensures.decision in
+  rw (known.append_hit.ensures.value, ranges.0)
+    (visit _ _ _ _ known.loop-rest.invariant decision)

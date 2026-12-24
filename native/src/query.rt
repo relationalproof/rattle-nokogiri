@@ -94,7 +94,7 @@ fn next<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
     Some(value)
 }
 
-pub fn indexed(mut data: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize> {
+pub fn indexed(data: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize> {
     let mut parts = query.split(|&b| b == 0);
     let wanted = parts.next()?;
     let name = parts.next()?;
@@ -103,27 +103,9 @@ pub fn indexed(mut data: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize
     let expected = parts.next()?;
     let op = parts.next()?;
     if parts.next().is_some() || wanted.is_empty() { return None; }
-    let mut written = 0;
-    while !data.is_empty() {
-        let (id, uri, tag, tail) = records::index_header(data)?;
-        data = tail;
-        let candidate = qualified::accepts(uri, tag, wanted, name);
-        let mut hit = key.is_empty();
-        loop {
-            let local = next(&mut data)?;
-            if local.is_empty() { break; }
-            let (ns, value, tail) = records::index_pair(data)?;
-            data = tail;
-            if candidate && !hit {
-                hit = qualified::attribute(ns, local, value, attr_uri, key, expected, op == b"present");
-            }
-        }
-        if candidate && hit {
-            output.get_mut(written..written + 4)?.copy_from_slice(id);
-            written += 4;
-        }
-    }
-    Some(written / 4)
+    let hits = qualified::search(data, wanted, name, attr_uri, key, expected, op == b"present")?;
+    records::emit_bytes(output, 0, hits.as_slice())?;
+    Some(hits.len() / 4)
 }
 
 /// Concatenate descendant text and CDATA for disjoint element ranges.

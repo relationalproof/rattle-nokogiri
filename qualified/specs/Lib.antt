@@ -67,3 +67,13 @@ pub data Decision (input wanted name scope key expected : List ℕ) (present : B
     Parsed input wanted name scope key expected present rest eligible hit →
     Field rest local more → length local ≡ 0 →
     Decision input wanted name scope key expected present more (eligible && hit)
+
+-- The output is the concatenation of matching four-byte ordinals in
+-- encounter order. The second index tracks the exact unconsumed suffix.
+pub data Search (input wanted name scope key expected : List ℕ) (present : Bool) :
+    List ℕ → List ℕ → Type 0 where
+  begin : Search input wanted name scope key expected present [] input
+  visit : (out rest tail : List ℕ) (hit : Bool) →
+    Search input wanted name scope key expected present out rest →
+    Decision rest wanted name scope key expected present tail hit →
+    Search input wanted name scope key expected present (cond hit (out ++ take 4 rest) out) tail

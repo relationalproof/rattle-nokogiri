@@ -58,3 +58,14 @@ fn decoded_row() {
     assert!(!super::match_row(input, b"u", b"a", b"p", b"id", b"v", true).unwrap().2);
     assert!(!super::match_row(input, b"v", b"a", b"", b"", b"", false).unwrap().2);
 }
+
+#[test]
+fn whole_index() {
+    let input = b"\x01\0\0\0u\0a\0\0\x04\0\0\0v\0b\0\0\x07\0\0\0u\0a\0k\0\0z\0\0";
+    let all = super::search(input, b"u", b"*", b"", b"", b"", false).unwrap();
+    assert_eq!(all.as_slice(), &[1, 0, 0, 0, 7, 0, 0, 0]);
+    let filtered = super::search(input, b"u", b"a", b"", b"k", b"z", false).unwrap();
+    assert_eq!(filtered.as_slice(), &[7, 0, 0, 0]);
+    let truncated = b"\x01\0\0\0u\0a\0\0\x04";
+    assert!(super::search(truncated, b"u", b"*", b"", b"", b"", false).is_none());
+}
