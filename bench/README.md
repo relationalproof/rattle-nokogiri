@@ -60,7 +60,7 @@ or predict memory use on larger workloads.
 
 ## Application workloads
 
-Run `ruby bench/workloads.rb` for four generated workloads. The runner
+Run `ruby bench/workloads.rb` for five cases on four generated documents. The runner
 compares complete results from separate processes and reports the median
 of five runs per backend after warmup. GC runs before each sample. Input
 generation is excluded. CI requires matching output and checks Ruby allocation budgets. It reports
@@ -70,25 +70,27 @@ times without a speed threshold for these larger workloads.
 | --- | --- |
 | 6,000-product catalog | Select a class, unlink one product, requery and read the original snapshot |
 | 500-item RSS feed | Follow a child path and read titles, GUIDs and CDATA descriptions |
+| Same feed, batched | Read the same fields with the adapter extension and compare to ordinary Nokogiri iteration |
 | 128-group SVG document | Resolve namespaces, select use elements and read XLink attributes |
 | 120-paragraph HTML article | Run Rails HTML4 safe-list sanitization with tag and attribute restrictions |
 
 These synthetic examples include costs that the small benchmarks omit.
 A catalog deletion materializes the affected sibling list. The SVG case
-builds the expanded-name index for a single query. The feed case reads
+builds the expanded-name index for a single query. The ordinary feed case reads
 individual fields, including CDATA leaves, so it does not measure the
-NodeSet text batching path. All four
-took longer than upstream in local testing. The
+NodeSet text batching path. The additional batch case includes parsing and
+selection and checks every field against the upstream result. The
 8,000-product catalog exceeds the combined node and attribute budget even
 though its input fits in 1 MiB. The limits suite checks its rejection.
 
 
-| Ruby objects per operation | Before (`28e1f19`) | Local measurement | CI maximum |
+| Ruby objects per operation | Before (`2220e1c`) | Local measurement | CI maximum |
 | --- | ---: | ---: | ---: |
-| Catalog | 57,148 | 57,153 | 70,000 |
-| Feed | 8,580 | 5,580 | 7,000 |
-| Drawing | 7,671 | 7,675 | 10,000 |
-| Article | 47,339 | 45,898 | 48,000 |
+| Catalog | 57,153 | 57,160 | 70,000 |
+| Feed | 5,580 | 5,580 | 7,000 |
+| Batched feed | unavailable | 3,589 | 4,000 |
+| Drawing | 7,675 | 4,851 | 5,500 |
+| Article | 45,898 | 45,418 | 47,000 |
 
 These counts exclude native allocations. The baseline comes from the
-[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51514478257).
+[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51522816484).
