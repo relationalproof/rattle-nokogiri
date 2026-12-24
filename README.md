@@ -75,6 +75,9 @@ For namespaced XML, Rattle resolves names before returning the document.
 Ruby creates top-level wrappers immediately and materializes descendants
 on demand. A four-byte offset per row maps index hits to records. Reading
 a qualified attribute uses the scope captured when wrapping its owner.
+If only the root declares namespaces and no descendant element has a
+prefix, descendants inherit the root's bindings and defer name and
+attribute decoding. Prefixed attributes can still use those bindings.
 
 For XML without namespaces, simple whole-document descendant searches for an element name or wildcard,
 optionally with one attribute presence, equality or CSS class test, scan the
@@ -126,16 +129,17 @@ eight selections or indexes and returns independent NodeSets.
 - The [direct scanner](records/src/lib.rt) checks the sentinel and query mode. Each successful record step consumes a positive number of bytes bounded by the remaining input. The [loop proof](records/proofs/Lib.antt) establishes strictly increasing result offsets between the sentinel and the end of the input. For a successful scan, the [Exact relation](records/specs/Lib.antt) accounts for the entire byte stream after the sentinel. It requires each offset exactly when its tag and accumulated attribute decisions match. This covers the supported direct modes only. It does not prove that valid XML always yields a successful scan. The scan uses a temporary vector of machine-word offsets before packing 32-bit results for Ruby.
 - The [edit proofs](records/proofs/Edits.antt) establish that excluding a sequence of removed intervals from a record-local query preserves the surviving offsets in order and agrees with querying the remaining records. Any removed hit makes the old selection too long. Positional predicates are outside this result. The running upper bound for cuts already started at a hit preserves membership in their union. The text scan step checks that each jump advances and stays within its enclosing range. The child-path step contract checks bounds, progress and the choice to skip, emit or descend.
 - The [qualified selector](qualified/src/lib.rt) ties successful results to RattleXML's namespace resolution and descendant query specification for the supplied URI, local name and filters.
-- [Index proofs](qualified/proofs/Lib.antt) relate wildcard and named element tests and individual attribute comparisons to RattleXML predicates. The [index encoder](qualified/src/lib.rt) proves that a successful write preserves the original prefix and appends the specified sequence of row ordinals, expanded names and attribute fields within the supplied capacity. Rejection implies an exceeded capacity or row limit. Tests compare 117 indexed searches against resolving the source again.
-- The [field step](records/src/lib.rt) specifies when a text or CDATA record contributes bytes, when the current field closes and which boundary carries forward. A nested step ending before the active boundary cannot close the field.
-- [Thirty-four mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
+- [Index proofs](qualified/proofs/Lib.antt) relate wildcard and named element tests and individual attribute comparisons to RattleXML predicates. The [index encoder](qualified/src/lib.rt) proves that a successful write preserves the original prefix and appends the specified sequence of row ordinals, expanded names and attribute fields within the supplied capacity. Rejection implies an exceeded capacity or row limit. The decoder checks exact ordinal, URI, name and attribute slices and proves that consuming a pair shortens the input. Tests compare 117 indexed searches against resolving the source again and reject every truncation of a sample index entry.
+- The [field step](records/src/lib.rt) specifies when a text or CDATA record contributes bytes, when the current field closes and which boundary carries forward. A nested step ending before the active boundary cannot close the field. On a successful range traversal, the cursor reaches the supplied limit with no open field. The output size fits both the input range and the destination buffer. Each successful copy preserves the surrounding bytes, and a failed copy leaves its destination intact.
+- [Thirty-eight mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
 - [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
 - Coverage gates apply to Ruby adapter code under `lib/` at 99% line and 90% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
 
 The functional proofs cover specific Rattle kernels. The native bridge uses the
 Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,
-header placement, ordinal table construction, index decoding, the traversal
-stack, composing steps across complete rows, ordering edited offsets, packing
+header placement, root-scope classification, ordinal table construction,
+the outer index search loop, the child-path stack, correspondence between
+all emitted bytes and XML text semantics, ordering edited offsets, packing
 results for Ruby, Ruby object identity, cache invalidation, selector parsing,
 HTML recovery and sanitization policy lie outside those proofs. There is no end-to-end correctness or security claim.
 
