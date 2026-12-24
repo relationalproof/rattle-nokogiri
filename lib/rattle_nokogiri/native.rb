@@ -41,18 +41,16 @@ module RattleNokogiri
 
     def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
-      input = source.b
+      input = source.frozen? ? source : source.b
       capacity = document ? [input.bytesize * 6, input.bytesize + 16 * 65536].min : input.bytesize * 4
-      output = NUL * (capacity + 32)
-      size = if document
-        DOCUMENT.call(input, input.bytesize, output, output.bytesize)
-      elsif html
-        HTML.call(input, input.bytesize, output, output.bytesize)
-      else
-        XML.call(input, input.bytesize, output, output.bytesize)
+      function = document ? DOCUMENT : (html ? HTML : XML)
+      # Do not zero-fill or retain the maximum-sized scratch buffer.
+      # The native writer reports one plus the initialized prefix length.
+      result = Fiddle::Pointer.malloc(capacity + 32, Fiddle::RUBY_FREE) do |output|
+        size = function.call(input, input.bytesize, output, output.size)
+        raise ArgumentError, "invalid or unsupported markup" unless size.between?(1, output.size + 1)
+        output.to_s(size - 1)
       end
-      raise ArgumentError, "invalid or unsupported markup" if size.zero?
-      result = output.byteslice(0, size - 1)
       return result.freeze if document && result.getbyte(0) == 0
       result.force_encoding("UTF-8")
     end

@@ -49,3 +49,10 @@ raise unless mixed.root.children[1].equal?(selected.first)
 selected.last["changed"] = "yes"
 raise unless mixed.root.children[3].equal?(selected[1]) && mixed.root.text == "beforeafter"
 puts "element traversal skips non-element wrappers and preserves identity"
+
+source = "<root name='文'>é</root>".freeze
+saved = Nokogiri.XML(source)
+100.times { Nokogiri.XML("<other/>") }
+GC.start
+raise unless saved.root["name"] == "文" && saved.root.text == "é"
+puts "frozen input and owned result survive scratch buffer reuse"
