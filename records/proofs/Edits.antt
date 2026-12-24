@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Edits ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use inl, inr, ◌⊎◌, length, Bool, List, [], cond, ℕ, refl,
+  ◌∷◌, ◌++◌, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.records.specs use survivors
+
+-- A direct attribute/name decision depends only on its original record.
+-- A positional predicate would not in general satisfy this assumption.
+abbrev pub select : (ℕ → Bool) → List ℕ → List ℕ
+select _ [] = []
+select accepts (x ∷ xs) = cond (accepts x) [ x ] [] ++ select accepts xs
+
+-- Filtering the original selection is equivalent to starting over on the
+-- post-removal records, including the original identities and their order.
+pub requery : (first limit : ℕ) (accepts : ℕ → Bool) (xs : List ℕ) →
+  survivors first limit (select accepts xs) ≡ select accepts (survivors first limit xs)
+requery _ _ _ [] = refl
+requery first limit accepts (x ∷ xs) =
+  let ih = requery first limit accepts xs in grind
+
+bound : (first limit : ℕ) (xs : List ℕ) →
+  length (survivors first limit xs) ≤ length xs
+bound _ _ [] = grind
+bound first limit (x ∷ xs) = grind (bound first limit xs)
+
+abbrev pub Removed : ℕ → ℕ → List ℕ → Type 0
+Removed _ _ [] = ⊥
+Removed first limit (x ∷ xs) = ((first ≤ x) × (x < limit)) ⊎ Removed first limit xs
+
+-- Any removed hit makes the cached result strictly too long.
+pub stale : (first limit : ℕ) (xs : List ℕ) → Removed first limit xs →
+  length (survivors first limit xs) < length xs
+stale _ _ [] bad = absurd bad
+stale first limit (x ∷ xs) (inl here) = grind (bound first limit xs)
+stale first limit (x ∷ xs) (inr later) = grind (stale first limit xs later)

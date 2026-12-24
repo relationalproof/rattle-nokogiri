@@ -8,6 +8,7 @@ from Rattle.records.specs use leaf, opened, closed, pair, matches
 from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌
 from RattleGenerated.Prelude use inl, inr
 use Rattle.records.crate.needs as needs
+pub mod Edits
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
 pub scan-loop-cursor-init {𝓁} : needs.scan-loop-cursor-init-goal {𝓁}
