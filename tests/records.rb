@@ -42,7 +42,18 @@ def check(bytes, cursor, parent, node, elements, positions = nil)
   end
   raise "payload" unless bytes.byteslice(cursor, payload.bytesize) == payload.b
   cursor += payload.bytesize
-  children.each { |child| cursor = check(bytes, cursor, start, child, elements, positions) }
+  expected = []
+  children.each do |child|
+    at = cursor
+    cursor = check(bytes, at, start, child, elements, positions)
+    next unless child[0] == 1
+    # Derive the packed slots from the source tree, including both NULs.
+    content = at + 15 + child[1].bytesize + child[2].sum { |k, v| k.bytesize + v.bytesize + 2 }
+    expected << (at | (content << 20) | (cursor << 40))
+  end
+  if kind == 1
+    raise "wrong sibling sequence" unless Native.siblings(bytes, first, cursor) == expected
+  end
   raise "wrong subtree end" unless cursor == limit
   cursor
 end
