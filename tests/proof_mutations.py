@@ -58,6 +58,7 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("previous < stop", "previous > stop", "extend_cut", "returns"),
     ("next - start > 9", "next - start >= 9", "text_step", "returns"),
     ("depth == count", "depth != count", "path_step", "returns"),
     ("child - start <= 13", "child - start < 13", "path_step", "returns"),

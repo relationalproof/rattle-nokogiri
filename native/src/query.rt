@@ -196,7 +196,7 @@ pub fn exclude(hits: &[u8], cuts: &[u8], output: &mut [u8]) -> Option<usize> {
     for raw in hits.chunks_exact(4) {
         let offset = word(raw, 0)?;
         while cursor < cuts.len() && word(cuts, cursor)? <= offset {
-            limit = limit.max(word(cuts, cursor + 4)?);
+            limit = records::extend_cut(limit, word(cuts, cursor + 4)?);
             cursor += 8;
         }
         if offset >= limit {

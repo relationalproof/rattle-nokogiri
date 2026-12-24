@@ -233,3 +233,11 @@ pub fn text_step(start: usize, next: usize, end: usize, bound: usize, element: b
     if next <= start || next > end || end > bound { return false; }
     if element { next - start > 13 } else { next == end && next - start > 9 }
 }
+
+/// Only ranges starting at or before the hit enter this running union.
+#[total]
+pub fn extend_cut(previous: usize, stop: usize) -> usize
+    ensures { result ≡ specs.extend_cut previous stop }
+{
+    if previous < stop { stop } else { previous }
+}

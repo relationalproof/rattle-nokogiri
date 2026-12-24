@@ -1,9 +1,9 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Edits ⦃this_target : ThisTarget⦄ where
 
-from RattleGenerated.Prelude use inl, inr, ◌⊎◌, length, Bool, List, [], cond, ℕ, refl,
+from RattleGenerated.Prelude use ltb, ◌||◌, inl, inr, ◌⊎◌, length, Bool, List, [], cond, ℕ, refl,
   ◌∷◌, ◌++◌, ◌≡◌, ◌<◌, ◌≤◌
-from Rattle.records.specs use survivors, cuts
+from Rattle.records.specs use survivors, cuts, extend_cut
 
 -- A direct attribute/name decision depends only on its original record.
 -- A positional predicate would not in general satisfy this assumption.
@@ -43,3 +43,9 @@ requery_many [] _ _ = refl
 requery_many (c ∷ rest) accepts xs =
   let ih = requery_many rest accepts (survivors c.0 c.1 xs) in
   grind (requery c.0 c.1 accepts xs)
+
+-- At a hit past both starts, the running end excludes exactly those
+-- offsets already covered or covered by the incoming interval.
+pub union_end : (previous stop hit : ℕ) →
+  ltb hit (extend_cut previous stop) ≡ (ltb hit previous || ltb hit stop)
+union_end previous stop hit = grind

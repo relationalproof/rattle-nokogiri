@@ -82,3 +82,10 @@ fn text_bounds() {
     assert!(!super::text_step(1, 11, 12, 12, false));
     assert!(!super::text_step(1, 15, 16, 15, true));
 }
+
+#[test]
+fn merge_ends() {
+    assert_eq!(super::extend_cut(7, 9), 9);
+    assert_eq!(super::extend_cut(9, 7), 9);
+    assert_eq!(super::extend_cut(9, 9), 9);
+}

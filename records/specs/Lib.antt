@@ -120,3 +120,6 @@ abbrev pub text_step : ℕ → ℕ → ℕ → ℕ → Bool → Bool
 text_step start next end bound element =
   leb next end && leb end bound &&
     cond element (ltb (start + 13) next) (eqb next end && ltb (start + 9) next)
+
+abbrev pub extend_cut : ℕ → ℕ → ℕ
+extend_cut previous stop = cond (ltb previous stop) stop previous
