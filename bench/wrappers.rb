@@ -54,3 +54,17 @@ node = Nokogiri.XML("<r id='a' name='' data='#{'茶' * 512}'/>").root
 keys = %w[id name data missing]
 presence_allocations(node, keys)
 puts "Allocations for 40,000 attribute presence checks: #{presence_allocations(node, keys)}"
+
+def slice_edit_allocations(nodes)
+  GC.start
+  before = GC.stat(:total_allocated_objects)
+  1000.times do
+    slice = nodes[1, 80]
+    slice << nodes[0] << nodes[2]
+    raise unless slice.length == 81
+  end
+  GC.stat(:total_allocated_objects) - before
+end
+
+slice_edit_allocations(nodes)
+puts "Allocations for 1,000 decorated slices with distinct and duplicate appends: #{slice_edit_allocations(nodes)}"

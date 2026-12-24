@@ -415,7 +415,10 @@ module Nokogiri
         if @members.length < 8
           @members << node unless @members.include?(node)
         else
-          @seen ||= @members.to_h { |n| [n.object_id, true] }
+          unless @seen
+            @seen = {}
+            @members.each { |member| @seen[member.object_id] = true }
+          end
           @members << node unless @seen[node.object_id]
           @seen[node.object_id] = true
         end

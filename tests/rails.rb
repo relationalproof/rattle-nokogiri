@@ -116,3 +116,8 @@ set.extend(tracker)
 order = []
 returned = set.each { |n| order << n.name }
 puts [returned.equal?(set), order, set.each.to_a.map(&:name)].inspect
+
+nodes = Loofah.html4_fragment("<div>#{"<i>item</i>" * 100}</div>").children.first.children
+slice = nodes[1, 80]
+slice << nodes[0] << nodes[2] << nodes[0]
+puts [slice.length, slice.last.equal?(nodes[0]), nodes.length, slice.respond_to?(:scrub!)].inspect
