@@ -43,3 +43,5 @@ puts mixed.root.element_children.last["keep"]
 dense = Nokogiri.XML("<r>" + "<i/>x" * 1000 + "</r>")
 puts dense.root.content.length
 puts dense.xpath("//i").length
+names = Nokogiri.XML("<r 項='文' data-name='é' data-note='あ'/>").root
+%w[項 data-name data-note data-namE].each { |key| p [names[key], names[key]&.encoding] }

@@ -29,7 +29,7 @@ module RattleNokogiri
       list = []
       while start < limit
         finish = word(start + 5)
-        list << (@nodes[start] || node(start, owner, finish))
+        list << node(start, owner, finish)
         start = finish
       end
       list
@@ -49,12 +49,17 @@ module RattleNokogiri
     # Compare one key at a time, without retaining a hash or decoding
     # unrelated values. A zero-length value differs from a missing key.
     def get(record, key)
+      return unless key.is_a?(String)
+      size = key.bytesize
       cursor = @bytes.index("\0", record) + 1
       until @bytes.getbyte(cursor) == 0
         mid = @bytes.index("\0", cursor)
-        last = @bytes.index("\0", mid + 1)
-        return string(mid + 1, last) if string(cursor, mid) == key
-        cursor = last + 1
+        if mid - cursor == size
+          i = 0
+          i += 1 while i < size && @bytes.getbyte(cursor + i) == key.getbyte(i)
+          return @bytes.unpack1("Z*", offset: mid + 1).force_encoding(Encoding::UTF_8) if i == size
+        end
+        cursor = @bytes.index("\0", mid + 1) + 1
       end
       nil
     end
