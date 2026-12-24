@@ -163,29 +163,25 @@ pub enum Shared {
 /// determine all expanded names. Ask RattleXML to validate each combination
 /// once, including collisions after expansion and the reserved xml prefix.
 /// Return None to use the ordinary resolver on more diverse documents.
-pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Shared> {
+pub fn shared_index(rows: &xml::Nodes, capacity: usize) -> Option<Shared> {
     if rows.len() < 32 || !matches!(rows[0].0, xml::NodeKind::Element) { return None; }
     let (samples, ids) = qualified::sample_table(&rows[0], &rows[1..])?;
-    let mut names = xml::resolve_namespaces(&samples)?;
+    let names = xml::resolve_namespaces(&samples)?;
     let mut index = Vec::with_capacity(capacity.min(rows.len() * 64));
-    for (i, row) in rows.iter_mut().enumerate() {
+    for (i, row) in rows.iter().enumerate() {
         if !matches!(row.0, xml::NodeKind::Element) { continue; }
-        let entry = &mut names[ids[i]];
-        // The root retains its own declarations and values. Other samples
-        // have no declarations, so attribute order is exactly lexical order.
-        if i != 0 { exchange_values(&mut entry.4, &mut row.3); }
-        let fits = qualified::append_entry(&mut index, entry, i as u32, capacity);
-        if i != 0 { exchange_values(&mut entry.4, &mut row.3); }
+        let entry = &names[ids[i]];
+        // Root declarations disappear during resolution. Only descendant
+        // samples have a one-to-one correspondence with lexical attributes.
+        let fits = if i == 0 {
+            qualified::append_entry(&mut index, entry, 0, capacity)
+        } else {
+            qualified::append_cached(&mut index, entry, &row.3, i as u32, capacity)
+        };
         // Every name combination was already validated before emitting
         // the first entry. Discard the partial index without resolving
         // a second URI copy for every row in a large document.
         if !fits { return Some(Shared::TooLarge); }
     }
     Some(Shared::Ready(index))
-}
-
-fn exchange_values(resolved: &mut xml::NsAttrs, lexical: &mut xml::Attributes) {
-    for (a, b) in resolved.iter_mut().zip(lexical) {
-        qualified::swap_value(&mut a.2, &mut b.1);
-    }
 }

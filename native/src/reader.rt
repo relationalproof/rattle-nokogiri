@@ -54,7 +54,7 @@ pub fn parse(input: &[u8]) -> Option<Vec<u8>> {
 /// and <x></x>. Encode the verified DOM once, without re-scanning any tags.
 pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
     use xml::NodeKind;
-    let mut rows = xml::parse_dom(input)?;
+    let rows = xml::parse_dom(input)?;
     if rows.len() > 65536 { return None; }
     // Resolve expanded names before exposing a single Ruby node. Keep
     // lexical prefixes in the tape for namespace_definitions and display.
@@ -81,7 +81,7 @@ pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
     let root_scope = Some(!nested && !prefixed);
     if capacity > 0 {
         let reserve = input.len() + rows.len() * 18;
-        let shared = if nested { None } else { super::query::shared_index(&mut rows, capacity) };
+        let shared = if nested { None } else { super::query::shared_index(&rows, capacity) };
         if let Some(shared) = shared {
             let super::query::Shared::Ready(index) = shared else {
                 return super::arena::encode(rows, reserve, root_scope);

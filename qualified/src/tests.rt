@@ -71,16 +71,25 @@ fn whole_index() {
 }
 
 #[test]
-fn restore_cached_value() {
-    let mut sample = Vec::new();
-    sample.push(42);
-    let mut source = Vec::new();
-    super::swap_value(&mut sample, &mut source);
-    assert!(sample.is_empty());
-    assert_eq!(source.as_slice(), &[42]);
-    super::swap_value(&mut sample, &mut source);
-    assert!(source.is_empty());
-    assert_eq!(sample.as_slice(), &[42]);
+fn serialize_cached_values() {
+    let input = b"<r xmlns='u' xmlns:p='v'><a p:k='old' id='1'/><a p:k='' id='new'/></r>";
+    let rows = xml::parse_dom(input).unwrap();
+    let resolved = xml::parse_dom_ns(input).unwrap();
+    let sample = resolved.get(1).unwrap();
+    let source = &rows.get(2).unwrap().3;
+    let mut expected = Vec::new();
+    expected.push(5);
+    assert!(super::append_entry(&mut expected, resolved.get(2).unwrap(), 513, 100));
+    let mut out = Vec::new();
+    out.push(5);
+    assert!(super::append_cached(&mut out, sample, source, 513, expected.len()));
+    assert_eq!(out.as_slice(), expected.as_slice());
+    let mut short = Vec::new();
+    short.push(5);
+    assert!(!super::append_cached(&mut short, sample, source, 513, expected.len() - 1));
+    assert!(!super::append_cached(&mut Vec::new(), sample, &[], 513, 100));
+    assert_eq!(sample.4.get(0).unwrap().2.as_slice(), b"old");
+    assert_eq!(source.get(1).unwrap().1.as_slice(), b"new");
 }
 
 #[test]

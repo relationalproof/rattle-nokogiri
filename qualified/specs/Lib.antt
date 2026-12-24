@@ -127,3 +127,7 @@ pub data Table (root : Row) (input : Nodes) : Nodes → Nodes → List ℕ → T
     Table root input (row ∷ rest) before ids →
     (after, Some id) ≡ observe before row →
     Table root input rest after (ids ++ [ id ])
+
+abbrev pub cached_entry : ℕ → NsRow → Fields → List ℕ
+cached_entry i row values =
+  entry i (row.0, row.1, row.2, row.3, rebound row.4 values)
