@@ -45,3 +45,13 @@ doc = Nokogiri.XML("<r xmlns='urn:r' xmlns:p='urn:a'><p:g><x xml:lang='en'/></p:
 puts doc.xpath("//*").map { |e| [e.name, e.namespace&.href] }.inspect
 puts doc.xpath("//*[@xml:lang]").first["xml:lang"]
 puts doc.root.element_children.last.namespace.equal?(doc.root.element_children.first.namespace)
+
+source = "<r xmlns:p='urn:p'>a<!--b--><p:x id='a'/><![CDATA[c]]><p:x id='b'/></r>"
+doc = Nokogiri.XML(source)
+source.clear
+selected = doc.xpath("//p:x[@id='b']")
+puts selected.first.equal?(doc.root.element_children.last)
+puts doc.xpath("//p:*").map { |x| x["id"] }.inspect
+selected.first["id"] = "changed"
+puts doc.xpath("//p:x[@id='b']").empty?
+puts doc.xpath("//p:x[@id='changed']").first.equal?(selected.first)

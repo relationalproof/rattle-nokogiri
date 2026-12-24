@@ -1,0 +1,33 @@
+//! Whole-document expanded-name queries on the immutable source.
+//! Use the same checked QName resolver as document validation.
+use xml::{AttrOp, NsMatch};
+
+pub fn namespaced(source: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize> {
+    if source.len() > 1048576 { return None; }
+    let mut parts = query.split(|&byte| byte == 0);
+    let uri = parts.next()?;
+    let name = parts.next()?;
+    let attribute_uri = parts.next()?;
+    let key = parts.next()?;
+    let value = parts.next()?;
+    let op = parts.next()?;
+    if parts.next().is_some() || uri.is_empty() || name.is_empty() { return None; }
+    let rows = xml::parse_dom_ns(source)?;
+    let mut filters = Vec::new();
+    if !key.is_empty() {
+        let ns = if attribute_uri.is_empty() { NsMatch::NoNs } else { NsMatch::Uri(attribute_uri.to_vec()) };
+        let test = if op == b"present" { AttrOp::Present }
+                   else if op == b"equal" { AttrOp::Equal }
+                   else { return None; };
+        filters.push((ns, key.to_vec(), test, value.to_vec()));
+    }
+    let local = if name == b"*" { Vec::new() } else { name.to_vec() };
+    let mut steps = Vec::new();
+    steps.push((true, NsMatch::Uri(uri.to_vec()), local, filters));
+    let hits = xml::select_ns(&rows, None, &steps);
+    if hits.len() > output.len() / 4 { return None; }
+    for (slot, &index) in output.chunks_exact_mut(4).zip(&hits) {
+        slot.copy_from_slice(&(index as u32).to_le_bytes());
+    }
+    Some(hits.len())
+}

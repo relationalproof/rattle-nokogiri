@@ -81,3 +81,13 @@ pub extern "C" fn rn_find(bytes: &[u8], name: &[u8], attr: &[u8], expected: &[u8
         None => 0,
     }
 }
+
+mod query;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_ns(source: &[u8], query: &[u8], output: &mut [u8]) -> usize {
+    match query::namespaced(source, query, output) {
+        Some(count) => count + 1,
+        None => 0,
+    }
+}

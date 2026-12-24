@@ -36,6 +36,17 @@ module RattleNokogiri
       output.unpack("V#{size - 1}")
     end
 
+    NS_FIND = extern("size_t rn_ns(void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :NS_FIND
+    private_class_method :rn_ns
+
+    def self.ns_find(source, query, count)
+      output = NUL * (4 * count)
+      size = NS_FIND.call(source, source.bytesize, query, query.bytesize, output, output.bytesize)
+      raise ArgumentError, "invalid namespace selection" unless size.between?(1, count + 1)
+      output.unpack("V#{size - 1}")
+    end
+
     private_constant :NUL, :AXIS, :FIND, :HTML, :XML, :DOCUMENT
     private_class_method :rn_find, :rn_axis, :rn_html, :rn_xml, :rn_document
 

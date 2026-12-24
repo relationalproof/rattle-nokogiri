@@ -27,6 +27,19 @@ module Nokogiri
       end
     end
 
+    class Document
+      private def namespace_lookup(name, filters)
+        return unless @namespace_source && filters.size <= 1
+        op, key, value = filters.first
+        return if op && op != :equal && op != :present
+        uri, local = key.is_a?(Array) ? key : ["", key]
+        fields = [*name, uri, local.to_s, value.to_s, op.to_s]
+        return if fields.any? { |s| s.include?("\0") }
+        indices = RattleNokogiri::Native.ns_find(@namespace_source, fields.join("\0"), @namespace_rows.length)
+        indices.map! { |i| @namespace_rows.fetch(i) }
+      end
+    end
+
     class XPathContext
       def initialize(node)
         @node = node
@@ -84,6 +97,10 @@ module Nokogiri
             break if parents.empty?
           end
           return parents
+        end
+        if simple && root.document? && name.is_a?(Array)
+          hits = root.send(:namespace_lookup, name, filters)
+          return hits if hits
         end
         if simple && root.document? && (arena = root.send(:search_arena))
           hits = arena.lookup(name, filters)

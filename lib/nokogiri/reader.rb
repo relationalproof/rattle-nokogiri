@@ -12,12 +12,13 @@ module Nokogiri
         end
         raise ArgumentError, "only UTF-8 supported" if encoding && encoding.upcase != "UTF-8"
         begin
+          source = source.b.freeze unless source.frozen?
           tape = RattleNokogiri::Native.tape(source, document: true)
         rescue ArgumentError => e
           raise SyntaxError, e.message
         end
         return new.send(:install_arena, tape) if tape.getbyte(0) == 0
-        new.send(:unpack_tree, tape, html: false)
+        new.send(:unpack_tree, tape, html: false, source: source)
       end
     end
 
@@ -27,10 +28,12 @@ module Nokogiri
 
       # Both parsers emit preorder rows. The Reader uses a different path
       # because an event cursor must also retain lexical empty tags.
-      private def unpack_tree(tape, html:)
+      private def unpack_tree(tape, html:, source: nil)
         parent = self
         namespaces = !html && (tape.include?("xmlns") || tape.include?(":"))
         if namespaces
+          @namespace_source = source
+          @namespace_rows = []
           scopes = [{"xml" => Namespace.new(document, "xml", "http://www.w3.org/XML/1998/namespace")}]
         end
         fields = tape.split("\0", -1)
@@ -44,6 +47,7 @@ module Nokogiri
             parent = parent.parent
             next
           end
+          @namespace_rows << nil if namespaces && kind != 1
           # split owns each field. Strip the event code in place.
           value = field
           value.delete_prefix!(EVENT_PREFIX.fetch(kind))
@@ -56,7 +60,10 @@ module Nokogiri
             end
             i += 1
             parent = parent.send(:append_parsed, Element.allocate, value, 1, nil, attrs)
-            scopes << parent.send(:bind_namespaces, value, scopes.last) if namespaces
+            if namespaces
+              scopes << parent.send(:bind_namespaces, value, scopes.last)
+              @namespace_rows << parent
+            end
           when 3
             value = RattleNokogiri::HTML.decode(value) if html
             parent.send(:append_parsed, Text.allocate, "text", 3, value, nil)
