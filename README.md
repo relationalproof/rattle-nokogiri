@@ -63,17 +63,20 @@ DOM namespace URIs are limited to 1,024 bytes. Search snapshots can contain
 65,536 rows. The XML DOM is parsed before the adapter checks its row budget.
 These limits do not bound the whole process's memory use or runtime.
 
-For XML without namespaces, the Rattle library converts the validated DOM
+For XML documents, the Rattle library converts the validated DOM
 into [preorder records](native/src/arena.rt) in an immutable Ruby byte string.
 Each record includes its parent and the offset following its subtree.
 Elements also store the first child offset. Reading text can skip the
 element name and attributes. Reading a single attribute compares keys in
 place and decodes only the requested value. A
 [wrapper cache](lib/rattle_nokogiri/arena.rb) gives each accessed node one
-Ruby identity. Reading element children skips text and comment wrappers. Namespaced documents build elements and namespace declarations eagerly.
-Qualified attribute wrappers retain the original scope and materialize on demand.
+Ruby identity. Reading element children skips text and comment wrappers.
+For namespaced XML, Rattle resolves names before returning the document.
+Ruby creates top-level wrappers immediately and materializes descendants
+on demand. A four-byte offset per row maps index hits to records. Reading
+a qualified attribute uses the scope captured when wrapping its owner.
 
-Simple whole-document descendant searches for an element name or wildcard,
+For XML without namespaces, simple whole-document descendant searches for an element name or wildcard,
 optionally with one attribute presence, equality or CSS class test, scan the
 records directly. Only matches and their ancestors need wrappers. Absolute child-only paths
 without predicates follow checked record boundaries in Rattle. Relative
@@ -98,9 +101,17 @@ items.element_text_rows                         # [["Tea", ""]]
 items.map { |item| item.element_children.map(&:text) }
 ```
 
+For a catalog, `products.attribute_text_rows("sku")` returns the same pairs
+as `products.map { |p| [p["sku"], p.text] }`. Missing values remain `nil`,
+and empty values remain empty strings. An ordered selection can use the
+native batch path even after unlinking entire products. Removing a descendant
+within a selected product or editing attributes switches this method back
+to Ruby iteration. Ordinary mixed-content `node.text` can also read the
+records directly, skipping comment and child wrappers.
+
 Structural, name and attribute edits invalidate cached selections. Edits
 materialize only the local fields or sibling list needed for the change.
-After element removals, renames and attribute edits, simple descendant
+For unqualified XML, after removals, renames and attribute edits, simple descendant
 searches can still scan the original records. They reevaluate changed nodes,
 restore document order and exclude removed subtrees. Moving or inserting
 nodes switches searches to the mutable tree. Lazy wrappers can retain the original bytes and previously
@@ -115,15 +126,16 @@ eight selections or indexes and returns independent NodeSets.
 - The [direct scanner](records/src/lib.rt) checks the sentinel and query mode. Each successful record step consumes a positive number of bytes bounded by the remaining input. The [loop proof](records/proofs/Lib.antt) establishes strictly increasing result offsets between the sentinel and the end of the input. For a successful scan, the [Exact relation](records/specs/Lib.antt) accounts for the entire byte stream after the sentinel. It requires each offset exactly when its tag and accumulated attribute decisions match. This covers the supported direct modes only. It does not prove that valid XML always yields a successful scan. The scan uses a temporary vector of machine-word offsets before packing 32-bit results for Ruby.
 - The [edit proofs](records/proofs/Edits.antt) establish that excluding a sequence of removed intervals from a record-local query preserves the surviving offsets in order and agrees with querying the remaining records. Any removed hit makes the old selection too long. Positional predicates are outside this result. The running upper bound for cuts already started at a hit preserves membership in their union. The text scan step checks that each jump advances and stays within its enclosing range. The child-path step contract checks bounds, progress and the choice to skip, emit or descend.
 - The [qualified selector](qualified/src/lib.rt) ties successful results to RattleXML's namespace resolution and descendant query specification for the supplied URI, local name and filters.
-- [Index proofs](qualified/proofs/Lib.antt) relate wildcard and named element tests and individual attribute comparisons to RattleXML predicates. The index word writer preserves the preceding bytes and appends the four little-endian bytes of its input. Tests compare 117 indexed searches against resolving the source again.
-- [Thirty mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
+- [Index proofs](qualified/proofs/Lib.antt) relate wildcard and named element tests and individual attribute comparisons to RattleXML predicates. The [index encoder](qualified/src/lib.rt) proves that a successful write preserves the original prefix and appends the specified sequence of row ordinals, expanded names and attribute fields within the supplied capacity. Rejection implies an exceeded capacity or row limit. Tests compare 117 indexed searches against resolving the source again.
+- The [field step](records/src/lib.rt) specifies when a text or CDATA record contributes bytes, when the current field closes and which boundary carries forward. A nested step ending before the active boundary cannot close the field.
+- [Thirty-four mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
 - [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
 - Coverage gates apply to Ruby adapter code under `lib/` at 98% line and 88% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
 
 The functional proofs cover specific Rattle kernels. The native bridge uses the
 Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,
-header placement, full index construction, field grouping, the traversal stack,
-ordering edited offsets, packing
+header placement, ordinal table construction, index decoding, the traversal
+stack, composing steps across complete rows, ordering edited offsets, packing
 results for Ruby, Ruby object identity, cache invalidation, selector parsing,
 HTML recovery and sanitization policy lie outside those proofs. There is no end-to-end correctness or security claim.
 
