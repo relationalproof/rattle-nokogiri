@@ -27,7 +27,12 @@ module RattleNokogiri
     # next pass. The backing array can detach during the block.
     def each
       return enum_for(:each) unless block_given?
-      return super if @document.instance_variable_get(:@decorators)
+      if @document.instance_variable_get(:@decorators)
+        # Decorators can override length and indexing. Snapshot the count,
+        # then dispatch every access through the decorated receiver.
+        length.times { |i| yield self[i] }
+        return self
+      end
       members = @members
       members&.length&.times { |i| yield members[i] }
       self

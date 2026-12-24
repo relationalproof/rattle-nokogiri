@@ -99,3 +99,20 @@ puts [slice.length, range.length, nodes.length, slice.last.equal?(nodes.last)].i
 slice.first.unlink
 puts [slice.length, nodes.length, fragment.children.first.children.length, range.first.equal?(nodes[2])].inspect
 puts [nodes[20, 0].empty?, nodes[50, 1].nil?, nodes[-2..-1].map(&:text)].inspect
+
+# Traversal must respect custom NodeSet accessors as well as Loofah.
+fragment = Loofah.html4_fragment("<i>1</i><b>2</b><em>3</em>")
+tracker = Module.new do
+  def length
+    [super, 2].min
+  end
+
+  def [](index)
+    super(1 - index)
+  end
+end
+set = fragment.children
+set.extend(tracker)
+order = []
+returned = set.each { |n| order << n.name }
+puts [returned.equal?(set), order, set.each.to_a.map(&:name)].inspect
