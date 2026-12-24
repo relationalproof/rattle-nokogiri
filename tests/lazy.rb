@@ -497,3 +497,16 @@ item.add_previous_sibling(item)
 item.add_next_sibling(item)
 raise unless doc.root.children.map(&:name) == %w[a b] && item.parent.equal?(doc.root)
 puts "self-replacement and self-insertion leave both siblings attached"
+
+doc = Nokogiri.XML("<r><a k='one'/><b k='two'/></r>")
+a, b = doc.root.children.to_a
+first, second = a.attribute("k"), b.attribute("k")
+a.send(:detach, b)
+a.send(:detach, second)
+raise unless b.parent.equal?(doc.root) && doc.xpath("//b").first.equal?(b)
+raise unless doc.send(:arena) && a.attribute("k").equal?(first) && b.attribute("k").equal?(second)
+raise unless a["k"] == "one" && b["k"] == "two"
+second.unlink
+b.unlink
+raise unless doc.xpath("//b").empty? && doc.root.children.to_a == [a]
+puts "foreign detach preserves the query index and same-key attributes"

@@ -226,14 +226,18 @@ module Nokogiri
 
       def detach(node)
         if node.node_type == ATTRIBUTE_NODE
-          document.send(:invalidate_queries, nil, self)
           promote_attribute if @attrs.is_a?(Attr)
-          @attrs.delete(node.instance_variable_get(:@qualified_key) || node.node_name)
+          key = node.instance_variable_get(:@qualified_key) || node.node_name
+          return unless @attrs && @attrs[key].equal?(node)
+          document.send(:invalidate_queries, nil, self)
+          @attrs.delete(key)
         else
-          document.send(:invalidate_queries, node)
+          # A missing child must not leave a cut in the immutable query index.
           list = writable_children
           index = list.index { |child| child.equal?(node) }
-          list.delete_at(index) if index
+          return unless index
+          document.send(:invalidate_queries, node)
+          list.delete_at(index)
         end
       end
 
