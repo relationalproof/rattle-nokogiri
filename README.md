@@ -51,7 +51,7 @@ This repository targets CRuby directly. It requires no RattleRuby VM changes.
 
 | Area | Implemented here | Current limits |
 | --- | --- | --- |
-| HTML4 | Documents, fragments, implied wrappers, common void tags, quoted and unquoted attributes, entities, comments, simple optional end tags, UTF-8 HTML output | Partial recovery and formatting. No HTML5, general raw-text handling, foreign-content parsing or context fragments. |
+| HTML4 | Documents, fragments, implied wrappers, common void tags, quoted and unquoted attributes, entities, comments, textarea, script and style text, simple optional end tags, UTF-8 HTML output | Partial recovery and formatting. No HTML5, foreign-content parsing or context fragments. Unterminated script and style content is rejected. |
 | Rails | Real Loofah HTML4 fragments, Rails full and safe-list scrubbers, custom tag and attribute lists in fixtures | No production sanitizer guarantee. No full application boot in this suite. |
 | XML | [RattleXML](https://github.com/relationalproof/rattle-xml) DOM, elements, text, comments, CDATA, attributes, namespace declarations and prefix shadowing | No DTD, processing instructions, XML output, general recovery, transcoding or cross-document moves. Reader buffers all events and rejects namespaces. |
 | Queries | CSS and XPath element paths, children and descendants, union within a common scope, attribute tests, class and ID, selected string and sibling predicates, numeric positions and last(), prefix bindings | ASCII query names and a subset of XPath functions. No variables, user handlers or arbitrary XPath expressions. |
@@ -63,23 +63,35 @@ DOM namespace URIs are limited to 1,024 bytes. Search snapshots can contain
 65,536 rows. The XML DOM is parsed before the adapter checks its row budget.
 These limits do not bound the whole process's memory use or runtime.
 
-Queries reuse at most eight entries per document, including indexes for simple
-descendant attribute equality. Tree edits invalidate the cache. Each call
-returns a separate NodeSet retaining the original node identities.
+For XML without namespaces, the Rattle library converts the validated DOM
+into [preorder records](native/src/arena.rt) in an immutable Ruby byte string.
+Each record includes its parent and the offset following its subtree. A
+[wrapper cache](lib/rattle_nokogiri/arena.rb) gives each accessed node one
+Ruby identity. Namespace declarations and qualified names use eager construction.
+
+Simple whole-document descendant searches for an element name or wildcard,
+optionally with one attribute presence, equality or CSS class test, scan the
+records directly. Only matches and their ancestors need wrappers. Other
+queries walk the tree. The first structural, name or attribute edit expands
+the remaining tree, drops the byte string and invalidates cached results.
+This shifts some cost to writes. Each document caches up to eight selections
+or indexes and returns independent NodeSets.
 
 ## Evidence
 
 - [Verification](verify.sh) checks Rattle test verdicts against the exact harnesses, builds the native bridge theorem and loads the optimized shared object.
-- [AnTT specifications](axis/specs/Lib.antt) cover child and descendant selection and the output length. The [HTML scanner](html/src/lib.rt) proves its quote-aware tag boundary and byte bound. The [pinned XML core](vendor/rattle-xml) has separate contracts and proofs.
-- [Six mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards.
+- [AnTT specifications](axis/specs/Lib.antt) cover child and descendant selection and the output length. The [HTML scanner](html/src/lib.rt) proves its quote-aware tag boundary, first closing-tag candidate offset and ASCII name folding, with bounds or length contracts. The [pinned XML core](vendor/rattle-xml) has separate contracts and proofs.
+- [Eight mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards.
 - [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
 - Coverage gates apply to Ruby adapter code under `lib/` at 95% line and 80% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
 
 The functional proofs cover specific Rattle kernels. The native bridge uses the
-Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle, Ruby
-tree construction, selector parsing, HTML recovery and sanitization policy lie
-outside those proofs. There is no end-to-end correctness or security claim.
+Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,
+record packing and direct scans, Ruby tree construction, selector parsing,
+HTML recovery and sanitization policy lie outside those proofs. There is no end-to-end correctness or security claim.
 
+Verification also gates the time and Ruby allocations of eight workloads, then
+runs a separate Linux process to check RSS growth, peak RSS and retained objects.
 Run `ruby bench/compare.rb` after the build. See [measurements and methodology](bench/README.md).
 
 ## License
