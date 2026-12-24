@@ -165,3 +165,20 @@ raise unless Native.ns_find(entry, query, 8, true) == [7]
   end
 end
 puts "all partial qualified index entries rejected"
+
+# The row contains both a multi-byte character and an empty last field.
+mixed = Native.tape("<r>skip<a>茶<b><![CDATA[B]]></b><!--x--></a><c/></r>", document: true)
+finish, child = mixed.unpack("VV", offset: 6)
+range = [child, finish].pack("V*")
+expected = [["茶B", ""]]
+size = "茶B".bytesize + 3 # two field separators and a row terminator
+raise unless Native.text_rows(mixed, range, size) == expected
+size.times do |capacity|
+  begin
+    Native.text_rows(mixed, range, capacity)
+    raise "accepted short batch output #{capacity}"
+  rescue ArgumentError
+  end
+end
+raise unless Native.texts(mixed, range, "skip茶B".bytesize) == "skip茶B"
+puts "exact fit and every shorter batch capacity"
