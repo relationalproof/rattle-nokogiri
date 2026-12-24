@@ -3,7 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
-from Rattle.records.specs use empty_walk, advance, initial, emit, miss, begin, visited
+from Rattle.records.specs use empty_walk, advance, initial, emit, miss, begin, visited, empty_siblings, sibling
 from Rattle.records.specs use leaf, opened, closed, pair, matches
 from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌
 from RattleGenerated.Prelude use inl, inr
@@ -70,3 +70,14 @@ walk_text-loop-cursor-preserved known =
       known.group_step-copy.result.0 known.group_step-copy.result.1 _
       known.loop-cursor.invariant.7 (grind (auto)) (grind (auto)) (grind (auto)) (grind (auto))
       known.group_step-copy.ensures.value copied.0)
+
+pub siblings-loop-cursor-init {𝓁} : needs.siblings-loop-cursor-init-goal {𝓁}
+siblings-loop-cursor-init known = (grind, grind, grind, empty_siblings)
+
+pub siblings-loop-cursor-preserved {𝓁} : needs.siblings-loop-cursor-preserved-goal {𝓁}
+siblings-loop-cursor-preserved known =
+  let emitted = rw known.in_ok-written.is at known.sibling_output-written.ensures.value in
+  (grind (auto), grind, grind (auto),
+    sibling _ _ known.element-record.value known.end.result _ _ _ _
+      known.loop-cursor.invariant.3 (grind (auto)) (grind (auto)) (grind (auto))
+      (grind (auto)) emitted.0)

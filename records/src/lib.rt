@@ -362,3 +362,47 @@ fn output_step(out: &mut [u8], at: usize, raw: &[u8], cursor: usize,
     if close { written = emit_bytes(out, written, b"\0")?; }
     Some(written)
 }
+
+#[total]
+fn sibling_output(out: &mut [u8], at: usize, kind: u8, cursor: usize, child: usize, end: usize) -> Option<usize>
+    ensures {
+        elim result [ None ↦ ⊤ | Some n ↦
+          ((out.new, n) ≡ specs.sibling_output out.old at kind cursor child end) × (n ≤ length out.old) ]
+    }
+{
+    if at > out.len() { return None; }
+    if kind != 1 { return Some(at); }
+    if cursor >= 1048576 || child >= 1048576 || end >= 1048576 { return None; }
+    let packed = cursor + child * 1048576 + end * 1099511627776;
+    emit_bytes(out, at, &packed.to_le_bytes())
+}
+
+/// Walk direct children, jumping across the entire subtree of each element.
+#[total]
+pub fn siblings(bytes: &[u8], start: usize, limit: usize, out: &mut [u8]) -> Option<usize>
+    ensures {
+        elim result [ None ↦ ⊤ | Some n ↦
+          (n ≤ length out.old) × specs.Siblings bytes.now start limit out.old limit n out.new ]
+    }
+{
+    if start == 0 || start > limit || limit > bytes.len() || limit >= 1048576 { return None; }
+    let mut cursor = start;
+    let mut written = 0;
+    while cursor < limit {
+        let record = bytes.split_at(cursor).1;
+        if record.len() < 9 { return None; }
+        let kind = record[0];
+        let end = u32::from_le_bytes([record[5], record[6], record[7], record[8]]) as usize;
+        let child = if kind == 1 {
+            if record.len() < 13 { return None; }
+            u32::from_le_bytes([record[9], record[10], record[11], record[12]]) as usize
+        } else {
+            if kind != 3 && kind != 4 && kind != 8 { return None; }
+            end
+        };
+        if !text_step(cursor, child, end, limit, kind == 1) { return None; }
+        written = sibling_output(out, written, kind, cursor, child, end)?;
+        cursor = end;
+    }
+    Some(written)
+}

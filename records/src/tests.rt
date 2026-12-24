@@ -131,3 +131,17 @@ fn bounded_text_output() {
     assert_eq!(super::walk_text(tape, 1, 12, false, &mut []), None);
     assert_eq!(super::walk_text(tape, 12, 12, true, &mut []), Some((12, 0, 0)));
 }
+
+#[test]
+fn sibling_ranges() {
+    // One text record followed by an empty element at offset 12.
+    let tape = b"\0\x03\0\0\0\0\x0c\0\0\0x\0\x01\0\0\0\0\x1c\0\0\0\x1c\0\0\0a\0\0";
+    let mut out = [7; 9];
+    assert_eq!(super::siblings(tape, 1, 28, &mut out), Some(8));
+    assert_eq!(out, [12, 0, 192, 1, 0, 28, 0, 0, 7]);
+    assert_eq!(super::siblings(tape, 1, 28, &mut [0; 7]), None);
+    assert_eq!(super::siblings(tape, 1, 27, &mut out), None);
+    assert_eq!(super::siblings(tape, 1, 12, &mut []), Some(0));
+    assert_eq!(super::siblings(tape, 12, 12, &mut []), Some(0));
+    assert_eq!(super::siblings(tape, 0, 28, &mut out), None);
+}

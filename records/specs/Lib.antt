@@ -1,5 +1,5 @@
 from native.List use get_elem?
-from RattleGenerated.Prelude use take, ◌≡◌, ◌≢◌, ◌-◌
+from RattleGenerated.Prelude use take, ◌≡◌, ◌≢◌, ◌-◌, ◌*◌
 from RattleGenerated.Prelude use ◌<◌, ◌≤◌
 from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.core.specs.Traits.Cmp use list_eq
@@ -173,3 +173,22 @@ pub data TextWalk (bytes : List ℕ) (start limit : ℕ) (rows : Bool) (initial 
     (copy, close, carry) ≡ group_step rows active kind end next →
     (after, n) ≡ output_step before at (drop cursor bytes) cursor end copy close →
     TextWalk bytes start limit rows initial next carry n after
+
+abbrev pub packed : ℕ → ℕ → ℕ → List ℕ
+packed cursor child end = little_endian 8 (cursor + child * 1048576 + end * 1099511627776)
+
+abbrev pub sibling_output : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → (List ℕ × ℕ)
+sibling_output before at kind cursor child end =
+  cond (eqb kind 1) (write before at (packed cursor child end), at + 8) (before, at)
+
+pub data Siblings (bytes : List ℕ) (start limit : ℕ) (original : List ℕ) :
+    ℕ → ℕ → List ℕ → Type 0 where
+  empty_siblings : Siblings bytes start limit original start 0 original
+  sibling : (cursor at kind end child n : ℕ) (before after : List ℕ) →
+    Siblings bytes start limit original cursor at before →
+    kind ≡ byte_at (drop cursor bytes) 0 →
+    end ≡ word_at (drop cursor bytes) 5 →
+    child ≡ cond (eqb kind 1) (word_at (drop cursor bytes) 9) end →
+    text_step cursor child end limit (eqb kind 1) ≡ true →
+    (after, n) ≡ sibling_output before at kind cursor child end →
+    Siblings bytes start limit original end n after
