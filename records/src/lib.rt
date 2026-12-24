@@ -142,6 +142,7 @@ fn field(input: &[u8]) -> Option<(&[u8], &[u8])>
         (specs.delimiter 0 input.now ≡ Some (length p.0.now)) ×
         (length p.1.now + length p.0.now + 1 ≡ length input.now) ]
     }
+    ensures exact { elim result [ None ↦ ⊤ | Some p ↦ specs.Field input.now p.0.now p.1.now ] }
 {
     let n = field_len(input)?;
     Some((input.split_at(n).0, input.split_at(n + 1).1))
@@ -151,6 +152,9 @@ fn field(input: &[u8]) -> Option<(&[u8], &[u8])>
 fn step(input: &[u8], name: &[u8], attr: &[u8], expected: &[u8], mode: u8) -> Option<(usize, bool)>
     ensures {
         elim result [ None ↦ ⊤ | Some p ↦ (0 < p.0) × (p.0 ≤ length input.now) ]
+    }
+    ensures decision {
+        elim result [ None ↦ ⊤ | Some p ↦ specs.Step input.now name.now attr.now expected.now mode p.0 p.1 ]
     }
 {
     if input.len() == 0 { return None; }

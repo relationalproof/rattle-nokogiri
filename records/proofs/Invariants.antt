@@ -25,7 +25,8 @@ contains_word = record {
 
 abbrev pub step {𝓁} : step-given {𝓁, _}
 step = record {
-  fields = λ now. length now.rest.now ≤ length now.input.now;
+  fields = λ now. (length now.rest.now ≤ length now.input.now) ×
+    specs.Prefix now.input.now now.name.now now.attr.now now.expected.now now.mode now.rest.now now.eligible now.hit;
   fields-measure = λ now. length now.rest;
 }
 

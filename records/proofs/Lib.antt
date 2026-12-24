@@ -4,6 +4,8 @@ from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
 from Rattle.records.specs use initial, emit, miss
+from Rattle.records.specs use leaf, opened, closed, pair, matches
+from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌
 from RattleGenerated.Prelude use inl, inr
 use Rattle.records.crate.needs as needs
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
@@ -20,3 +22,32 @@ scan-loop-cursor-preserved known =
     | inr way ↦ rw way.hits-is
         (miss _ _ _ known.loop-cursor.invariant.1 (grind))
   ])
+
+pub step-returns-then-kind-ne1-clause-decision {𝓁} : needs.step-returns-then-kind-ne1-clause-decision-goal {𝓁}
+step-returns-then-kind-ne1-clause-decision known =
+  let field = rw (known.in_ok-tag.is, known.split_at.ensures.rest, known.header_width-width.ensures.value)
+    at known.field-tag.ensures.exact in
+  rw (known.len-then-kind-ne1.ensures.value, known.len-then-kind-ne1-2.ensures.value)
+    (leaf _ _ _ known.element-input.is known.if-kind-ne1.is field)
+
+pub step-fields-init {𝓁} : needs.step-fields-init-goal {𝓁}
+step-fields-init known =
+  let field = rw (known.in_ok-tag.is, known.split_at.ensures.rest, known.header_width-width.ensures.value, known.if-kind-ne1.is)
+    at known.field-tag.ensures.exact in
+  (grind (auto), rw (known.candidate-eligible.ensures.value, known.hit.is)
+    (opened _ _ (grind) field))
+
+pub step-returns-then-len-eq0-2-clause-decision {𝓁} : needs.step-returns-then-len-eq0-2-clause-decision-goal {𝓁}
+step-returns-then-len-eq0-2-clause-decision known =
+  let field = rw known.in_ok-key.is at known.field-key.ensures.exact in
+  let test : known.after-if-eligible.value ≡ (known.candidate-eligible.result && known.fields.hit) = grind in
+  rw (known.len-then-len-eq0.ensures.value, known.len-then-len-eq0-2.ensures.value, test)
+    (closed _ _ _ _ _ known.fields.invariant.1 field (grind))
+
+pub step-fields-preserved {𝓁} : needs.step-fields-preserved-goal {𝓁}
+step-fields-preserved known =
+  let key = rw known.in_ok-key.is at known.field-key.ensures.exact in
+  let value = rw known.in_ok-value.is at known.field-value.ensures.exact in
+  let test : known.after-if-eligible-2.hit ≡ (known.fields.hit || (known.candidate-eligible.result &&
+    matches known.args.mode known.in_ok-key.field-0.0.now known.args.attr.now known.in_ok-value.field-0.0.now known.args.expected.now)) = grind (auto) in
+  (grind (auto), rw test (pair _ _ _ _ _ _ _ known.fields.invariant.1 key (grind) value))

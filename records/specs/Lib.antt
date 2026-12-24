@@ -1,3 +1,5 @@
+from native.List use get_elem?
+from RattleGenerated.Prelude use take, ◌≡◌, ◌≢◌, ◌-◌
 from RattleGenerated.Prelude use ◌<◌, ◌≤◌
 from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.core.specs.Traits.Cmp use list_eq
@@ -60,3 +62,29 @@ pub data Ordered : List ℕ → ℕ → Type 0 where
   initial : Ordered [] 1
   miss : (xs : List ℕ) (i j : ℕ) → Ordered xs i → i < j → Ordered xs j
   emit : (xs : List ℕ) (i j : ℕ) → Ordered xs i → i < j → Ordered (xs ++ [ i ]) j
+
+-- The first NUL fixes both slices uniquely.
+abbrev pub Field : List ℕ → List ℕ → List ℕ → Type 0
+Field input value rest = (delimiter 0 input ≡ Some (length value)) ×
+  (value ≡ take (length value) input) × (rest ≡ drop (length value + 1) input)
+
+-- Exactly the attribute pairs consumed since this element's name.
+pub data Prefix (input name attr expected : List ℕ) (mode : ℕ) :
+    List ℕ → Bool → Bool → Type 0 where
+  opened : (tag tail : List ℕ) → get_elem? input 0 ≡ Some 1 →
+    Field (drop (width 1) input) tag tail →
+    Prefix input name attr expected mode tail (candidate tag name) (eqb mode 0)
+  pair : (rest key more value next : List ℕ) (eligible hit : Bool) →
+    Prefix input name attr expected mode rest eligible hit →
+    Field rest key more → length key ≢ 0 → Field more value next →
+    Prefix input name attr expected mode next eligible
+      (hit || (eligible && matches mode key attr value expected))
+
+pub data Step (input name attr expected : List ℕ) (mode : ℕ) : ℕ → Bool → Type 0 where
+  leaf : (kind : ℕ) (payload tail : List ℕ) → get_elem? input 0 ≡ Some kind →
+    kind ≢ 1 → Field (drop (width kind) input) payload tail →
+    Step input name attr expected mode (length input - length tail) false
+  closed : (rest key more : List ℕ) (eligible hit : Bool) →
+    Prefix input name attr expected mode rest eligible hit →
+    Field rest key more → length key ≡ 0 →
+    Step input name attr expected mode (length input - length more) (eligible && hit)
