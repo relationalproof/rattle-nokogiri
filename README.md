@@ -52,7 +52,7 @@ This repository targets CRuby directly. It requires no RattleRuby VM changes.
 | Area | Implemented here | Current limits |
 | --- | --- | --- |
 | HTML4 | Documents, fragments, implied wrappers, common void tags, quoted and unquoted attributes, entities, comments, textarea, script and style text, simple optional end tags, UTF-8 HTML output | Partial recovery and formatting. No HTML5, foreign-content parsing or context fragments. Unterminated script and style content is rejected. |
-| Rails | Real Loofah HTML4 fragments, Rails full and safe-list scrubbers, custom tag and attribute lists in fixtures | No production sanitizer guarantee. A [minimal Rails app](tests/rails_app.rb) exercises routing, controllers, ERB and HTML4 helpers without a database or network listener. |
+| Rails | Real Loofah HTML4 fragments, Rails full and safe-list scrubbers, custom tag and attribute lists in fixtures | No production sanitizer guarantee. A [minimal Rails app](tests/rails_app.rb) exercises routing, controllers, ERB, custom scrubbers and HTML4 helpers without a database or network listener. |
 | XML | [RattleXML](https://github.com/relationalproof/rattle-xml) DOM, elements, text, comments, CDATA, attributes, namespace declarations and prefix shadowing | No DTD, processing instructions, XML output, general recovery, transcoding or cross-document moves. Reader buffers all events and rejects namespaces. |
 | Queries | CSS and XPath element paths, children and descendants, union within a common scope, attribute tests, class and ID, selected string and sibling predicates, numeric positions and last(), prefix bindings | ASCII query names and a subset of XPath functions. No variables, user handlers or arbitrary XPath expressions. |
 
@@ -71,6 +71,7 @@ element name and attributes. Reading a single attribute compares keys in
 place and decodes only the requested value. A
 [wrapper cache](lib/rattle_nokogiri/arena.rb) gives each accessed node one
 Ruby identity. Reading element children skips text and comment wrappers.
+For child ranges of at least 16 KiB ending below 1 MiB, the native sibling walker packs the record, first child and subtree end into three 20-bit offsets. Smaller ranges and larger offsets use full-width Ruby reads. Character payloads share a lazy UTF-8 view while header reads use binary offsets.
 For namespaced XML, Rattle resolves names before returning the document.
 Ruby creates top-level wrappers immediately and materializes descendants
 on demand. A four-byte offset per row maps index hits to records. Reading
@@ -149,7 +150,7 @@ eight selections or indexes and returns independent NodeSets.
 The functional proofs cover specific Rattle kernels. The native bridge uses the
 Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,
 header placement, root-scope classification, ordinal table construction,
-sample selection and value exchange, the child-path stack, correspondence between
+candidate enumeration and the value exchange loop, sibling packing, the child-path stack, correspondence between
 all emitted bytes and XML text semantics, ordering edited offsets, packing
 results for Ruby, Ruby object identity, cache invalidation, selector parsing,
 HTML recovery and sanitization policy lie outside those proofs. There is no end-to-end correctness or security claim.
