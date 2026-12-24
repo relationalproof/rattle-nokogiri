@@ -114,3 +114,8 @@ puts snapshot.map.class
 puts snapshot.map { |node| snapshot << tree.root; node.name }.inspect
 puts snapshot.map(&:name).inspect
 puts tree.root.element_children.map(&:name).inspect
+
+entry = Nokogiri.XML("<entry first='文字' empty='' last='A&amp;B'/>").root
+puts entry.attribute_nodes.map { |a| [a.name, a.value, a.value.encoding.name] }.inspect
+entry["first"].clear
+puts [entry["first"], entry["last"]].inspect

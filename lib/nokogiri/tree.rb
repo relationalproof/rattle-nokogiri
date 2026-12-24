@@ -29,7 +29,7 @@ module Nokogiri
       end
 
       def node_name
-        @node_name ? @node_name.dup : @storage&.name(@record)
+        @node_name ? @node_name.dup : @storage&.field(@record)
       end
 
       def node_name=(name)

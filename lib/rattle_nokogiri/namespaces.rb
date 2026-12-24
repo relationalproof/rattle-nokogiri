@@ -22,7 +22,7 @@ module Nokogiri
       # RattleXML validates the complete scope stack before we see this
       # element. Retain declaration identity, including prefix shadowing.
       def resolve_record(inherited)
-        qualified = @node_name = @storage.name(@record)
+        qualified = @node_name = @storage.field(@record)
         @attrs = @storage.attributes(@record)
         @attrs.delete_if do |key, value|
           next false unless key == "xmlns" || key.start_with?("xmlns:")

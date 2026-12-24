@@ -144,8 +144,8 @@ module RattleNokogiri
       Native.attribute_text(@bytes, ranges.pack("V*"), key, capacity)
     end
 
-    def name(record)
-      string(record, @bytes.index("\0", record))
+    def field(record)
+      @bytes.unpack1("Z*", offset: record).force_encoding(Encoding::UTF_8)
     end
 
     # Compare one key at a time, without retaining a hash or decoding
@@ -170,10 +170,11 @@ module RattleNokogiri
       attrs = {}
       cursor = @bytes.index("\0", record) + 1
       until @bytes.getbyte(cursor) == 0
-        mid = @bytes.index("\0", cursor)
-        last = @bytes.index("\0", mid + 1)
-        attrs[string(cursor, mid)] = string(mid + 1, last)
-        cursor = last + 1
+        key = field(cursor).freeze
+        cursor += key.bytesize + 1
+        value = field(cursor)
+        attrs[key] = value
+        cursor += value.bytesize + 1
       end
       attrs
     end
