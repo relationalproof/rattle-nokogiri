@@ -41,30 +41,29 @@ module Nokogiri
     end
 
     class Node
-      EVENT_PREFIX = {1 => "\1", 3 => "\3", 4 => "\4", 8 => "\10"}.freeze
-      private_constant :EVENT_PREFIX
-
+      # Skip end events and empty attribute sentinels without allocating
+      # a separate Ruby string for each delimiter in a scrubber tree.
       private def unpack_html(tape)
         parent = self
-        fields = tape.split("\0", -1)
         i = 0
-        while i < fields.length - 1
-          field = fields[i]
-          i += 1
-          kind = field.getbyte(0)
+        while i < tape.bytesize
+          kind = tape.getbyte(i)
           if kind == 15
             parent = parent.parent
+            i += 2
             next
           end
-          # split owns each field. Strip the event code in place.
-          value = field
-          value.delete_prefix!(EVENT_PREFIX.fetch(kind))
+          value = tape.unpack1("Z*", offset: i + 1).force_encoding(Encoding::UTF_8)
+          i += value.bytesize + 2
           case kind
           when 1
-            attrs = fields[i].empty? ? nil : {}
-            until (name = fields[i]).empty?
-              attrs[name] ||= RattleNokogiri::HTML.decode(fields[i + 1])
-              i += 2
+            attrs = nil
+            until tape.getbyte(i) == 0
+              name = tape.unpack1("Z*", offset: i).force_encoding(Encoding::UTF_8)
+              i += name.bytesize + 1
+              raw = tape.unpack1("Z*", offset: i).force_encoding(Encoding::UTF_8)
+              i += raw.bytesize + 1
+              (attrs ||= {})[name.freeze] ||= RattleNokogiri::HTML.decode(raw)
             end
             i += 1
             parent = parent.send(:append_parsed, Element.allocate, value, 1, nil, attrs)
