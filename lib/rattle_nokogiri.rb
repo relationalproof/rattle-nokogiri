@@ -23,6 +23,16 @@ require_relative "rattle_nokogiri/html"
 # Preserve the gem's ordering and decorators for mixed or edited sets.
 module RattleNokogiri
   module BatchText
+    # Like the gem, capture length once so appended nodes wait until the
+    # next pass. The backing array can detach during the block.
+    def each
+      return enum_for(:each) unless block_given?
+      return super if document.instance_variable_get(:@decorators)
+      members = @members
+      members&.length&.times { |i| yield members[i] }
+      self
+    end
+
     def inner_text
       if @members && @members.length > 1 && (arena = document.send(:arena)) &&
           !document.instance_variable_get(:@decorators)

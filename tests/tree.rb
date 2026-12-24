@@ -96,3 +96,11 @@ empty << items.last
 puts empty.length
 puts items.first.children.length
 puts items[1].children.length
+
+tree = Nokogiri.XML("<r><a/><b/><c/></r>")
+set = tree.root.element_children
+seen = []
+enum = set.each
+puts enum.class
+puts enum.each { |n| seen << n.name; set << tree.root }.equal?(set)
+puts [seen, set.map(&:name)].inspect
