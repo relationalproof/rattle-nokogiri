@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 module Nokogiri
   module XML
     class Node
@@ -10,7 +11,7 @@ module Nokogiri
       # RattleXML validates the complete scope stack before we see this
       # element. Retain declaration identity, including prefix shadowing.
       def bind_namespaces(qualified, inherited)
-        @attrs.delete_if do |key, value|
+        @attrs&.delete_if do |key, value|
           next false unless key == "xmlns" || key.start_with?("xmlns:")
           prefix = key == "xmlns" ? nil : key.delete_prefix("xmlns:")
           (@definitions ||= {})[prefix] = Namespace.new(document, prefix, value)
@@ -24,14 +25,9 @@ module Nokogiri
           ns = scope[nil]
         end
         @namespace = ns unless ns&.href == ""
-        @attrs.each_key do |key|
-          next unless key.include?(":")
-          pfx, _, local = key.partition(":")
-          attr = attribute(key)
-          attr.instance_variable_set(:@node_name, local)
-          attr.instance_variable_set(:@qualified_key, key)
-          attr.instance_variable_set(:@namespace, scope.fetch(pfx))
-        end
+        # Retain the original scope even if the element is moved before
+        # the first attribute read. Declarations are already validated.
+        @attribute_scope = scope if @attrs
         scope
       end
     end

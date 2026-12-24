@@ -61,7 +61,7 @@ module Nokogiri
           value.delete_prefix!(EVENT_PREFIX.fetch(kind))
           case kind
           when 1
-            attrs = (namespaces || !fields[i].empty?) ? {} : nil
+            attrs = fields[i].empty? ? nil : {}
             until (name = fields[i]).empty?
               attrs[name] ||= html ? RattleNokogiri::HTML.decode(fields[i + 1]) : fields[i + 1]
               i += 2

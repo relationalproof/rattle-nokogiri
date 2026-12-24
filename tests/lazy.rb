@@ -155,3 +155,16 @@ raise unless overlay.at_xpath("//a[@id='5']").equal?(a)
 raise unless overlay.xpath("//a[@id='6']").empty?
 raise unless overlay.xpath("//a").to_a == [a, b, c]
 puts "direct queries merge changed records before excluding detached subtrees"
+
+doc = Nokogiri.XML("<r xmlns:p='urn:p'><a p:id='42' p:key='v'/></r>")
+item = doc.root.element_children.first
+attrs = item.instance_variable_get(:@attrs)
+raise unless attrs.values.all?(String) && item["p:id"] == "42"
+key = +"p:id"
+id = item.attribute(key)
+key.clear
+raise unless attrs["p:key"].is_a?(String) && id.namespace.equal?(doc.root.namespace_definitions.first)
+raise unless item.attribute_with_ns("id", "urn:p").equal?(id)
+id.unlink
+raise if item.key?("p:id")
+puts "qualified attributes materialize individually with stable namespace and key"
