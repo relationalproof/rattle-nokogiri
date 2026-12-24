@@ -33,6 +33,13 @@ module RattleNokogiri
       self
     end
 
+    # A frozen snapshot cannot grow while Array#map is yielding. Push
+    # detaches the receiver, preserving the gem's initial iteration length.
+    def map(&block)
+      return super unless block && @members&.frozen? && !@document.instance_variable_get(:@decorators)
+      @members.map(&block)
+    end
+
     # Adapter extension equivalent to map { |n| n.element_children.map(&:text) }.
     def element_text_rows
       if @members && (arena = document.send(:arena)) && !document.instance_variable_get(:@decorators)

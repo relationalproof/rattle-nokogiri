@@ -108,3 +108,9 @@ puts [seen, set.map(&:name)].inspect
 note = Nokogiri::XML::Comment.new(tree, "茶")
 tree.root.add_child(note)
 puts [note.comment?, note.content, note.parent.equal?(tree.root)].inspect
+
+snapshot = tree.root.element_children
+puts snapshot.map.class
+puts snapshot.map { |node| snapshot << tree.root; node.name }.inspect
+puts snapshot.map(&:name).inspect
+puts tree.root.element_children.map(&:name).inspect
