@@ -14,7 +14,9 @@ module RattleNokogiri
       @scope = scope
       @document = doc
       @bytes = bytes
-      @nodes = {0 => doc}
+      # Offsets are bounded by the tape size and always immediate Integers.
+      @nodes = {}.compare_by_identity
+      @nodes[0] = doc
     end
 
     attr_reader :shared_scope, :shared_namespace

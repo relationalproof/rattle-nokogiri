@@ -460,3 +460,15 @@ raise unless attr.equal?(a.attribute_with_ns("k", nil)) && a.attribute_nodes.fir
 raise unless b.attribute_with_ns("k", nil).value == "B" && b["k"] == "B"
 raise if Nokogiri.XML("<r>text</r>").root.children.first.attribute_with_ns("k", nil)
 puts "plain single hits retain identity through enumeration and reads"
+
+source = "<rss><channel>" + ("<item><title>字</title><id>1</id></item>" * 500) + "</channel></rss>"
+doc = Nokogiri.XML(source)
+items = doc.xpath("/rss/channel/item")
+last_title = items.last.element_children.first
+raise unless items.length == 500 && wrappers(doc) == 504
+raise unless doc.xpath("//title").last.equal?(last_title)
+raise unless items.last.children.first.equal?(last_title)
+last_title.content = "edited"
+raise unless items.last.element_children.map(&:text) == ["edited", "1"]
+raise unless items.first.element_children.map(&:text) == ["字", "1"]
+puts "packed path, direct scan and lazy children share wrappers across edits"
