@@ -333,3 +333,13 @@ id.unlink
 raise if g.attribute_with_ns("id", "urn:b")
 raise unless g.attribute_nodes.map(&:value) == ["7"]
 puts "direct namespace hits retain the lexical key through assignment and removal"
+
+doc = Nokogiri.XML("<r><a>hi</a></r>")
+[doc.root, doc.root.children.first.children.first, doc.create_element("fresh")].each do |node|
+  raise unless node.line == 0 && !node.instance_variable_defined?(:@line)
+  node.line = 42
+  raise unless node.line == 42
+  node.line = nil
+  raise unless node.line.nil?
+end
+puts "default line numbers consume no instance slot and explicit assignments take precedence"

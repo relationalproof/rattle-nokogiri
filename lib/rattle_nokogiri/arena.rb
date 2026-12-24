@@ -275,7 +275,6 @@ module Nokogiri
         @parent = parent
         @document = document
         @node_type = ELEMENT_NODE
-        @line = 0
         @storage = arena
         @record = record
         @start = start

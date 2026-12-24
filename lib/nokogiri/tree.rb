@@ -15,7 +15,11 @@ module Nokogiri
 
     class Node
       attr_reader :document, :parent, :node_type, :namespace
-      attr_accessor :line
+      attr_writer :line
+
+      def line
+        defined?(@line) ? @line : 0
+      end
 
       # The gem's Node#initialize intentionally leaves storage to the
       # extension. Prepare it before calling the original initializer.
@@ -146,7 +150,6 @@ module Nokogiri
         @node_name = name && name.dup
         @document = document
         @node_type = type
-        @line = 0
         @nodes = []
         @attrs = {}
         document.decorate(self) unless equal?(document)
@@ -188,7 +191,6 @@ module Nokogiri
         @document = parent.document
         @node_name = name
         @node_type = type
-        @line = 0
         @nodes = [] if type == ELEMENT_NODE
         @attrs = attrs
         @value = value
