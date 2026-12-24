@@ -31,8 +31,15 @@ def check(pkg, crate, mutations):
                 raise SystemExit(f"mutation site changed: {before}")
             path.write_text(original.replace(before, after))
             result = build()
-            if (not result.returncode or f"error: `{function}` has goals" not in result.stdout
-                    or f"goal {goal}" not in result.stdout):
+            if goal == "emit":
+                # A hand-written proof fails at the Ordered constructor itself.
+                rejected = ("error: this `emit` lands at index" in result.stdout
+                            and "expected type `Ordered" in result.stdout
+                            and "proofs/Lib.antt:" in result.stdout)
+            else:
+                rejected = (f"error: `{function}` has goals" in result.stdout
+                            and f"goal {goal}" in result.stdout)
+            if not result.returncode or not rejected:
                 raise SystemExit(f"unexpected mutation result for {after}\n{result.stdout}")
             print(f"PASS proof rejected {crate}: {before} -> {after}", flush=True)
 
@@ -56,5 +63,7 @@ check("records", "records", [
     ("if byte == 0", "if byte == 1", "field_len"),
     ('name == b"*"', 'name == b"?"', "candidate", "returns"),
     ("mode == 2", "mode == 4", "matches_field", "returns"),
+    ("input.len() - more.len()", "0", "step", "returns"),
+    ("hits.push(cursor)", "hits.push(0)", "scan", "emit"),
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])

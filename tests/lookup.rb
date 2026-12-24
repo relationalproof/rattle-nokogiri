@@ -21,3 +21,17 @@ before.zip(after).each do |left, right|
   left.each_with_index { |node, i| raise "identity changed" unless node.equal?(right[i]) }
   puts right.map { |n| n["id"] }.inspect
 end
+
+# Preserve order across repeated values, deep ancestors and mixed node kinds.
+rng = Random.new(2718)
+64.times do
+  rows = Array.new(24) do |index|
+    name = %w[a b].sample(random: rng)
+    flag = rng.rand(2).zero? ? " flag=''" : ""
+    klass = ["one", "two one", "ones", "one two"].sample(random: rng)
+    "<#{name} id='#{index}' class='#{klass}'#{flag}>t<!--x--><![CDATA[c]]></#{name}>"
+  end
+  node = Nokogiri.XML("<r>" + rows.each_slice(4).map { |group| "<g>#{group.join}</g>" }.join + "</r>")
+  results = [node.xpath("//*[@flag]"), node.xpath("//a[@flag='']"), node.css(".one"), node.xpath("//b")]
+  puts results.map { |set| set.map { |entry| entry["id"] } }.inspect
+end

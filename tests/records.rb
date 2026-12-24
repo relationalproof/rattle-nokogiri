@@ -70,3 +70,15 @@ queries = [["*", "", "", 0], ["b", "", "", 0], ["*", "id", "", 1],
   end
 end
 puts "128 DOM layouts and #{128 * queries.length} direct offset queries"
+
+# Truncate one element at every byte inside its header, name and attributes.
+# A sentinel alone represents an empty stream and is not a partial record.
+one = Native.tape("<el id='文' alt=''/>", document: true)
+(2...one.bytesize).each do |size|
+  begin
+    Native.find(one.byteslice(0, size), "*", "", "", 0)
+    raise "accepted incomplete record at byte #{size}"
+  rescue ArgumentError
+  end
+end
+puts "rejected #{one.bytesize - 2} partial records"
