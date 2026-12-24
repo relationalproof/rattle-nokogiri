@@ -93,9 +93,9 @@ module RattleNokogiri
       while start < limit
         kind = @bytes.getbyte(start)
         if kind == 1
-          start = word(start + 9)
+          start = @bytes.unpack1("V", offset: start + 9)
         else
-          finish = word(start + 5)
+          finish = @bytes.unpack1("V", offset: start + 5)
           if kind == 3 || kind == 4
             buffer.bytesplice(buffer.bytesize, 0, @bytes, start + 9, finish - start - 10)
           end
@@ -183,6 +183,7 @@ module RattleNokogiri
 
     def cut_inside?(start, limit)
       @sorted_cuts ||= @cuts.keys.sort
+      return false if start > @sorted_cuts.last || limit <= @sorted_cuts.first
       cut = @sorted_cuts.bsearch { |offset| offset >= start }
       cut && cut < limit
     end

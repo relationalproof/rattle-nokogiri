@@ -237,3 +237,14 @@ set = doc.root.element_children
 raise unless set.decorated? && set.size == 2 && set.document.equal?(doc)
 raise unless doc.xpath("//missing").decorated? && doc.xpath("//i").decorated?
 puts "node set decoration runs on the initialized document before snapshot members"
+
+# Text ranges before, between and after deletions can use the record path.
+catalog = Nokogiri.XML("<r>" + Array.new(5) { |i| "<p><v>#{i}</v><k>!</k></p>" }.join + "</r>")
+products = catalog.root.element_children
+products[1].unlink
+products[3].unlink
+raise unless products.map(&:text) == %w[0! 1! 2! 3! 4!]
+raise unless catalog.root.text == "0!2!4!"
+products[2].element_children.first.unlink
+raise unless products[2].text == "!" && catalog.root.text == "0!!4!"
+puts "mixed text ranges before, inside and after multiple cuts"
