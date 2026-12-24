@@ -128,3 +128,17 @@ title = snapshot.delete("title")
 title.node_name.replace("changed")
 snapshot.clear
 puts [node.attributes.keys, node.attributes["title"].equal?(title), node["title"]].inspect
+
+# Scrub overlapping selections only once and keep both source sets intact.
+fragment = Loofah.html4_fragment("<div>" + (0...24).map { |i| "<i>#{i}</i>" }.join + "</div>")
+items = fragment.children.first.children
+left, right = items[8, 12], items[0, 16]
+union = left | right
+union << items[10] << items[22]
+visits = []
+union.scrub!(Loofah::Scrubber.new do |node|
+  visits << node.text if node.element?
+  Loofah::Scrubber::CONTINUE
+end)
+puts [visits, left.size, right.size, union.size, union.first.equal?(items[8])].inspect
+puts [(items[0, 0] | left).map(&:text), (right | right).length].inspect

@@ -450,7 +450,11 @@ module Nokogiri
       end
 
       def |(other)
-        NodeSet.new(document, to_a + other.to_a)
+        # Preserve first occurrence even if decorators customize hash or eql?.
+        seen = {}.compare_by_identity
+        (@members || EMPTY_MEMBERS).each { |node| seen[node] = true }
+        other.to_a.each { |node| seen[node] = true }
+        NodeSet.from_snapshot(document, seen.keys)
       end
 
       def unlink
