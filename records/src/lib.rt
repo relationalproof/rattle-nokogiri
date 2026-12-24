@@ -364,7 +364,7 @@ fn output_step(out: &mut [u8], at: usize, raw: &[u8], cursor: usize,
 }
 
 #[total]
-fn sibling_output(out: &mut [u8], at: usize, kind: u8, cursor: usize, child: usize, end: usize) -> Option<usize>
+pub fn sibling_output(out: &mut [u8], at: usize, kind: u8, cursor: usize, child: usize, end: usize) -> Option<usize>
     ensures {
         elim result [ None ↦ ⊤ | Some n ↦
           ((out.new, n) ≡ specs.sibling_output out.old at kind cursor child end) × (n ≤ length out.old) ]

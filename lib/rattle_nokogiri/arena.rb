@@ -58,7 +58,19 @@ module RattleNokogiri
     def path(steps)
       names = steps.map { |_, name, _| name }
       return [] unless names.all? { |name| name.is_a?(String) }
-      Native.path_find(@bytes, names.join("\0")).map! { |offset| node(offset) }
+      path = names.join("\0")
+      unless @bytes.bytesize.between?(16_384, (1 << 20) - 1)
+        return Native.path_find(@bytes, path).map! { |offset| node(offset) }
+      end
+      # Equal-depth hits with no intervening record share a parent. A gap
+      # can contain an unmatched sibling or the header of another parent.
+      previous = owner = nil
+      Native.path_rows(@bytes, path).map! do |packed|
+        offset = packed & 0xfffff
+        owner = node(word(offset + 1)) unless previous == offset
+        previous = packed >> 40
+        @nodes[offset] ||= element(offset, owner, (packed >> 20) & 0xfffff, previous)
+      end
     end
 
     def children(start, limit, owner, elements_only = false)

@@ -124,6 +124,17 @@ module RattleNokogiri
       output.unpack("V#{size - 1}")
     end
 
+    PATH_ROWS = extern("size_t rn_path_rows(void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :PATH_ROWS
+    private_class_method :rn_path_rows
+
+    def self.path_rows(bytes, path)
+      output = NUL * (8 * [bytes.bytesize / 16, 32_768].min)
+      size = PATH_ROWS.call(bytes, bytes.bytesize, path, path.bytesize, output, output.bytesize)
+      raise ArgumentError, "invalid packed path" unless size.between?(1, output.bytesize / 8 + 1)
+      output.unpack("Q<#{size - 1}")
+    end
+
     INDEX_FIND = extern("size_t rn_indexed_ns(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :INDEX_FIND
     private_class_method :rn_indexed_ns

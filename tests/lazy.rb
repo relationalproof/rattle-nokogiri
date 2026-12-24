@@ -367,3 +367,17 @@ raise unless empty.value.empty?
 empty.value = "new"
 raise unless last["x:href"] == "new" && empty.content == "new"
 puts "single SVG fields stay encoded until read, including detached and overwritten values"
+
+groups = Array.new(5) { |i| "<g id='#{i}'>#{"<item/><item/><!--gap--><skip/><item/>" * 100}</g>" }
+doc = Nokogiri.XML("<r>#{groups.join}</r>")
+known = doc.at_xpath("//item")
+items = doc.xpath("/r/g/item")
+raise unless items.size == 1500 && items.first.equal?(known)
+items.each_with_index do |item, i|
+  raise unless item.parent["id"] == (i / 300).to_s
+end
+raise unless items.last.equal?(doc.root.element_children.last.element_children.last)
+raise unless doc.xpath("/r/g/missing").empty?
+items.first.unlink
+raise unless items.length == 1500 && doc.xpath("/r/g/item").size == 1499
+puts "packed child paths preserve identity across siblings, gaps, parent changes and edits"

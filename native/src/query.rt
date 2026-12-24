@@ -36,7 +36,8 @@ fn word(bytes: &[u8], at: usize) -> Option<usize> {
 
 /// Only descend through matched ancestors. Every jump is checked against
 /// the enclosing subtree and must advance beyond the current header.
-pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8]) -> Option<usize> {
+pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8], packed: bool) -> Option<usize> {
+    if packed && bytes.len() >= 1048576 { return None; }
     if bytes.first() != Some(&0) || bytes.len() > u32::MAX as usize { return None; }
     let mut names = Vec::new();
     for name in path.split(|&byte| byte == 0) {
@@ -64,7 +65,11 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8]) -> Option<usize> {
             let (next, emit, enter) = records::path_step(
                 tag, names[depth - 1], depth, names.len(), cursor, child, end, limit)?;
             if emit {
-                output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
+                if packed {
+                    records::sibling_output(output, count * 8, 1, cursor, child, end)?;
+                } else {
+                    output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
+                }
                 count += 1;
             }
             if enter { limits.push(end); }

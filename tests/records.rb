@@ -259,3 +259,13 @@ raise unless Native.siblings(siblings, first, first).empty?
   end
 end
 puts "direct sibling records exclude nested children and reject invalid bounds"
+
+path = "r\0*"
+hits = Native.path_find(siblings, path)
+raise unless Native.path_rows(siblings, path) == packed && hits == [a, c]
+begin
+  Native.path_rows(siblings.byteslice(0, limit - 1), path)
+  raise "accepted truncated packed path"
+rescue ArgumentError
+end
+puts "packed path rows match direct sibling words and reject truncation"
