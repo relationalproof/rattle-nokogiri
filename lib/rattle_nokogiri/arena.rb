@@ -17,6 +17,8 @@ module RattleNokogiri
       @nodes = {0 => doc}
     end
 
+    attr_reader :shared_scope, :shared_namespace
+
     def resolve_rows(indices, positions)
       indices.map! { |i| node(positions.fetch(i)) }
     end
@@ -269,12 +271,15 @@ module RattleNokogiri
     def element(offset, owner, start, limit)
       child = Nokogiri::XML::Element.allocate
       child.send(:setup_record, owner, @document, self, offset + 13, start, limit)
-      if @scope
+      if @scope && !@shared_scope
         inherited = owner.equal?(@document) ? @scope : owner.instance_variable_get(:@attribute_scope)
-        if @root_scope && !owner.equal?(@document)
-          child.send(:inherit_scope, inherited)
-        else
-          child.send(:resolve_record, inherited)
+        child.send(:resolve_record, inherited)
+        if @root_scope
+          # All descendants are unprefixed and have no local declarations.
+          # The root itself can be prefixed, so use its default binding.
+          @shared_scope = child.instance_variable_get(:@attribute_scope)
+          default = @shared_scope[nil]
+          @shared_namespace = default unless default&.href == ""
         end
       end
       child

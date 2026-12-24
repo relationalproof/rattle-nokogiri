@@ -6,10 +6,10 @@ module Nokogiri
         @attrs ||= @storage.attributes(@record, @start) if @storage
         @attrs&.each do |key, value|
           if value.is_a?(String) || value.is_a?(Integer)
-            if @attribute_scope
+            if (scope = attribute_scope)
               prefix, name = @storage.attribute_parts(key)
               next unless name == local
-              ns = prefix && @attribute_scope.fetch(prefix)
+              ns = prefix && scope.fetch(prefix)
               return wrap_attribute(key, value, name, ns) if ns&.href == uri
             else
               return wrap_attribute(key, value) if key == local && uri.nil?
@@ -23,10 +23,8 @@ module Nokogiri
 
       private
 
-      def inherit_scope(inherited)
-        @attribute_scope = inherited
-        ns = inherited[nil]
-        @namespace = ns unless ns&.href == ""
+      def attribute_scope
+        @attribute_scope || @storage&.shared_scope
       end
 
       # RattleXML validates the complete scope stack before we see this

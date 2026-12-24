@@ -14,7 +14,12 @@ module Nokogiri
     end
 
     class Node
-      attr_reader :document, :parent, :node_type, :namespace
+      attr_reader :document, :parent, :node_type
+
+      def namespace
+        defined?(@namespace) ? @namespace : @storage&.shared_namespace
+      end
+
       attr_writer :line
 
       def line
@@ -104,9 +109,9 @@ module Nokogiri
         @attrs ||= @storage.attributes(@record, @start) if @storage
         value = @attrs && @attrs[name]
         return value unless value.is_a?(String) || value.is_a?(Integer)
-        if @attribute_scope && name.include?(":")
+        if name.include?(":") && (scope = attribute_scope)
           prefix, local = @storage.attribute_parts(name)
-          return wrap_attribute(-name, value, local, @attribute_scope.fetch(prefix))
+          return wrap_attribute(-name, value, local, scope.fetch(prefix))
         end
         wrap_attribute(-name, value)
       end

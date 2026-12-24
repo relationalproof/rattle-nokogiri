@@ -80,3 +80,11 @@ end
   doc = Nokogiri.XML("<r xmlns:p='urn:p'>#{entries.join}</r>")
   puts doc.xpath("//p:*").map { |n| [n.name, n.attribute_with_ns("v", "urn:p").value] }.inspect
 end
+
+doc = Nokogiri.XML("<p:r xmlns:p='urn:p' xmlns='urn:def'><a p:k='one'/><b p:k='two'/></p:r>")
+a, b = doc.root.element_children.to_a
+a.namespace = nil
+puts [doc.root.namespace.href, a.namespace, b.namespace.href, a.attribute_with_ns("k", "urn:p").value,
+      b.attribute_with_ns("k", "urn:p").value].inspect
+b.unlink
+puts [b.namespace.href, b.attribute_with_ns("k", "urn:p").namespace.href, b.parent].inspect
