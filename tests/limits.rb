@@ -72,3 +72,24 @@ raise unless large.root.namespace.href == uri && large.instance_variable_get(:@n
 rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(prefix + "<i z:k='1'/></r>") }
 rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(prefix + "<i/>" * 3_000 + "</r>") }
 puts "oversized qualified index retains validation and DOM limits"
+
+# Each incomplete production must fail before evaluating the path.
+[".item", "//a[@id", "//a[@]", "//a[starts-with(@id)]",
+ "//a[contains(concat(' ',normalize-space(@class),' '),' ')]"].each do |path|
+  rejects(Nokogiri::XML::XPath::SyntaxError) { doc.xpath(path) }
+end
+rejects { Nokogiri::XML("<a/>", encoding: "ISO-8859-1") }
+rejects { RattleNokogiri::Native.exclude([1], "x") }
+rejects { RattleNokogiri::Native.texts("x", [1, 9].pack("V2"), 8) }
+
+html_doc = Nokogiri::HTML4::Document.new
+rejects(NotImplementedError) { Nokogiri::HTML4::DocumentFragment.new(html_doc, "", context: paragraph) }
+opts = Nokogiri::XML::ParseOptions.new(Nokogiri::XML::ParseOptions::DEFAULT_HTML)
+received = nil
+frag = Nokogiri::HTML4::DocumentFragment.new(html_doc, "<b>ok</b>", options: opts) { |options| received = options }
+raise unless received.equal?(opts) && frag.to_html == "<b>ok</b>"
+rejects { frag.children.first.to_html(encoding: "ISO-8859-1") }
+reader = Nokogiri::XML::Reader.new("<a/>")
+raise unless reader.depth.zero? && reader.attribute_hash.empty? && reader.read && !reader.read
+raise unless reader.depth.zero? && reader.attribute_hash.empty?
+puts "incomplete predicates, fragment options, reader boundaries and malformed native ranges"
