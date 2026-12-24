@@ -144,3 +144,8 @@ The script also measures two isolated operations. Compared with `54a95a6`,
 Checking four attribute keys 10,000 times on an existing XML element used
 zero allocations after warmup, down from 30,000. Three keys were present,
 including an empty value and a long UTF-8 string. These results exclude parsing.
+
+The decorated slice edit case appends a new member followed by an existing
+one to each 80-node slice. On CRuby 3.4.13, 1,000 iterations used 8,000
+allocations, down from 88,000 at `24e26cc`. The order and uniqueness checks
+also run against Nokogiri in `tests/rails.rb`.
