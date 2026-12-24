@@ -275,3 +275,12 @@ values.each { |value| value.replace("changed") }
 raise unless fields.map(&:text) == ["茶", "<p>文</p>", ""]
 raise unless fields[1].equal?(feed.at_xpath("//body"))
 puts "RSS text and CDATA reads preserve element identity and return independent values"
+
+block = "<p>茶<!--skip--><b>!</b><![CDATA[&]]></p>"
+large = Nokogiri.XML("<r>start#{block * 256}end</r>")
+expected = "茶!&" * 256
+raise unless large.root.text == "start#{expected}end" && wrappers(large) == 1
+first = large.at_xpath("//b")
+first.unlink
+raise unless large.root.text == "start茶&#{expected.delete_prefix("茶!&")}end"
+puts "large subtree text skips comments and falls back after descendant removal"

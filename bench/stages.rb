@@ -27,3 +27,7 @@ measure("RSS parse") { Nokogiri.XML(feed) }
 measure("RSS parse and select") { Nokogiri.XML(feed).xpath("/rss/channel/item") }
 measure("RSS full") { Workloads.process(:feed, feed) }
 measure("RSS batched") { Workloads.process(:feed_batch, feed) }
+
+mixed = Nokogiri.XML("<r>#{"<p>茶<!--skip--><b>!</b><![CDATA[&]]></p>" * 256}</r>").root
+raise unless mixed.text == "茶!&" * 256
+measure("Mixed subtree text") { mixed.text }

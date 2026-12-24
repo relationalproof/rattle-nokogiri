@@ -87,6 +87,10 @@ module RattleNokogiri
       end
       return unless @document.send(:search_arena).equal?(self)
       return if @document.instance_variable_get(:@decorators) || (@cuts && cut_inside?(start, limit))
+      # Amortize the native call over large mixed subtrees only.
+      if limit - start >= 4096
+        return Native.texts(@bytes, [start, limit].pack("V2"), limit - start)
+      end
       # Read the immutable preorder stream without allocating child
       # wrappers. Descend through elements and skip comments.
       buffer = String.new(encoding: Encoding::BINARY)
