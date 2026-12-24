@@ -42,6 +42,17 @@ module RattleNokogiri
       output.unpack("V#{size - 1}")
     end
 
+    TEXTS = extern("size_t rn_texts(void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :TEXTS
+    private_class_method :rn_texts
+
+    def self.texts(bytes, ranges, capacity)
+      output = NUL * capacity
+      size = TEXTS.call(bytes, bytes.bytesize, ranges, ranges.bytesize, output, capacity)
+      raise ArgumentError, "invalid text ranges" unless size.between?(1, capacity + 1)
+      output.byteslice(0, size - 1).force_encoding(Encoding::UTF_8)
+    end
+
     PATH_FIND = extern("size_t rn_path(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :PATH_FIND
     private_class_method :rn_path

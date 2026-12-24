@@ -57,8 +57,25 @@ module RattleNokogiri
     # Avoid creating a Text wrapper just to read a single text-only child.
     def text(start, limit)
       return +"" if start == limit
-      return unless @bytes.getbyte(start) == 3 && @bytes.unpack1("V", offset: start + 5) == limit
+      kind = @bytes.getbyte(start)
+      return unless (kind == 3 || kind == 4) && @bytes.unpack1("V", offset: start + 5) == limit
       @bytes.byteslice(start + 9, limit - start - 10).force_encoding(Encoding::UTF_8)
+    end
+
+    def joined_text(nodes)
+      ranges = []
+      previous = 1
+      capacity = 0
+      nodes.each do |node|
+        return unless node.instance_variable_get(:@storage).equal?(self)
+        start = node.instance_variable_get(:@start)
+        limit = node.instance_variable_get(:@limit)
+        return if start < previous
+        ranges << start << limit
+        capacity += limit - start
+        previous = limit
+      end
+      Native.texts(@bytes, ranges.pack("V*"), capacity)
     end
 
     def name(record)

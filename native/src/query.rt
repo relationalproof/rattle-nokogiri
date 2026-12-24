@@ -142,3 +142,35 @@ pub fn indexed(mut data: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize
     }
     Some(written / 4)
 }
+
+/// Concatenate descendant text and CDATA for disjoint element ranges.
+/// Element offsets skip attributes, and comments contribute no bytes.
+pub fn texts(bytes: &[u8], ranges: &[u8], output: &mut [u8]) -> Option<usize> {
+    if ranges.len() % 8 != 0 { return None; }
+    let mut written = 0;
+    let mut previous = 1;
+    for pair in ranges.chunks_exact(8) {
+        let mut cursor = word(pair, 0)?;
+        let limit = word(pair, 4)?;
+        if cursor < previous || limit < cursor || limit > bytes.len() { return None; }
+        previous = limit;
+        while cursor < limit {
+            let kind = bytes[cursor];
+            let end = word(bytes, cursor + 5)?;
+            if end <= cursor + 9 || end > limit { return None; }
+            if kind == 1 {
+                let child = word(bytes, cursor + 9)?;
+                if child <= cursor + 13 || child > end { return None; }
+                cursor = child;
+            } else {
+                if kind == 3 || kind == 4 {
+                    let text = &bytes[cursor + 9..end - 1];
+                    output.get_mut(written..written + text.len())?.copy_from_slice(text);
+                    written += text.len();
+                }
+                cursor = end;
+            }
+        }
+    }
+    Some(written)
+}

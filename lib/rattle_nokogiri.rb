@@ -19,3 +19,20 @@ require_relative "nokogiri/xpath"
 $LOADED_FEATURES << extension
 require "nokogiri"
 require_relative "rattle_nokogiri/html"
+
+# Preserve the gem's ordering and decorators for mixed or edited sets.
+module RattleNokogiri
+  module BatchText
+    def inner_text
+      if @members && @members.length > 1 && (arena = document.send(:arena)) &&
+          !document.instance_variable_get(:@decorators)
+        joined = arena.joined_text(@members)
+        return joined if joined
+      end
+      super
+    end
+
+    alias_method :text, :inner_text
+  end
+end
+Nokogiri::XML::NodeSet.prepend(RattleNokogiri::BatchText)

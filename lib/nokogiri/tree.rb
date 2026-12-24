@@ -299,6 +299,7 @@ module Nokogiri
       private
 
       def native_content=(text)
+        document.send(:invalidate_queries) if @parent
         @value = text.dup
       end
     end

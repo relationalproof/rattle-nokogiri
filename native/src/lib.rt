@@ -122,3 +122,11 @@ pub extern "C" fn rn_indexed_ns(data: &[u8], query: &[u8], output: &mut [u8]) ->
         None => 0,
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_texts(bytes: &[u8], ranges: &[u8], output: &mut [u8]) -> usize {
+    match query::texts(bytes, ranges, output) {
+        Some(size) => size + 1,
+        None => 0,
+    }
+}

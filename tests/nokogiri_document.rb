@@ -45,3 +45,12 @@ puts dense.root.content.length
 puts dense.xpath("//i").length
 names = Nokogiri.XML("<r 項='文' data-name='é' data-note='あ'/>").root
 %w[項 data-name data-note data-namE].each { |key| p [names[key], names[key]&.encoding] }
+
+batch = Nokogiri.XML("<r><i><t>a</t> &amp; b</i><i><!--skip--><![CDATA[字]]></i><i/></r>")
+nodes = batch.xpath("//i")
+puts nodes.inner_text
+puts Nokogiri::XML::NodeSet.new(batch, nodes.to_a.reverse).text
+puts batch.xpath("//i | //t").text
+puts batch.xpath("//i").first.children.text
+nodes[1].children.first.content = "new"
+puts nodes.text

@@ -119,3 +119,11 @@ overflow = Nokogiri.XML("<r xmlns='#{long}'>" + "<e/>" * 40 + "</r>")
 raise unless overflow.instance_variable_get(:@namespace_source)&.frozen?
 raise unless overflow.xpath("//q:e", "q" => long).size == 40
 puts "shared expanded names, invalidation and bounded overflow"
+
+batch = Nokogiri.XML("<r><i>字<!--skip--><b>A</b></i><i><![CDATA[B]]></i><i/></r>")
+rows = batch.xpath("//i")
+raise unless rows.text == "字AB" && rows.inner_text == "字AB" && wrappers(batch) == 4
+raise unless rows[1].text == "B" && wrappers(batch) == 4
+rows.first.children.first.content = "new"
+raise unless rows.text == "newAB"
+puts "joined text without wrapping nested nodes and CDATA"
