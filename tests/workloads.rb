@@ -1,0 +1,70 @@
+# Deterministic, synthetic application documents. Compare the full ordered
+# values and post-edit behavior across the two backends, including UTF-8.
+require "nokogiri"
+require "rails-html-sanitizer"
+
+module Workloads
+  module_function
+
+  def catalog(count = 6_000)
+    rows = Array.new(count) do |i|
+      "<product sku='P#{i}' class='stock #{i.even? ? 'local' : 'remote'}'><name>茶 &amp; coffee #{i}</name><price>#{i * 3}</price></product>"
+    end
+    "<catalog>#{rows.join}</catalog>"
+  end
+
+  def feed
+    items = Array.new(500) do |i|
+      "<item><title>更新 #{i}</title><guid>urn:news:#{i}</guid>" \
+        "<description><![CDATA[<p>News & notes #{i}</p>]]></description></item>"
+    end
+    "<rss version='2.0'><channel><title>News</title><link>https://example.org/</link>" \
+      "<description>Updates</description>#{items.join}</channel></rss>"
+  end
+
+  def drawing
+    groups = Array.new(128) do |i|
+      "<g id='g#{i}'><path id='p#{i}' d='M0 0 L#{i} 1'/><use xlink:href='#p#{i}'/></g>"
+    end
+    "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'>#{groups.join}</svg>"
+  end
+
+  def article
+    Array.new(120) do |i|
+      "<p class='body'>章節 #{i} <strong>Tea &amp; coffee</strong> " \
+        "<span>notes</span> <a href='https://example.org/#{i}' title='Tea &amp; coffee'>more</a></p>"
+    end.join
+  end
+
+  def process(kind, input)
+    case kind
+    when :catalog
+      doc = Nokogiri.XML(input)
+      local = doc.css("product.local")
+      raise unless local.size == 3000
+      local.first.unlink
+      raise unless doc.css("product.local").size == 2999
+      local.map { |node| [node["sku"], node.text] }
+    when :feed
+      items = Nokogiri.XML(input).xpath("/rss/channel/item")
+      raise unless items.size == 500
+      items.map { |item| item.element_children.map(&:text) }
+    when :drawing
+      ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
+      uses = Nokogiri.XML(input).xpath("//s:use[@x:href]", ns)
+      raise unless uses.size == 128
+      uses.map { |n| [n.parent["id"], n.attribute_with_ns("href", ns["x"]).value] }
+    when :article
+      sanitizer = Rails::HTML4::SafeListSanitizer.new
+      sanitizer.sanitize(input, tags: %w[p strong a], attributes: %w[href])
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  %i[catalog feed drawing article].each do |kind|
+    result = Workloads.process(kind, Workloads.public_send(kind))
+    puts kind
+    puts result
+  end
+end

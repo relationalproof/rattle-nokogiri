@@ -40,3 +40,13 @@ raise unless Nokogiri::HTML4.fragment("&unknown;").to_html == "&amp;unknown;"
   rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(source) }
 end
 puts "adapter limits passed"
+
+# Even below 1 MiB a document can exceed the combined row/attribute budget.
+require_relative "workloads"
+large = Workloads.catalog(8_000)
+raise unless large.bytesize < 1_048_576
+begin
+  Nokogiri.XML(large)
+  raise "accepted over-budget catalog"
+rescue Nokogiri::XML::SyntaxError
+end
