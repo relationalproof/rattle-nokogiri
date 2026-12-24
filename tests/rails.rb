@@ -38,3 +38,13 @@ key.replace("other")
 puts [title.name, title.value, title.parent.equal?(link)].inspect
 title.remove
 puts link.to_html
+
+fragment = Loofah.html4_fragment("<p><i>0</i><b>1</b><em>2</em></p>")
+para = fragment.children.first
+before = para.children
+sibling = para.children
+before << para
+sibling.first.remove
+para.add_child(sibling.last)
+puts [before.length, sibling.length, para.children.length, fragment.to_html].inspect
+puts sibling.map(&:text).inspect

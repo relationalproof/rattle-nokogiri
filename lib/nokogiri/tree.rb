@@ -46,7 +46,7 @@ module Nokogiri
 
       def children
         return NodeSet.new(document, NO_CHILDREN) if @value && !@nodes
-        NodeSet.from_unique(document, child_list)
+        NodeSet.from_snapshot(document, child_list.freeze)
       end
 
       def element_children
@@ -163,7 +163,7 @@ module Nokogiri
 
       def native_content=(encoded)
         text = encoded.gsub("&#13;", "\r").gsub("&quot;", '"').gsub("&gt;", ">").gsub("&lt;", "<").gsub("&amp;", "&")
-        child_list.dup.each { |node| node.unlink }
+        child_list.freeze.each { |node| node.unlink }
         add_child_node(Text.new(text, document)) unless text.empty?
       end
 
@@ -171,7 +171,7 @@ module Nokogiri
       # No sibling search, detach or reparenting is required.
       def append_parsed(node, name, type, value, attrs)
         node.send(:setup_parsed, self, name, type, value, attrs)
-        @nodes << node
+        writable_children << node
         node
       end
 
@@ -187,6 +187,13 @@ module Nokogiri
         @document.decorate(self)
       end
 
+      # Both sides of a children snapshot copy on the first mutation.
+      # Read-only scrubber visits need no duplicate arrays.
+      def writable_children
+        list = child_list
+        list.frozen? ? (@nodes = list.dup) : list
+      end
+
       def attach_to(parent)
         @parent = parent
       end
@@ -197,7 +204,7 @@ module Nokogiri
           @attrs.delete(node.instance_variable_get(:@qualified_key) || node.node_name)
         else
           document.send(:invalidate_queries, node)
-          list = child_list
+          list = writable_children
           index = list.index { |child| child.equal?(node) }
           list.delete_at(index) if index
         end
@@ -240,11 +247,11 @@ module Nokogiri
         node.unlink
         document.send(:invalidate_queries)
         if pivot
-          list = child_list
+          list = writable_children
           index = list.index { |child| child.equal?(pivot) }
           list.insert(index + offset, node)
         else
-          child_list << node
+          writable_children << node
         end
         node.send(:attach_to, self)
         node
@@ -354,12 +361,6 @@ module Nokogiri
       EMPTY_MEMBERS = [].freeze
       NO_LENGTH = Object.new.freeze
       private_constant :EMPTY_MEMBERS, :NO_LENGTH
-
-      # Tree children and axis results are already unique. Copy on write
-      # keeps the returned set independent of both source and cache.
-      def self.from_unique(document, nodes)
-        from_snapshot(document, nodes.empty? ? EMPTY_MEMBERS : nodes.dup)
-      end
 
       # Accept either a private result array or a frozen snapshot.
       def self.from_snapshot(document, nodes)
