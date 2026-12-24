@@ -22,3 +22,12 @@ puts f.to_html.inspect
 f.at_css("b").content = "a < b > c & d"
 puts f.to_html.inspect
 puts f.to_html({}).inspect
+
+fragment = Nokogiri::HTML4.fragment("<a title='a &amp; b' class='link'>字</a>")
+puts fragment.to_html
+a = fragment.children.first
+a.attribute("title").value = "x & y"
+first = fragment.to_html
+first.replace("mutated")
+puts fragment.to_html
+puts a.to_html

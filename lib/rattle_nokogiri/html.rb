@@ -35,21 +35,20 @@ module RattleNokogiri
       text.include?(">") ? text.gsub(">", "&gt;") : text
     end
 
-    def self.write(io, node)
+    def self.write(io, node, owned = false)
       if node.document?
         io << (node.short_doctype? ? "<!DOCTYPE html>" : TRANSITIONAL) << "\n"
         write(io, node.root) if node.root
         io << "\n"
       elsif node.element?
-        name = node.name
+        name = owned ? node.send(:html_name) : node.name
         raise ArgumentError, "invalid HTML name" unless name.match?(/\A[a-zA-Z][\w-]*\z/)
         io << "<" << name
-        node.attribute_nodes.each do |attr|
-          key = attr.name
+        node.send(:each_html_attribute, owned) do |key, raw|
           raise ArgumentError, "invalid HTML attribute" unless key.match?(/\A[a-zA-Z][\w-]*\z/)
           io << " " << key
           next if BOOLEAN.include?(key)
-          value = escape(attr.value)
+          value = escape(raw)
           quote = '"'
           if value.include?('"')
             if value.include?("'")
@@ -68,7 +67,7 @@ module RattleNokogiri
             io << "\n" unless children.empty?
             io << CONTENT_TYPE
             io << "\n" unless children.empty?
-            children.each { |child| write(io, child) }
+            children.each { |child| write(io, child, owned) }
             io << "\n" unless children.empty?
             io << "</head>"
             return
@@ -77,14 +76,15 @@ module RattleNokogiri
           newline = indent
           children.each do |child|
             io << "\n" if newline && child.element?
-            write(io, child)
-            newline = child.element? && (BLOCK.include?(child_name = child.name) || child_name == "p")
+            write(io, child, owned)
+            child_name = child.element? && (owned ? child.send(:html_name) : child.name)
+            newline = child_name && (BLOCK.include?(child_name) || child_name == "p")
           end
           io << "\n" if indent && children.last.element?
           io << "</" << name << ">"
         end
       elsif node.text?
-        io << escape(node.content)
+        io << escape(owned ? node.send(:html_value) : node.content)
       elsif node.comment?
         raise ArgumentError, "invalid HTML comment" if node.content.include?("--")
         io << "<!--" << node.content << "-->"
@@ -109,7 +109,7 @@ module Nokogiri
       def to_html(*args, &block)
         return super unless !block && (args.empty? || (args.size == 1 && args.first == UTF8_OPTIONS))
         output = String.new(encoding: Encoding::UTF_8)
-        child_list.each { |node| RattleNokogiri::HTML.write(output, node) }
+        child_list.each { |node| RattleNokogiri::HTML.write(output, node, true) }
         output
       end
 
@@ -132,6 +132,30 @@ module Nokogiri
   module XML
     class Node
       private
+
+      # Only the private fragment String may borrow stored values.
+      # External writers still receive the public copies.
+      def html_name
+        @node_name || name
+      end
+
+      def html_value
+        @value || content
+      end
+
+      def each_html_attribute(owned)
+        unless owned
+          attribute_nodes.each { |attr| yield attr.name, attr.value }
+          return
+        end
+        @attrs&.each do |key, attr|
+          if attr.is_a?(String)
+            yield key, attr
+          else
+            yield attr.send(:html_name), attr.send(:html_value)
+          end
+        end
+      end
 
       def native_write_to(io, encoding, _indent, _options)
         raise NotImplementedError, "only HTML output" unless document.html?
