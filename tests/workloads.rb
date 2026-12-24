@@ -22,6 +22,10 @@ module Workloads
       "<description>Updates</description>#{items.join}</channel></rss>"
   end
 
+  def feed_batch
+    feed
+  end
+
   def drawing
     groups = Array.new(128) do |i|
       "<g id='g#{i}'><path id='p#{i}' d='M0 0 L#{i} 1'/><use xlink:href='#p#{i}'/></g>"
@@ -45,9 +49,10 @@ module Workloads
       local.first.unlink
       raise unless doc.css("product.local").size == 2999
       local.map { |node| [node["sku"], node.text] }
-    when :feed
+    when :feed, :feed_batch
       items = Nokogiri.XML(input).xpath("/rss/channel/item")
       raise unless items.size == 500
+      return items.element_text_rows if kind == :feed_batch && items.respond_to?(:element_text_rows)
       items.map { |item| item.element_children.map(&:text) }
     when :drawing
       ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
@@ -62,7 +67,7 @@ module Workloads
 end
 
 if $PROGRAM_NAME == __FILE__
-  %i[catalog feed drawing article].each do |kind|
+  %i[catalog feed feed_batch drawing article].each do |kind|
     result = Workloads.process(kind, Workloads.public_send(kind))
     puts kind
     puts result
