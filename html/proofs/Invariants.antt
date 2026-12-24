@@ -1,11 +1,24 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.htmlscan.crate.given use tag_end-given
-from RattleGenerated.Prelude use length, ◌+◌, ◌≡◌
-from Rattle.htmlscan.specs use scan
+from Rattle.htmlscan.crate.given use tag_end-given, closing_slash-given, ascii_lower-given
+from RattleGenerated.Prelude use false, true, ◌<◌, ◌++◌, length, ◌+◌, ◌≡◌
+from Rattle.htmlscan.specs use scan, closing, fold
 
 abbrev pub tag_end {𝓁} : tag_end-given {𝓁, _}
 tag_end = record {
   loop-byte = λ now. (now.i + length now.byte-iterator ≡ length now.bytes.now) ×
     (scan now.i now.quote now.byte-iterator ≡ scan 0 0 now.bytes.now);
+}
+
+abbrev pub closing_slash {𝓁} : closing_slash-given {𝓁, _}
+closing_slash = record {
+  loop-byte = λ now. (now.i + length now.byte-iterator ≡ length now.bytes.now) ×
+    (now.lt ≡ true → 0 < now.i) ×
+    (closing now.i now.lt now.byte-iterator ≡ closing 0 false now.bytes.now);
+}
+
+abbrev pub ascii_lower {𝓁} : ascii_lower-given {𝓁, _}
+ascii_lower = record {
+  loop-byte = λ now. (length now.out + length now.byte-iterator ≡ length now.bytes.now) ×
+    (now.out ++ fold now.byte-iterator ≡ fold now.bytes.now);
 }

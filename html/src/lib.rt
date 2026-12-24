@@ -20,5 +20,38 @@ pub fn tag_end(bytes: &[u8]) -> Option<usize>
     None
 }
 
+/// Find a possible closing tag without treating every '<' as markup.
+#[total]
+pub fn closing_slash(bytes: &[u8]) -> Option<usize>
+    ensures { result ≡ specs.closing 0 false bytes.now }
+    ensures bound { (i : ℕ) → result ≡ Some i → (0 < i) × (i < length bytes.now) }
+{
+    let mut lt = false;
+    let mut i = 0;
+    for &byte in bytes {
+        if lt && byte == b'/' { return Some(i); }
+        lt = byte == b'<';
+        i += 1;
+    }
+    None
+}
+
+/// HTML element and attribute names use ASCII case folding.
+#[total]
+pub fn ascii_lower(bytes: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.fold bytes.now }
+    ensures size { length result ≡ length bytes.now }
+{
+    let mut out = Vec::new();
+    for &byte in bytes {
+        if byte >= 65 && byte <= 90 {
+            out.push(byte + 32);
+        } else {
+            out.push(byte);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests;

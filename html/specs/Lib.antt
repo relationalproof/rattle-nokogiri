@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use List, None, Option, Some, [], cond, eqb, ℕ, ◌&&◌, ◌||◌, ◌+◌, ◌∷◌
+from RattleGenerated.Prelude use Bool, leb, List, None, Option, Some, [], cond, eqb, ℕ, ◌&&◌, ◌||◌, ◌+◌, ◌∷◌
 
 abbrev pub next : ℕ → ℕ → ℕ
 next q c = cond (eqb q 0) (cond (eqb c 34 || eqb c 39) c 0) (cond (eqb q c) 0 q)
@@ -6,3 +6,12 @@ next q c = cond (eqb q 0) (cond (eqb c 34 || eqb c 39) c 0) (cond (eqb q c) 0 q)
 abbrev pub scan : ℕ → ℕ → List ℕ → Option ℕ
 scan _ _ [] = None
 scan i q (c ∷ cs) = cond (eqb q 0 && eqb c 62) (Some i) (scan (i + 1) (next q c) cs)
+
+-- Index of the first slash immediately after a '<'.
+abbrev pub closing : ℕ → Bool → List ℕ → Option ℕ
+closing _ _ [] = None
+closing i lt (c ∷ cs) = cond (lt && eqb c 47) (Some i) (closing (i + 1) (eqb c 60) cs)
+
+abbrev pub fold : List ℕ → List ℕ
+fold [] = []
+fold (c ∷ cs) = cond (leb 65 c && leb c 90) (c + 32) c ∷ fold cs

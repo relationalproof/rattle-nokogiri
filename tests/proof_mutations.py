@@ -45,4 +45,6 @@ check("html", "htmlscan", [
     ("byte == 39", "byte == 38", "tag_end"),
     ("byte == 34", "byte == 35", "tag_end"),
     ("quote == byte", "quote != byte", "tag_end"),
+    ("lt && byte", "!lt && byte", "closing_slash"),
+    ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
