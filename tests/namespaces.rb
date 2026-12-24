@@ -55,3 +55,14 @@ puts doc.xpath("//p:*").map { |x| x["id"] }.inspect
 selected.first["id"] = "changed"
 puts doc.xpath("//p:x[@id='b']").empty?
 puts doc.xpath("//p:x[@id='changed']").first.equal?(selected.first)
+
+# Rebinding a prefix in the source must not change a query's expanded name.
+doc = Nokogiri.XML("<r xmlns:t='urn:one'><t:a t:k='1'/><box xmlns:t='urn:two'><t:a t:k='2'/></box><t:a t:k='3'/></r>")
+%w[urn:one urn:two].each do |uri|
+  binding = {"v" => uri}
+  old = doc.xpath("//v:a[@v:k]", binding)
+  puts old.map { |n| n.attribute_with_ns("k", uri).value }.inspect
+  hit = old.last
+  hit.attribute_with_ns("k", uri).value = "changed"
+  puts doc.xpath("//v:a[@v:k='changed']", binding).first.equal?(hit)
+end
