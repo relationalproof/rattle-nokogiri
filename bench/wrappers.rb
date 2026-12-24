@@ -31,3 +31,26 @@ end
 html = "<p><br><img><i></i></p>" * 100
 2.times { empty_element_allocations(html) }
 puts "Allocations to parse and scrub 300 empty elements: #{empty_element_allocations(html)}"
+
+def slice_allocations(nodes)
+  GC.start
+  before = GC.stat(:total_allocated_objects)
+  1000.times { raise unless nodes[1, 80].length == 80 }
+  GC.stat(:total_allocated_objects) - before
+end
+
+nodes = Loofah.html4_fragment("<div>#{"<i>item</i>" * 100}</div>").children.first.children
+slice_allocations(nodes)
+puts "Allocations for 1,000 decorated slices of 80 nodes: #{slice_allocations(nodes)}"
+
+def presence_allocations(node, keys)
+  GC.start
+  before = GC.stat(:total_allocated_objects)
+  10_000.times { keys.each { |key| node.key?(key) } }
+  GC.stat(:total_allocated_objects) - before
+end
+
+node = Nokogiri.XML("<r id='a' name='' data='#{'茶' * 512}'/>").root
+keys = %w[id name data missing]
+presence_allocations(node, keys)
+puts "Allocations for 40,000 attribute presence checks: #{presence_allocations(node, keys)}"

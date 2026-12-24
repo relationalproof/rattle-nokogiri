@@ -68,7 +68,7 @@ into [preorder records](native/src/arena.rt) in an immutable Ruby byte string.
 Each record includes its parent and the offset following its subtree.
 Elements also store the first child offset. Reading text can skip the
 element name and attributes. Reading a single attribute compares keys in
-place and decodes only the requested value. A
+place and decodes only the requested value. Presence checks avoid decoding the value. A single attribute on a lazy element keeps its value offset until read, including after detachment. A
 [wrapper cache](lib/rattle_nokogiri/arena.rb) gives each accessed node one
 Ruby identity. Reading element children skips text and comment wrappers.
 For child ranges of at least 16 KiB ending below 1 MiB, the native sibling walker packs the record, first child and subtree end into three 20-bit offsets. Smaller ranges and larger offsets use full-width Ruby reads. Character payloads share a lazy UTF-8 view while header reads use binary offsets.
@@ -92,7 +92,7 @@ only. They do not limit the names a document can contain.
 For XML without namespaces, simple whole-document descendant searches for an element name or wildcard,
 optionally with one attribute presence, equality or CSS class test, scan the
 records directly. Only matches and their ancestors need wrappers. Absolute child-only paths
-without predicates follow checked record boundaries in Rattle. Relative
+without predicates follow checked record boundaries in Rattle. For tapes from 16 KiB up to but excluding 1 MiB, each hit carries packed record, child and end offsets. Adjacent same-depth hits reuse the parent wrapper. Relative
 paths visit one level at a time. For qualified descendant searches with at
 most one presence or equality filter, a namespaced document reuses expanded
 names and maps matching rows back to Ruby objects. If the index exceeds the
@@ -146,7 +146,7 @@ eight selections or indexes and returns independent NodeSets.
 - The [sibling walk](records/specs/Lib.antt) proves that a successful traversal reaches the requested limit by following exclusive subtree ends. Every element writes one eight-byte word containing its record, child and end offsets, in order. Character records leave the buffer unchanged. The proof covers the Rattle loop and packed output. The ABI converts bytes to words and Ruby unpacks them outside the proof.
 - [Forty-nine mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
 - [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
-- Coverage gates apply to Ruby adapter code under `lib/` at 100% line and 91% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
+- Coverage gates apply to Ruby adapter code under `lib/` at 100% line and 93% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
 
 The functional proofs cover specific Rattle kernels. The native bridge uses the
 Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,

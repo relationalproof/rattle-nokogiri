@@ -97,8 +97,8 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Batched catalog | 15,166 | 15,166 | 18,000 |
 | Feed | 5,079 | 5,080 | 5,500 |
 | Batched feed | 3,589 | 3,589 | 4,000 |
-| Drawing | 2,163 | 1,656 | 1,900 |
-| Article | 43,256 | 40,975 | 41,500 |
+| Drawing | 2,163 | 1,528 | 1,600 |
+| Article | 43,256 | 40,855 | 41,500 |
 
 These counts exclude native allocations. The baseline comes from the
 [previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51533615576).
@@ -138,3 +138,9 @@ the Ruby version and allocation history.
 The same script counts allocations while parsing and scrubbing 300 empty
 HTML elements. Sharing empty child arrays reduced that count from 10,243
 to 9,943 on this fixture. Each public NodeSet remains independently mutable.
+
+The script also measures two isolated operations. Compared with `54a95a6`,
+1,000 slices of 80 decorated nodes used 5,000 allocations instead of 17,000.
+Checking four attribute keys 10,000 times on an existing XML element used
+zero allocations after warmup, down from 30,000. Three keys were present,
+including an empty value and a long UTF-8 string. These results exclude parsing.

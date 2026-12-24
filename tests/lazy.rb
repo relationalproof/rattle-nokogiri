@@ -321,6 +321,8 @@ doc = Nokogiri.XML("<r>#{"<a>#{payload}</a>" * 20_000}</r>")
 raise unless doc.root.instance_variable_get(:@limit) >= (1 << 20)
 elements = doc.root.element_children
 raise unless elements.size == 20_000 && elements.first.text == payload && elements.last.text == payload
+hits = doc.xpath("/r/a")
+raise unless hits.size == 20_000 && hits.last.equal?(elements.last)
 puts "oversized encoded offsets keep the full-width traversal path"
 
 doc = Nokogiri.XML("<r xmlns:p='urn:a' xmlns:q='urn:b'><g p:id='7' q:id='9'/></r>")
