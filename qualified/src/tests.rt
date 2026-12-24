@@ -69,3 +69,16 @@ fn whole_index() {
     let truncated = b"\x01\0\0\0u\0a\0\0\x04";
     assert!(super::search(truncated, b"u", b"*", b"", b"", b"", false).is_none());
 }
+
+#[test]
+fn restore_cached_value() {
+    let mut sample = Vec::new();
+    sample.push(42);
+    let mut source = Vec::new();
+    super::swap_value(&mut sample, &mut source);
+    assert!(sample.is_empty());
+    assert_eq!(source.as_slice(), &[42]);
+    super::swap_value(&mut sample, &mut source);
+    assert!(source.is_empty());
+    assert_eq!(sample.as_slice(), &[42]);
+}

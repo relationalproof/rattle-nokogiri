@@ -1,7 +1,7 @@
 from Rattle.records.specs use Pair, Field
 from RattleGenerated.Prelude use take, drop, length, cond, ◌≢◌
 from RattleGenerated.Prelude use ◌++◌, ◌+◌
-from Rattle.xml.specs use NsAttrs, NsRow
+from Rattle.xml.specs use NsAttrs, NsRow, Fields
 from Rattle.core.specs.Numbers.Bits use little_endian
 from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, eqb, ◌&&◌, ◌||◌
@@ -77,3 +77,15 @@ pub data Search (input wanted name scope key expected : List ℕ) (present : Boo
     Search input wanted name scope key expected present out rest →
     Decision rest wanted name scope key expected present tail hit →
     Search input wanted name scope key expected present (cond hit (out ++ take 4 rest) out) tail
+
+-- The resolver must give the same ordered expanded names for the sample
+-- and the current row. Lexical values come from the current row alone.
+abbrev pub Aligned : NsAttrs → Fields → NsAttrs → Type 0
+Aligned [] [] [] = ⊤
+Aligned (a ∷ xs) (b ∷ ys) (c ∷ zs) =
+  (a.0 ≡ c.0) × (a.1 ≡ c.1) × (b.1 ≡ c.2) × Aligned xs ys zs
+Aligned _ _ _ = ⊥
+
+abbrev pub rebound : NsAttrs → Fields → NsAttrs
+rebound (a ∷ xs) (b ∷ ys) = (a.0, a.1, b.1) ∷ rebound xs ys
+rebound _ _ = []

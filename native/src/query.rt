@@ -237,6 +237,6 @@ pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Shared> {
 
 fn exchange_values(resolved: &mut xml::NsAttrs, lexical: &mut xml::Attributes) {
     for (a, b) in resolved.iter_mut().zip(lexical) {
-        std::mem::swap(&mut a.2, &mut b.1);
+        qualified::swap_value(&mut a.2, &mut b.1);
     }
 }

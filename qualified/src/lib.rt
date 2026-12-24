@@ -158,3 +158,11 @@ pub fn search(input: &[u8], wanted: &[u8], name: &[u8], scope: &[u8], key: &[u8]
     }
     Some(out)
 }
+
+/// Swap the cached value with the source value without copying either.
+#[total]
+pub fn swap_value(sample: &mut Vec<u8>, source: &mut Vec<u8>)
+    ensures { (sample.new ≡ source.old) × (source.new ≡ sample.old) }
+{
+    std::mem::swap(sample, source);
+}

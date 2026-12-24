@@ -4,9 +4,9 @@ from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
 from RattleGenerated.Prelude use Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
-from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs
+from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs, Fields
 from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
-from Rattle.qualified.specs use accepts, attribute, header, attr, done, begin, visit
+from Rattle.qualified.specs use accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry
 use Rattle.qualified.crate.needs as needs
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
@@ -67,3 +67,19 @@ search-loop-rest-preserved known =
   let decision = rw known.in_ok-id.is at known.match_row-id.ensures.decision in
   rw (known.append_hit.ensures.value, ranges.0)
     (visit _ _ _ _ known.loop-rest.invariant decision)
+
+
+pub same_attrs : (xs : NsAttrs) (ys : Fields) (zs : NsAttrs) →
+  Aligned xs ys zs → rebound xs ys ≡ zs
+same_attrs [] [] [] _ = grind
+same_attrs (a ∷ xs) (b ∷ ys) (c ∷ zs) h =
+  rw (h.0, h.1, h.2, same_attrs xs ys zs h.3) (grind)
+same_attrs [] [] (_ ∷ _) h = absurd h
+same_attrs [] (_ ∷ _) _ h = absurd h
+same_attrs (_ ∷ _) [] _ h = absurd h
+same_attrs (_ ∷ _) (_ ∷ _) [] h = absurd h
+
+pub same_entry : (i : ℕ) (parent : Option ℕ) (uri : Option (List ℕ)) (tag : List ℕ)
+  (xs : NsAttrs) (ys : Fields) (zs : NsAttrs) → Aligned xs ys zs →
+  entry i (Element, parent, uri, tag, rebound xs ys) ≡ entry i (Element, parent, uri, tag, zs)
+same_entry i parent uri tag xs ys zs h = rw (same_attrs xs ys zs h) (grind)
