@@ -172,7 +172,7 @@ module RattleNokogiri
 
     # Compare one key at a time, without retaining a hash or decoding
     # unrelated values. A zero-length value differs from a missing key.
-    def get(record, key)
+    def get(record, key, presence = false)
       return unless key.is_a?(String)
       size = key.bytesize
       cursor = @bytes.index("\0", record) + 1
@@ -180,14 +180,14 @@ module RattleNokogiri
       # longer names such as ids still use the ordinary field scan.
       if key == "id" && @bytes.getbyte(cursor) == 105 &&
           @bytes.getbyte(cursor + 1) == 100 && @bytes.getbyte(cursor + 2) == 0
-        return field(cursor + 3)
+        return presence ? true : field(cursor + 3)
       end
       until @bytes.getbyte(cursor) == 0
         mid = @bytes.index("\0", cursor)
         if mid - cursor == size
           i = 0
           i += 1 while i < size && @bytes.getbyte(cursor + i) == key.getbyte(i)
-          return @bytes.unpack1("Z*", offset: mid + 1).force_encoding(Encoding::UTF_8) if i == size
+          return presence ? true : field(mid + 1) if i == size
         end
         cursor = @bytes.index("\0", mid + 1) + 1
       end

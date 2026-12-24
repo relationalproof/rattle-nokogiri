@@ -381,3 +381,9 @@ raise unless doc.xpath("/r/g/missing").empty?
 items.first.unlink
 raise unless items.length == 1500 && doc.xpath("/r/g/item").size == 1499
 puts "packed child paths preserve identity across siblings, gaps, parent changes and edits"
+
+node = Nokogiri.XML("<r id='a' name='' data='#{'茶' * 512}'/>").root
+raise unless node.key?("id") && node.key?("name") && node.key?("data")
+raise if node.key?("dat") || node.key?(nil) || node.instance_variable_get(:@attrs)
+raise unless node["data"] == "茶" * 512 && node["name"] == ""
+puts "presence checks stop before value decoding on the first and later fields"

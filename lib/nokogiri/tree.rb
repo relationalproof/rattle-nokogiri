@@ -118,7 +118,7 @@ module Nokogiri
       end
 
       def key?(name)
-        return !@storage.get(@record, name).nil? if @storage && !@attrs
+        return !!@storage.get(@record, name, true) if @storage && !@attrs
         !!@attrs && @attrs.key?(name)
       end
 
