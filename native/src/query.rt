@@ -60,16 +60,16 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8]) -> Option<usize> {
             if child <= cursor + 13 || child > end { return None; }
             let payload = &bytes[cursor + 13..child];
             let tag = &payload[..records::field_len(payload)?];
-            if records::candidate(tag, names[limits.len() - 1]) {
-                if limits.len() == names.len() {
-                    output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
-                    count += 1;
-                } else {
-                    limits.push(end);
-                    cursor = child;
-                    continue;
-                }
+            let depth = limits.len();
+            let (next, emit, enter) = records::path_step(
+                tag, names[depth - 1], depth, names.len(), cursor, child, end, limit)?;
+            if emit {
+                output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
+                count += 1;
             }
+            if enter { limits.push(end); }
+            cursor = next;
+            continue;
         }
         cursor = end;
     }

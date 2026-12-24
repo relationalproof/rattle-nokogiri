@@ -63,3 +63,13 @@ fn cut_interval() {
     assert_eq!(super::survivors(&ids, 9, 9).as_slice(), &ids);
     assert!(super::survivors(&ids, 1, 23).is_empty());
 }
+
+#[test]
+fn transitions() {
+    use super::path_step;
+    assert_eq!(path_step(b"a", b"*", 1, 2, 5, 25, 40, 41), Some((25, false, true)));
+    assert_eq!(path_step(b"a", b"a", 2, 2, 5, 25, 40, 41), Some((40, true, false)));
+    assert_eq!(path_step(b"a", b"b", 2, 2, 5, 25, 40, 41), Some((40, false, false)));
+    assert!(path_step(b"a", b"b", 2, 2, 5, 18, 40, 41).is_none());
+    assert!(path_step(b"a", b"b", 2, 2, 5, 25, 40, 39).is_none());
+}

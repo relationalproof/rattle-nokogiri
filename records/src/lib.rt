@@ -207,3 +207,19 @@ pub fn survivors(hits: &[usize], first: usize, limit: usize) -> Vec<usize>
     }
     kept
 }
+
+/// Return (next byte, emit current, enter child level).
+#[total]
+pub fn path_step(tag: &[u8], test: &[u8], depth: usize, count: usize,
+                 start: usize, child: usize, end: usize, limit: usize) -> Option<(usize, bool, bool)>
+    ensures { result ≡ specs.path_step tag.now test.now depth count start child end limit }
+    ensures bounds {
+        elim result [ None ↦ ⊤ | Some p ↦ (start < p.0) × (p.0 ≤ limit) × (p.2 ≡ true → depth < count) ]
+    }
+{
+    if child <= start || child - start <= 13 || child > end || end > limit { return None; }
+    if depth == 0 || depth > count { return None; }
+    if !candidate(tag, test) { return Some((end, false, false)); }
+    if depth == count { return Some((end, true, false)); }
+    Some((child, false, true))
+}

@@ -103,3 +103,15 @@ abbrev pub survivors : ℕ → ℕ → List ℕ → List ℕ
 survivors _ _ [] = []
 survivors first limit (x ∷ xs) =
   cond (ltb x first || leb limit x) [ x ] [] ++ survivors first limit xs
+
+-- Every element step either skips a subtree, emits its root, or enters it.
+abbrev pub path_step : List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Option (ℕ × Bool × Bool)
+path_step tag test depth count start child end limit =
+  cond (ltb (start + 13) child && leb child end && leb end limit && ltb 0 depth && leb depth count)
+    (cond (candidate tag test)
+      (cond (eqb depth count) (Some (end, true, false)) (Some (child, false, true)))
+      (Some (end, false, false))) None
+
+abbrev pub cuts : List (ℕ × ℕ) → List ℕ → List ℕ
+cuts [] xs = xs
+cuts (c ∷ rest) xs = cuts rest (survivors c.0 c.1 xs)

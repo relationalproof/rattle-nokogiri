@@ -3,7 +3,7 @@ mod Edits ⦃this_target : ThisTarget⦄ where
 
 from RattleGenerated.Prelude use inl, inr, ◌⊎◌, length, Bool, List, [], cond, ℕ, refl,
   ◌∷◌, ◌++◌, ◌≡◌, ◌<◌, ◌≤◌
-from Rattle.records.specs use survivors
+from Rattle.records.specs use survivors, cuts
 
 -- A direct attribute/name decision depends only on its original record.
 -- A positional predicate would not in general satisfy this assumption.
@@ -34,3 +34,12 @@ pub stale : (first limit : ℕ) (xs : List ℕ) → Removed first limit xs →
 stale _ _ [] bad = absurd bad
 stale first limit (x ∷ xs) (inl here) = grind (bound first limit xs)
 stale first limit (x ∷ xs) (inr later) = grind (stale first limit xs later)
+
+-- Apply the single-removal law inductively. No disjointness or order
+-- premise is required for the mathematical sequence of removals.
+pub requery_many : (ranges : List (ℕ × ℕ)) (accepts : ℕ → Bool) (xs : List ℕ) →
+  cuts ranges (select accepts xs) ≡ select accepts (cuts ranges xs)
+requery_many [] _ _ = refl
+requery_many (c ∷ rest) accepts xs =
+  let ih = requery_many rest accepts (survivors c.0 c.1 xs) in
+  grind (requery c.0 c.1 accepts xs)

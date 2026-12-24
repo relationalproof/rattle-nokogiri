@@ -58,6 +58,8 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("depth == count", "depth != count", "path_step", "returns"),
+    ("child - start <= 13", "child - start < 13", "path_step", "returns"),
     ("kind == 1 { 13", "kind == 1 { 12", "header_width", "returns"),
     ("out.push(bytes[2])", "out.push(bytes[1])", "append_header", "returns"),
     ("child - start > 13", "child - start >= 13", "seal", "returns"),
@@ -74,5 +76,7 @@ check("records", "records", [
 ])
 check("qualified", "qualified", [
     ("(true, xml::NsMatch", "(false, xml::NsMatch", "select", "returns"),
+    ("uri == wanted && (name", "uri != wanted && (name", "accepts", "returns"),
+    ("present || value", "present && value", "attribute", "returns"),
     ("Uri(uri), local", "Uri(local), uri", "select", "returns"),
 ])
