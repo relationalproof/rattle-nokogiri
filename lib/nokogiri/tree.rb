@@ -424,7 +424,8 @@ module Nokogiri
       def [](index, length = NO_LENGTH)
         list = @members || EMPTY_MEMBERS
         values = length.equal?(NO_LENGTH) ? list[index] : list[index, length]
-        values.is_a?(Array) ? NodeSet.new(document, values) : values
+        # A slice already owns an ordered subset of unique members.
+        values.is_a?(Array) ? NodeSet.from_snapshot(document, values.freeze) : values
       end
 
       def to_a

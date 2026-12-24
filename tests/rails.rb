@@ -87,3 +87,15 @@ before << br
 italic.add_child(bold)
 puts [before.map(&:name), separate.length, italic.children.map(&:name), fragment.to_html].inspect
 puts [bold.children.empty?, br.children.empty?, italic.children.first.equal?(bold)].inspect
+
+fragment = Loofah.html4_fragment("<div>#{"<i>item</i>" * 20}</div>")
+nodes = fragment.children.first.children
+slice = nodes[1, 12]
+range = nodes[2..5]
+puts [slice.respond_to?(:scrub!), slice.document.equal?(nodes.document), slice.length, range.length].inspect
+slice << slice.first
+slice << nodes.last
+puts [slice.length, range.length, nodes.length, slice.last.equal?(nodes.last)].inspect
+slice.first.unlink
+puts [slice.length, nodes.length, fragment.children.first.children.length, range.first.equal?(nodes[2])].inspect
+puts [nodes[20, 0].empty?, nodes[50, 1].nil?, nodes[-2..-1].map(&:text)].inspect
