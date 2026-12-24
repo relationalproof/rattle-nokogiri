@@ -136,3 +136,13 @@ node = Nokogiri.XML("<r k='v'/>").root
 context = Nokogiri::XML::XPathContext.new(node)
 rejects(Nokogiri::XML::XPath::SyntaxError) { context.send(:matches_field, node, :unknown, "k", "v") }
 puts "unknown HTML events and XPath field operations are rejected"
+
+# Apply the byte cap only to declarations, including late rebinding.
+uri = "u" * 1024
+doc = Nokogiri.XML("<r xmlns:p='#{uri}'><p:a k='#{uri}x'/></r>")
+child = doc.root.element_children.first
+raise unless child.namespace.href == uri && child["k"].bytesize == 1025
+["<r xmlns='#{uri}x'/>", "<r>#{'<a/>' * 40}<a xmlns:p='#{uri}x'/></r>"].each do |xml|
+  rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(xml) }
+end
+puts "namespace declaration size checks include late declarations and exclude ordinary values"

@@ -94,6 +94,10 @@ check("records", "records", [
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
 check("qualified", "qualified", [
+    ("byte == 58", "byte == 59", "colon", "returns"),
+    ("value.len() > 1024", "value.len() >= 1024", "scope_attr", "returns"),
+    ("child && prefix", "prefix", "scope_row"),
+    ("info = scope_row(info, row);", "info = scope_row((false, false, false, false), row);", "scopes"),
     ("index += 1;", "index += 0;", "shared"),
     ("ordinal == 0", "ordinal != 0", "append_slot", "returns"),
     ("ids.push(id);", "ids.push(0);", "sample_table", "add_row"),

@@ -58,25 +58,11 @@ pub fn document(input: &[u8], capacity: usize) -> Option<Vec<u8>> {
     if rows.len() > 65536 { return None; }
     // Resolve expanded names before exposing a single Ruby node. Keep
     // lexical prefixes in the tape for namespace_definitions and display.
-    let qualified = rows.iter().any(|row| matches!(row.0, NodeKind::Element)
-        && (row.2.contains(&b':') || row.3.iter().any(|a| a.0 == b"xmlns" || a.0.contains(&b':'))));
+    let (qualified, nested, prefixed, oversized) = qualified::scopes(&rows);
+    if oversized { return None; }
     if !qualified {
         let capacity = input.len() + rows.len() * 14;
         return super::arena::encode(rows, capacity, None);
-    }
-    // Collect scope facts during the mandatory URI bound check. A prefixed
-    // element needs local name decoding even when the binding is inherited.
-    let mut nested = false;
-    let mut prefixed = false;
-    for row in &rows {
-        if !matches!(row.0, NodeKind::Element) { continue; }
-        if row.1.is_some() && row.2.contains(&b':') { prefixed = true; }
-        for (key, uri) in &row.3 {
-            if key == b"xmlns" || key.starts_with(b"xmlns:") {
-                if uri.len() > 1024 { return None; }
-                if row.1.is_some() { nested = true; }
-            }
-        }
     }
     let root_scope = Some(!nested && !prefixed);
     if capacity > 0 {

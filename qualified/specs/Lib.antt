@@ -1,3 +1,5 @@
+from Rattle.core.specs.Sequences.Search use starts_with
+from Rattle.xml.specs use xmlns_prefix, xmlns_colon
 from native.List use get_elem?
 from Rattle.records.specs use Pair, Field
 from RattleGenerated.Prelude use take, drop, length, cond, ◌≢◌
@@ -144,3 +146,37 @@ abbrev pub shared : NsNodes → ℕ → Nodes → List ℕ → List ℕ
 shared names i (row ∷ rows) (slot ∷ slots) =
   indexed_entry names slot i row ++ shared names (i + 1) rows slots
 shared _ _ _ _ = []
+
+abbrev pub colon : List ℕ → Bool
+colon [] = false
+colon (b ∷ rest) = eqb b 58 || colon rest
+
+-- Requires resolution, descendant declaration, prefixed descendant,
+-- and declaration URI overflow, respectively.
+abbrev pub Scope : Type 0
+Scope = Bool × Bool × Bool × Bool
+
+abbrev pub declaration : List ℕ → Bool
+declaration key = list_eq eqb key xmlns_prefix || starts_with eqb key xmlns_colon
+
+abbrev pub scope_attr : Scope → Bool → List ℕ → List ℕ → Scope
+scope_attr s child key value =
+  (s.0 || declaration key || colon key, s.1 || (child && declaration key), s.2,
+   s.3 || (declaration key && ltb 1024 (length value)))
+
+abbrev pub scope_attrs : Fields → Bool → Scope → Scope
+scope_attrs [] _ s = s
+scope_attrs (a ∷ rest) child s = scope_attrs rest child (scope_attr s child a.0 a.1)
+
+abbrev pub descendant : Option ℕ → Bool
+descendant None = false
+descendant (Some _) = true
+
+abbrev pub scope_row : Scope → Row → Scope
+scope_row s row = cond (element_kind row.0)
+  (scope_attrs row.3 (descendant row.1)
+    (s.0 || colon row.2, s.1, s.2 || (descendant row.1 && colon row.2), s.3)) s
+
+abbrev pub scopes : Nodes → Scope → Scope
+scopes [] s = s
+scopes (row ∷ rest) s = scopes rest (scope_row s row)

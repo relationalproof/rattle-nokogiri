@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.qualified.crate.given use search-given, append_hit-given, match_row-given, field-given, append_attrs-given, append_index-given, same_shape-given, candidate-given, copy_bytes-given, copy_fields-given, sample_table-given, append_rebound-given, shared-given
-from RattleGenerated.Prelude use ◌<◌, ◌++◌, ◌≡◌, ◌+◌, length, ◌≤◌, true
+from Rattle.qualified.crate.given use search-given, append_hit-given, match_row-given, field-given, append_attrs-given, append_index-given, same_shape-given, candidate-given, copy_bytes-given, copy_fields-given, sample_table-given, append_rebound-given, shared-given, colon-given, scope_row-given, scopes-given
+from RattleGenerated.Prelude use ◌<◌, ◌++◌, ◌≡◌, ◌+◌, length, ◌≤◌, true, false
 use Rattle.qualified.specs as specs
 
 abbrev pub field {𝓁} : field-given {𝓁, _}
@@ -82,4 +82,19 @@ shared = record {
     (length now.row-iterator ≡ length now.rest.now) × (length now.out.old ≤ now.capacity) ×
     (now.out.old ++ specs.shared now.names.now now.index now.row-iterator now.rest.now ≡
       now.args.out.old ++ specs.shared now.names.now 0 now.rows.now now.slots.now);
+}
+
+abbrev pub colon {𝓁} : colon-given {𝓁, _}
+colon = record {
+  loop-byte = λ now. specs.colon now.byte-iterator ≡ specs.colon now.name.now;
+}
+
+abbrev pub scope_row {𝓁} : scope_row-given {𝓁, _}
+scope_row = record {
+  loop-attr = λ now. specs.scope_attrs now.attr-iterator now.child now.info ≡ specs.scope_row now.s now.row.now;
+}
+
+abbrev pub scopes {𝓁} : scopes-given {𝓁, _}
+scopes = record {
+  loop-row = λ now. specs.scopes now.row-iterator now.info ≡ specs.scopes now.rows.now (false, false, false, false);
 }

@@ -163,3 +163,22 @@ fn shared_matches_full_index() {
     assert_eq!(super::shared(&mut Vec::new(), &[], &rows, &slots, 1024), None);
     assert_eq!(super::shared(&mut Vec::new(), &names, &rows, &[0, 2, 0, 1, 0, 2, 1], 1024), None);
 }
+
+#[test]
+fn scope_classification() {
+    let plain = xml::parse_dom(b"<r xmlnsx='v'>a:b<!--xmlns:--></r>").unwrap();
+    assert_eq!(super::scopes(&plain), (false, false, false, false));
+    let root = xml::parse_dom(b"<p:r xmlns:p='u'><a p:k='v'/></p:r>").unwrap();
+    assert_eq!(super::scopes(&root), (true, false, false, false));
+    let nested = xml::parse_dom(b"<r xmlns='u'><a xmlns=''/></r>").unwrap();
+    assert_eq!(super::scopes(&nested), (true, true, false, false));
+    let prefix = xml::parse_dom(b"<r xmlns:p='u'><p:a/></r>").unwrap();
+    assert_eq!(super::scopes(&prefix), (true, false, true, false));
+    let mut value = Vec::new();
+    for _ in 0..1024 { value.push(b'u'); }
+    let initial = (false, false, false, false);
+    assert_eq!(super::scope_attr(initial, true, b"xmlns:p", &value), (true, true, false, false));
+    value.push(b'u');
+    assert_eq!(super::scope_attr(initial, true, b"xmlns:p", &value), (true, true, false, true));
+    assert_eq!(super::scope_attr(initial, true, b"p:id", &value), (true, false, false, false));
+}
