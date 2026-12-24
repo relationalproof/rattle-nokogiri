@@ -40,6 +40,9 @@ doc = Nokogiri.XML(xml)
 cleaner = Rails::HTML4::SafeListSanitizer.new
 jobs = {
   "XML parse" => [15, ->(_) { Nokogiri.XML(xml).root.name }],
+  "parse + visit all" => [15, lambda { |_|
+    Nokogiri.XML(xml).root.element_children.sum { |n| n["id"].to_i + n.text.to_i }
+  }],
   "HTML4 fragment" => [100, ->(_) { Nokogiri::HTML4.fragment(fragment).text }],
   "Rails safe list" => [50, ->(_) { cleaner.sanitize(fragment, tags: %w[p b]) }],
   "parse + first XPath" => [15, ->(_) { Nokogiri.XML(xml).at_xpath("//item[@id='199']").text }],
