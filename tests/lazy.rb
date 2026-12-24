@@ -284,3 +284,11 @@ first = large.at_xpath("//b")
 first.unlink
 raise unless large.root.text == "start茶&#{expected.delete_prefix("茶!&")}end"
 puts "large subtree text skips comments and falls back after descendant removal"
+
+doc = Nokogiri.XML("<r><v>茶🙂</v><v><![CDATA[冷水]]></v><!--字--></r>")
+values = doc.root.element_children.map(&:text)
+raise unless values == ["茶🙂", "冷水"]
+values.each { |value| raise unless value.encoding == Encoding::UTF_8 && value.valid_encoding? }
+values.first.force_encoding(Encoding::BINARY).clear
+raise unless doc.root.text == "茶🙂冷水" && doc.root.children.last.content == "字"
+puts "UTF-8 payload slices remain independent of binary record headers and caller edits"

@@ -83,7 +83,7 @@ module RattleNokogiri
       return +"" if start == limit
       kind = @bytes.getbyte(start)
       if (kind == 3 || kind == 4) && @bytes.unpack1("V", offset: start + 5) == limit
-        return @bytes.byteslice(start + 9, limit - start - 10).force_encoding(Encoding::UTF_8)
+        return utf8.byteslice(start + 9, limit - start - 10)
       end
       return unless @document.send(:search_arena).equal?(self)
       return if @document.instance_variable_get(:@decorators) || (@cuts && cut_inside?(start, limit))
@@ -212,8 +212,14 @@ module RattleNokogiri
       @bytes.unpack1("V", offset: offset)
     end
 
+    # Only slice validated character payloads from this view. The record
+    # headers are binary and all offset searches must stay on @bytes.
+    def utf8
+      @utf8 ||= @bytes.dup.force_encoding(Encoding::UTF_8).freeze
+    end
+
     def string(start, limit)
-      @bytes.byteslice(start, limit - start).force_encoding(Encoding::UTF_8)
+      utf8.byteslice(start, limit - start)
     end
 
     def node(offset)
