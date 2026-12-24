@@ -86,3 +86,13 @@ puts temp.parent.nil?
 doc.root = nil
 puts doc.root.nil?
 puts root.parent.nil?
+doc = Nokogiri.XML("<r><a/><b/><c/></r>")
+items = doc.root.children
+puts items[0..1].map(&:name).inspect
+puts items[-2, 2].map(&:name).inspect
+puts items[9, 1].nil?
+empty = items.first.children
+empty << items.last
+puts empty.length
+puts items.first.children.length
+puts items[1].children.length

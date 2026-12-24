@@ -302,11 +302,15 @@ module Nokogiri
     end
 
     class NodeSet
+      EMPTY_MEMBERS = [].freeze
+      NO_LENGTH = Object.new.freeze
+      private_constant :EMPTY_MEMBERS, :NO_LENGTH
+
       # Tree children and axis results are already unique. Copy on write
       # keeps the returned set independent of both source and cache.
       def self.from_unique(document, nodes)
-        set = new(document)
-        set.instance_variable_set(:@members, nodes.dup)
+        set = new(document, EMPTY_MEMBERS)
+        set.instance_variable_set(:@members, nodes.dup) unless nodes.empty?
         set
       end
 
@@ -323,16 +327,17 @@ module Nokogiri
       end
 
       def length
-        (@members || []).length
+        (@members || EMPTY_MEMBERS).length
       end
 
-      def [](index, *length)
-        values = (@members || [])[index, *length]
+      def [](index, length = NO_LENGTH)
+        list = @members || EMPTY_MEMBERS
+        values = length.equal?(NO_LENGTH) ? list[index] : list[index, length]
         values.is_a?(Array) ? NodeSet.new(document, values) : values
       end
 
       def to_a
-        (@members || []).dup
+        (@members || EMPTY_MEMBERS).dup
       end
 
       def |(other)
