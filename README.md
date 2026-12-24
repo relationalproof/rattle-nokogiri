@@ -70,7 +70,7 @@ Elements also store the first child offset. Reading text can skip the
 element name and attributes. Reading a single attribute compares keys in
 place and decodes only the requested value. A
 [wrapper cache](lib/rattle_nokogiri/arena.rb) gives each accessed node one
-Ruby identity. Namespace declarations and qualified names use eager construction.
+Ruby identity. Reading element children skips text and comment wrappers. Namespace declarations and qualified names use eager construction.
 
 Simple whole-document descendant searches for an element name or wildcard,
 optionally with one attribute presence, equality or CSS class test, scan the
@@ -85,13 +85,15 @@ or indexes and returns independent NodeSets.
 - [Verification](verify.sh) checks Rattle test verdicts against the exact harnesses, builds the native bridge theorem and loads the optimized shared object.
 - [AnTT specifications](axis/specs/Lib.antt) cover child and descendant selection and the output length. The [HTML scanner](html/src/lib.rt) proves its quote-aware tag boundary, first closing-tag candidate offset and ASCII name folding, with bounds or length contracts. The [pinned XML core](vendor/rattle-xml) has separate contracts and proofs.
 - The [record contracts](records/src/lib.rt) specify the exact header bytes, width and placement of little-endian offset words in the reserved slots. Successful writes require ordered, representable offsets. Further [specifications](records/specs/Lib.antt) cover the first NUL delimiter and its bound, name and wildcard selection, attribute presence, equality and whole-word matching.
-- [Fifteen mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order.
+- The [direct scanner](records/src/lib.rt) checks the sentinel and query mode. Each successful record step consumes a positive number of bytes bounded by the remaining input. The [loop proof](records/proofs/Lib.antt) establishes strictly increasing result offsets between the sentinel and the end of the input. The scan uses a temporary vector of machine-word offsets before packing 32-bit results for Ruby.
+- [Seventeen mutations](tests/proof_mutations.py) must fail at the intended proof goals. [An independent oracle](tests/axis.rb) checks 1,024 axis inputs by walking parent chains backwards. A [record test](tests/records.rb) walks 128 generated trees independently of the encoded offsets and checks 768 direct query results in document order. It also rejects partial records at 28 truncation points. [Mixed-content searches](tests/lookup.rb) compare 256 more ordered results against the native gem.
 - [Differential tests](tests/check.rb) compare actual outputs against the native gem, including [256 generated inputs](tests/generated.rb). Additional tests exercise rejected requests, concurrent independent documents, maximum depth, a 1 MiB input and a 10,000-node selection.
 - Coverage gates apply to Ruby adapter code under `lib/` at 97% line and 85% branch coverage. Use `SHOW_MISSES=1 ruby tests/check.rb` to inspect uncovered lines.
 
 The functional proofs cover specific Rattle kernels. The native bridge uses the
 Rattle Rust dialect. The optimized joined shared object, CRuby, Fiddle,
-selection of header slots by the encoder, whole-document scan order,
+selection of header slots by the encoder, completeness of query matches,
+packing results for Ruby,
 Ruby tree construction, selector parsing,
 HTML recovery and sanitization policy lie outside those proofs. There is no end-to-end correctness or security claim.
 
