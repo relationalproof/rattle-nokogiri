@@ -49,6 +49,7 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8], packed: bool) -> O
     limits.push(bytes.len());
     let mut cursor = 1;
     let mut count = 0;
+    let mut packed_bytes = 0;
     while let Some(&limit) = limits.last() {
         if cursor == limit {
             limits.pop();
@@ -62,23 +63,28 @@ pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8], packed: bool) -> O
             let payload = &bytes[cursor + 13..child];
             let tag = &payload[..records::field_len(payload)?];
             let depth = limits.len();
-            let (next, emit, enter) = records::path_step(
-                tag, names[depth - 1], depth, names.len(), cursor, child, end, limit)?;
-            if emit {
-                if packed {
-                    records::sibling_output(output, count * 8, 1, cursor, child, end)?;
-                } else {
+            let (next, enter) = if packed {
+                let (next, _, enter, written) = records::packed_step(
+                    tag, names[depth - 1], depth, names.len(), cursor, child, end, limit,
+                    output, packed_bytes)?;
+                packed_bytes = written;
+                (next, enter)
+            } else {
+                let (next, emit, enter) = records::path_step(
+                    tag, names[depth - 1], depth, names.len(), cursor, child, end, limit)?;
+                if emit {
                     output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
+                    count += 1;
                 }
-                count += 1;
-            }
+                (next, enter)
+            };
             if enter { limits.push(end); }
             cursor = next;
             continue;
         }
         cursor = end;
     }
-    Some(count)
+    Some(if packed { packed_bytes / 8 } else { count })
 }
 
 /// Store only qualified elements. The ordinal counts all XML rows,

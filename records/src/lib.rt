@@ -406,3 +406,25 @@ pub fn siblings(bytes: &[u8], start: usize, limit: usize, out: &mut [u8]) -> Opt
     }
     Some(written)
 }
+
+/// Couple the traversal decision to the exact packed write. A miss or
+/// descent preserves both the output buffer and the write cursor.
+#[total]
+pub fn packed_step(tag: &[u8], test: &[u8], depth: usize, count: usize,
+                   start: usize, child: usize, end: usize, limit: usize,
+                   out: &mut [u8], at: usize) -> Option<(usize, bool, bool, usize)>
+    ensures {
+        elim result [ None ↦ ⊤ | Some p ↦
+          (specs.path_step tag.now test.now depth count start child end limit ≡ Some (p.0, p.1, p.2)) ×
+          (out.new ≡ cond p.1 (specs.write out.old at (specs.packed start child end)) out.old) ×
+          (p.3 ≡ cond p.1 (at + 8) at) × (p.3 ≤ length out.old) × (start < p.0) × (p.0 ≤ limit) ]
+    }
+{
+    if at > out.len() { return None; }
+    let (next, hit, enter) = path_step(tag, test, depth, count, start, child, end, limit)?;
+    let mut written = at;
+    if hit {
+        written = sibling_output(out, at, 1, start, child, end)?;
+    }
+    Some((next, hit, enter, written))
+}

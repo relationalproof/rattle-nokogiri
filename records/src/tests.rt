@@ -145,3 +145,14 @@ fn sibling_ranges() {
     assert_eq!(super::siblings(tape, 12, 12, &mut []), Some(0));
     assert_eq!(super::siblings(tape, 0, 28, &mut out), None);
 }
+
+#[test]
+fn packed_path_decisions() {
+    let mut out = [7; 9];
+    assert_eq!(super::packed_step(b"a", b"b", 1, 1, 1, 17, 24, 24, &mut out, 1), Some((24, false, false, 1)));
+    assert_eq!(super::packed_step(b"a", b"a", 1, 2, 1, 17, 24, 24, &mut out, 1), Some((17, false, true, 1)));
+    assert_eq!(out, [7; 9]);
+    assert_eq!(super::packed_step(b"a", b"*", 2, 2, 1, 17, 24, 24, &mut out, 2), None);
+    assert_eq!(super::packed_step(b"a", b"*", 2, 2, 1, 17, 24, 24, &mut out, 1), Some((24, true, false, 9)));
+    assert_eq!(out, [7, 1, 0, 16, 1, 0, 24, 0, 0]);
+}

@@ -58,6 +58,7 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("if hit {\n        written", "if !hit {\n        written", "packed_step", "returns"),
     ("child * 1048576", "child * 524288", "sibling_output", "returns"),
     ("cursor = end;", "cursor = start;", "siblings"),
     ("split_at(end - cursor - 10)", "split_at(end - cursor - 9)", "output_step", "returns"),
