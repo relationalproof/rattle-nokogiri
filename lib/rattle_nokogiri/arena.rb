@@ -32,6 +32,12 @@ module RattleNokogiri
       offsets.map! { |offset| node(offset) }
     end
 
+    def path(steps)
+      names = steps.map { |_, name, _| name }
+      return [] unless names.all? { |name| name.is_a?(String) }
+      Native.path_find(@bytes, names.join("\0")).map! { |offset| node(offset) }
+    end
+
     def children(start, limit, owner, elements_only = false)
       list = []
       while start < limit

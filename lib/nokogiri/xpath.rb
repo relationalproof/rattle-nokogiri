@@ -85,6 +85,7 @@ module Nokogiri
         # path in parent order needs neither deduplication nor a DOM snapshot.
         if paths.length == 1 && root.document.send(:arena) &&
             paths.first.last.all? { |axis, _, predicates| axis == false && predicates.empty? }
+          return root.send(:arena).path(paths.first.last) if root.document?
           parents = [root]
           paths.first.last.each do |_, test, _|
             children = []

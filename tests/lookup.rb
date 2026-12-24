@@ -35,3 +35,10 @@ rng = Random.new(2718)
   results = [node.xpath("//*[@flag]"), node.xpath("//a[@flag='']"), node.css(".one"), node.xpath("//b")]
   puts results.map { |set| set.map { |entry| entry["id"] } }.inspect
 end
+
+xml = "<r>t<a><z><b id='skip'/></z></a><a><b id='1'/><!--gap--><b id='2'/></a><a/><c><b id='3'/></c></r>"
+doc = Nokogiri.XML(xml)
+%w[/r/a/b /r/*/b /*/*/* /r/a/*/b /r/c/b /r/b /r/a/b/z].each do |path|
+  puts doc.xpath(path).map { |n| [n.name, n["id"]] }.inspect
+end
+puts doc.xpath("/r/a/b").first.equal?(doc.at_xpath("//b[@id='1']"))

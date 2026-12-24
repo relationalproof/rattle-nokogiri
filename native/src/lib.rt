@@ -91,3 +91,11 @@ pub extern "C" fn rn_ns(source: &[u8], query: &[u8], output: &mut [u8]) -> usize
         None => 0,
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_path(bytes: &[u8], path: &[u8], output: &mut [u8]) -> usize {
+    match query::children(bytes, path, output) {
+        Some(count) => count + 1,
+        None => 0,
+    }
+}

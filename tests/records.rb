@@ -82,3 +82,14 @@ one = Native.tape("<el id='文' alt=''/>", document: true)
   end
 end
 puts "rejected #{one.bytesize - 2} partial records"
+
+["\0\1", one.dup.tap { |s| s[6, 4] = [1].pack("V") },
+ one.dup.tap { |s| s[10, 4] = [0].pack("V") }].each do |invalid|
+  begin
+    Native.path_find(invalid, "el")
+    raise "invalid path bounds accepted"
+  rescue ArgumentError
+  end
+end
+raise unless Native.path_find(one, (["*"] * 129).join("\0")).empty?
+puts "bounded child-path jumps"

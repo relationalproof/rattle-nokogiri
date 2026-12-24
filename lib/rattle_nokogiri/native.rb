@@ -36,6 +36,17 @@ module RattleNokogiri
       output.unpack("V#{size - 1}")
     end
 
+    PATH_FIND = extern("size_t rn_path(void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :PATH_FIND
+    private_class_method :rn_path
+
+    def self.path_find(bytes, path)
+      output = NUL * (4 * [bytes.bytesize / 16, 32_768].min)
+      size = PATH_FIND.call(bytes, bytes.bytesize, path, path.bytesize, output, output.bytesize)
+      raise ArgumentError, "invalid child path" unless size.between?(1, output.bytesize / 4 + 1)
+      output.unpack("V#{size - 1}")
+    end
+
     NS_FIND = extern("size_t rn_ns(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :NS_FIND
     private_class_method :rn_ns

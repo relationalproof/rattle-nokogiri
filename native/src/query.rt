@@ -31,3 +31,50 @@ pub fn namespaced(source: &[u8], query: &[u8], output: &mut [u8]) -> Option<usiz
     }
     Some(hits.len())
 }
+
+fn word(bytes: &[u8], at: usize) -> Option<usize> {
+    let field = bytes.get(at..at + 4)?;
+    Some(u32::from_le_bytes([field[0], field[1], field[2], field[3]]) as usize)
+}
+
+/// Only descend through matched ancestors. Every jump is checked against
+/// the enclosing subtree and must advance beyond the current header.
+pub fn children(bytes: &[u8], path: &[u8], output: &mut [u8]) -> Option<usize> {
+    if bytes.first() != Some(&0) || bytes.len() > u32::MAX as usize { return None; }
+    let mut names = Vec::new();
+    for name in path.split(|&byte| byte == 0) {
+        if name.is_empty() { return None; }
+        if names.len() == 128 { return Some(0); }
+        names.push(name);
+    }
+    let mut limits = Vec::new();
+    limits.push(bytes.len());
+    let mut cursor = 1;
+    let mut count = 0;
+    while let Some(&limit) = limits.last() {
+        if cursor == limit {
+            limits.pop();
+            continue;
+        }
+        let end = word(bytes, cursor + 5)?;
+        if end <= cursor + 9 || end > limit { return None; }
+        if bytes[cursor] == 1 {
+            let child = word(bytes, cursor + 9)?;
+            if child <= cursor + 13 || child > end { return None; }
+            let payload = &bytes[cursor + 13..child];
+            let tag = &payload[..records::field_len(payload)?];
+            if records::candidate(tag, names[limits.len() - 1]) {
+                if limits.len() == names.len() {
+                    output.get_mut(count * 4..count * 4 + 4)?.copy_from_slice(&(cursor as u32).to_le_bytes());
+                    count += 1;
+                } else {
+                    limits.push(end);
+                    cursor = child;
+                    continue;
+                }
+            }
+        }
+        cursor = end;
+    }
+    Some(count)
+}
