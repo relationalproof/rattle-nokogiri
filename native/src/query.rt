@@ -198,3 +198,55 @@ pub fn attribute_text(bytes: &[u8], ranges: &[u8], key: &[u8], output: &mut [u8]
     }
     Some(written)
 }
+
+/// Without descendant declarations, a tag and its ordered attribute keys
+/// determine all expanded names. Ask RattleXML to validate each combination
+/// once, including collisions after expansion and the reserved xml prefix.
+/// Return None to use the ordinary resolver on more diverse documents.
+pub fn shared_index(rows: &mut xml::Nodes, capacity: usize) -> Option<Vec<u8>> {
+    if rows.len() < 32 || !matches!(rows[0].0, xml::NodeKind::Element) { return None; }
+    let mut samples = Vec::new();
+    let mut ids = Vec::with_capacity(rows.len());
+    samples.push((xml::NodeKind::Element, None, rows[0].2.clone(), rows[0].3.clone()));
+    ids.push(0);
+    for row in &rows[1..] {
+        if !matches!(row.0, xml::NodeKind::Element) {
+            ids.push(0);
+            continue;
+        }
+        if row.3.iter().any(|a| a.0 == b"xmlns" || a.0.starts_with(b"xmlns:")) {
+            return None;
+        }
+        let mut id = 1;
+        while id < samples.len() {
+            let sample = &samples[id];
+            if sample.2 == row.2 && sample.3.len() == row.3.len()
+                && sample.3.iter().zip(&row.3).all(|(a, b)| a.0 == b.0) { break; }
+            id += 1;
+        }
+        if id == samples.len() {
+            if id > 16 { return None; }
+            samples.push((xml::NodeKind::Element, Some(0), row.2.clone(), row.3.clone()));
+        }
+        ids.push(id);
+    }
+    let mut names = xml::resolve_namespaces(&samples)?;
+    let mut index = Vec::with_capacity(capacity.min(rows.len() * 64));
+    for (i, row) in rows.iter_mut().enumerate() {
+        if !matches!(row.0, xml::NodeKind::Element) { continue; }
+        let entry = &mut names[ids[i]];
+        // The root retains its own declarations and values. Other samples
+        // have no declarations, so attribute order is exactly lexical order.
+        if i != 0 { exchange_values(&mut entry.4, &mut row.3); }
+        let fits = qualified::append_entry(&mut index, entry, i as u32, capacity);
+        if i != 0 { exchange_values(&mut entry.4, &mut row.3); }
+        if !fits { return None; }
+    }
+    Some(index)
+}
+
+fn exchange_values(resolved: &mut xml::NsAttrs, lexical: &mut xml::Attributes) {
+    for (a, b) in resolved.iter_mut().zip(lexical) {
+        std::mem::swap(&mut a.2, &mut b.1);
+    }
+}

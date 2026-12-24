@@ -73,3 +73,10 @@ end
   b = doc.root.element_children.first.element_children.first
   puts [b.namespace&.href, b.name, b["p:k"], b.attribute_with_ns("k", "urn:p").value, b["xml:lang"]].inspect
 end
+
+# Force the diverse-key fallback and verify every original attribute value.
+[4, 18].each do |count|
+  entries = Array.new(64) { |i| "<p:e#{i % count} p:v='#{i}'/>" }
+  doc = Nokogiri.XML("<r xmlns:p='urn:p'>#{entries.join}</r>")
+  puts doc.xpath("//p:*").map { |n| [n.name, n.attribute_with_ns("v", "urn:p").value] }.inspect
+end

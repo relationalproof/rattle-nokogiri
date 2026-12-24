@@ -182,3 +182,26 @@ size.times do |capacity|
 end
 raise unless Native.texts(mixed, range, "skip茶B".bytesize) == "skip茶B"
 puts "exact fit and every shorter batch capacity"
+
+# Reuse ordered keys across different parents and distinct values. Compare
+# the emitted index with resolving every row of the original source.
+64.times do |round|
+  nodes = Array.new(48) do |i|
+    fields = ["p:k='#{i}'", "id='v#{i}'", "xml:lang='zh'"].rotate(i % 3)
+    "<g><!--#{i}--><p:x #{fields.join(' ')}>字</p:x></g>"
+  end
+  nodes[22] = "<g xmlns:p='urn:q'><p:x p:k='22'/></g>" if round.odd?
+  source = "<r xmlns='urn:r' xmlns:p='urn:p' id='root'>#{nodes.join}</r>"
+  tape = Native.tape(source, document: true)
+  raise unless tape.getbyte(-1) == 255
+  base = tape.unpack1("V", offset: tape.bytesize - 5)
+  index = tape.byteslice(base, tape.bytesize - base - 5)
+  [["urn:p", "x", "urn:p", "k", (round % 48).to_s, "equal"],
+   ["urn:q", "*", "urn:q", "k", "", "present"],
+   ["urn:r", "r", "", "id", "root", "equal"]].each do |fields|
+    query = fields.join("\0")
+    expected = Native.ns_find(source, query, 256, false)
+    raise "scope mismatch #{round}" unless Native.ns_find(index, query, 256, true) == expected
+  end
+end
+puts "192 repeated and shadowed qualified searches agree with full resolution"

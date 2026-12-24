@@ -14,7 +14,7 @@ fn finish_element(bytes: &mut [u8], (_, start, child): (usize, usize, usize)) ->
 pub fn encode(rows: Nodes, capacity: usize, qualified_rows: bool) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(capacity);
     bytes.push(0);
-    let mut positions = Vec::new();
+    let mut positions = Vec::with_capacity(if qualified_rows { rows.len() * 4 } else { 0 });
     // A single root scope suffices for unprefixed descendants when no
     // descendant declares a namespace. Qualified attributes are allowed.
     let mut root_scope = qualified_rows;

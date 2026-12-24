@@ -56,3 +56,9 @@ paragraph = html.children.first
 paragraph.add_child(Nokogiri::XML::CDATA.new(html.document, "<unsafe>"))
 rejects { html.to_html }
 rejects(NotImplementedError) { RattleNokogiri::HTML.write(+"", paragraph.attribute("id")) }
+
+# Late changes to the ordered attribute keys must undergo validation.
+["<p:x z:id='1'/>", "<p:x p:id='1' q:id='2'/>", "<p:x xmlns:p=''/>"].each do |last|
+  source = "<r xmlns:p='urn:p' xmlns:q='urn:p'>" + "<p:x p:id='1'/>" * 40 + last + "</r>"
+  rejects(Nokogiri::XML::SyntaxError) { Nokogiri.XML(source) }
+end
