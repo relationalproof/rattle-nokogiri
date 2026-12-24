@@ -96,3 +96,14 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 
 These counts exclude native allocations. The baseline comes from the
 [previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51526351581).
+
+## Locating the cost of a query
+
+Run `ruby bench/stages.rb` for cumulative SVG and RSS costs on the Rattle
+adapter. Each stage starts from the same frozen input and parses a fresh
+document. The first SVG measurement stops after the native tape is built.
+The selection stages include parsing. The full cases also read fields.
+The script reports the median of seven batches of 100 operations and the
+Ruby object count in that batch. Independent samples can fluctuate, so the
+stage differences are estimates. The end-to-end comparison above checks
+results against the gem.

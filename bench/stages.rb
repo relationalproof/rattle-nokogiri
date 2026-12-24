@@ -1,0 +1,29 @@
+# Cumulative costs on a fresh document. Time each stage independently
+# so the wrappers created by a previous sample cannot be reused.
+require_relative "../lib/rattle_nokogiri"
+require_relative "../tests/workloads"
+require "benchmark"
+
+def measure(label, &operation)
+  operation.call
+  samples = Array.new(7) do
+    GC.start
+    before = GC.stat(:total_allocated_objects)
+    seconds = Benchmark.realtime { 100.times(&operation) }
+    [seconds * 10_000, (GC.stat(:total_allocated_objects) - before) / 100]
+  end
+  printf "%-25s %9.2f us %6d objects\n", label, *samples.sort[3]
+end
+
+svg = Workloads.drawing.freeze
+ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
+measure("SVG native tape") { RattleNokogiri::Native.tape(svg, document: true) }
+measure("SVG parse") { Nokogiri.XML(svg) }
+measure("SVG parse and select") { Nokogiri.XML(svg).xpath("//s:use[@x:href]", ns) }
+measure("SVG full") { Workloads.process(:drawing, svg) }
+
+feed = Workloads.feed.freeze
+measure("RSS parse") { Nokogiri.XML(feed) }
+measure("RSS parse and select") { Nokogiri.XML(feed).xpath("/rss/channel/item") }
+measure("RSS full") { Workloads.process(:feed, feed) }
+measure("RSS batched") { Workloads.process(:feed_batch, feed) }
