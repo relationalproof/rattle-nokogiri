@@ -407,3 +407,25 @@ raise unless doc.root.instance_variable_get(:@limit).between?(4096, 16_383)
 raise unless doc.root.element_children.size == 110 && wrappers(doc) == 111
 raise unless doc.root.text == "ab茶" * 110
 puts "medium mixed sibling ranges bypass character wrappers"
+
+doc = Nokogiri.XML("<r><a id='1'>one</a><a id='2'>two</a></r>")
+pairs = doc.root.element_children
+reversed = Nokogiri::XML::NodeSet.new(doc, pairs.to_a.reverse)
+raise unless reversed.attribute_text_rows("id") == [["2", "two"], ["1", "one"]]
+fresh = doc.create_element("a")
+mixed = Nokogiri::XML::NodeSet.new(doc, [pairs.first, fresh])
+raise unless mixed.attribute_text_rows("id") == [["1", "one"], [nil, ""]]
+raise unless doc.root.xpath("absent/child").empty?
+raise unless doc.xpath("//a" + " " * 4100).length == 2
+raise unless doc.xpath("/p:r", "p" => "urn:absent").empty?
+raise if fresh.attribute_with_ns("unknown", nil)
+fresh["added"] = "yes"
+raise unless fresh.attribute_with_ns("added", nil).value == "yes"
+puts "ordered batch fallbacks and uncached queries retain public semantics"
+
+doc = Nokogiri.XML("<r xmlns='urn:a'><a k='xy'/><a/></r>")
+binding = {"p" => "urn:a"}
+raise unless doc.xpath("//p:a[starts-with(@k,'x')]", binding).size == 1
+raise unless doc.xpath("//p:a[@k='xy']", binding).size == 1
+raise unless doc.xpath("//p:a[@k='x\0y']", binding).empty?
+puts "qualified predicates bypass the index for unsupported operators and embedded NUL"
