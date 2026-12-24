@@ -481,3 +481,23 @@ pub fn path_walk(wide: bool, bytes: &[u8], names: &[Vec<u8>], out: &mut [u8]) ->
     if cursor != bytes.len() { return None; }
     Some(written)
 }
+
+/// Append one preorder record before subtree boundaries are known.
+#[total]
+pub fn append_record(out: &mut Vec<u8>, kind: u8, owner: u32, data: &[u8],
+                     attrs: &[(Vec<u8>, Vec<u8>)])
+    ensures { out.new ≡ out.old ++ specs.unsealed kind owner data.now attrs.now }
+{
+    append_header(out, kind, owner);
+    out.extend_from_slice(data);
+    out.push(0);
+    if kind == 1 {
+        for attr in attrs {
+            out.extend_from_slice(attr.0.as_slice());
+            out.push(0);
+            out.extend_from_slice(attr.1.as_slice());
+            out.push(0);
+        }
+        out.push(0);
+    }
+}

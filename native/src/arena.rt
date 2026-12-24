@@ -2,7 +2,6 @@
 //! sentinel. Each record starts with kind, parent and exclusive subtree end.
 //! Elements add the first child (equal to end if childless). All three
 //! references are little-endian byte offsets, never process addresses.
-use super::field;
 use xml::{NodeKind, Nodes};
 
 fn finish_element(bytes: &mut [u8], (_, start, child): (usize, usize, usize)) -> Option<()> {
@@ -35,16 +34,10 @@ pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u
             NodeKind::ProcessingInstruction(_) => return None,
         };
         let owner = path.last().map(|p| p.1).unwrap_or(0);
-        records::append_header(&mut bytes, tag, owner as u32);
-        field(&mut bytes, &data);
+        if tag == 1 && (path.len() >= 128 || attrs.len() >= remaining) { return None; }
+        records::append_record(&mut bytes, tag, owner as u32, &data, &attrs);
         if tag == 1 {
-            if path.len() >= 128 || attrs.len() >= remaining { return None; }
             remaining -= attrs.len() + 1;
-            for (k, v) in attrs {
-                field(&mut bytes, &k);
-                field(&mut bytes, &v);
-            }
-            bytes.push(0);
             path.push((i, start, bytes.len()));
         } else {
             let end = bytes.len();

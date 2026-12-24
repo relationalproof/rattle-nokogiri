@@ -221,3 +221,11 @@ pub data Walk (wide : Bool) (bytes : List ℕ) (names : List (List ℕ)) (origin
     after ≡ cond hit (write before at (path_bytes wide cursor child end)) before →
     size ≡ cond hit (at + cond wide 8 4) at →
     Walk wide bytes names original next (cond enter (stack ++ [ end ]) stack) size after
+
+abbrev pub lexical : List (List ℕ × List ℕ) → List ℕ
+lexical [] = [ 0 ]
+lexical (a ∷ rest) = a.0 ++ [ 0 ] ++ a.1 ++ [ 0 ] ++ lexical rest
+
+abbrev pub unsealed : ℕ → ℕ → List ℕ → List (List ℕ × List ℕ) → List ℕ
+unsealed kind owner payload attrs =
+  header kind owner ++ payload ++ [ 0 ] ++ cond (eqb kind 1) (lexical attrs) []

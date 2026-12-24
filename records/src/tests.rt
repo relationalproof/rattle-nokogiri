@@ -185,3 +185,18 @@ fn path_frames() {
     names.push(deeper);
     assert_eq!(super::path_walk(true, tape, &names, &mut []), Some(0));
 }
+
+#[test]
+fn unsealed_record() {
+    let mut out = Vec::new();
+    out.push(99);
+    let mut attrs = Vec::new();
+    let mut key = Vec::new();
+    key.push(b'k');
+    attrs.push((key, Vec::new()));
+    super::append_record(&mut out, 1, 513, b"r", &attrs);
+    assert_eq!(out.as_slice(), &[99, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 114, 0, 107, 0, 0, 0]);
+    let mut text = Vec::new();
+    super::append_record(&mut text, 3, 1, b"x", &[]);
+    assert_eq!(text.as_slice(), &[3, 1, 0, 0, 0, 0, 0, 0, 0, 120, 0]);
+}
