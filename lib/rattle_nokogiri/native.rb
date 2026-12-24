@@ -24,16 +24,21 @@ module RattleNokogiri
 
     DOCUMENT = extern("size_t rn_document(void*, size_t, void*, size_t)")
 
-    FIND = extern("size_t rn_find(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, size_t, size_t, void*, size_t)")
+    FIND = extern("size_t rn_find(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, void*, size_t)")
+    FIND_EXCEPT = extern("size_t rn_find_except(void*, size_t, void*, size_t, void*, size_t, void*, size_t, unsigned char, size_t, size_t, void*, size_t)")
 
     # Each returned offset represents at least a thirteen-byte header, a
     # nonempty terminated element name and the empty attribute sentinel.
     def self.find(bytes, name, key, value, mode, removed = nil)
       output = NUL * (4 * [bytes.bytesize / 16, 32_768].min)
-      size = FIND.call(bytes, bytes.bytesize, name, name.bytesize, key, key.bytesize,
-                     value, value.bytesize, mode, removed ? removed.begin : 0, removed ? removed.end : 0,
-                       output, output.bytesize)
-      raise ArgumentError, "invalid XML record" if size.zero?
+      size = if removed
+        FIND_EXCEPT.call(bytes, bytes.bytesize, name, name.bytesize, key, key.bytesize,
+                         value, value.bytesize, mode, removed.begin, removed.end, output, output.bytesize)
+      else
+        FIND.call(bytes, bytes.bytesize, name, name.bytesize, key, key.bytesize,
+                  value, value.bytesize, mode, output, output.bytesize)
+      end
+      raise ArgumentError, "invalid XML record" unless size.between?(1, output.bytesize / 4 + 1)
       output.unpack("V#{size - 1}")
     end
 
@@ -59,8 +64,8 @@ module RattleNokogiri
       output.unpack("V#{size - 1}")
     end
 
-    private_constant :NUL, :AXIS, :FIND, :HTML, :XML, :DOCUMENT
-    private_class_method :rn_find, :rn_axis, :rn_html, :rn_xml, :rn_document
+    private_constant :FIND_EXCEPT, :NUL, :AXIS, :FIND, :HTML, :XML, :DOCUMENT
+    private_class_method :rn_find_except, :rn_find, :rn_axis, :rn_html, :rn_xml, :rn_document
 
     def self.tape(source, html: true, document: false)
       raise ArgumentError, "input over 1 MiB" if source.bytesize > 1_048_576
