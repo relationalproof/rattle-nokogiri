@@ -117,7 +117,7 @@ check("qualified", "qualified", [
     ("append_word(out, ordinal);", "append_word(out, 0);", "append_entry", "returns"),
     ("ordinal += 1", "ordinal += 0", "append_index"),
     ("field(out, attr.2.as_slice())", "field(out, attr.1.as_slice())", "append_attrs"),
-    ("out.push(bytes[2])", "out.push(bytes[1])", "append_word", "returns"),
+    ("out.extend_from_slice(&bytes);", "out.extend_from_slice(&[bytes[0], bytes[1], bytes[1], bytes[3]]);", "append_word", "returns"),
     ("(true, xml::NsMatch", "(false, xml::NsMatch", "select", "returns"),
     ("uri == wanted && (name", "uri != wanted && (name", "accepts", "returns"),
     ("present || value", "present && value", "attribute", "returns"),

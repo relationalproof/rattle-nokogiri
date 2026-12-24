@@ -1,13 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.qualified.crate.given use search-given, append_hit-given, match_row-given, field-given, append_attrs-given, append_index-given, same_shape-given, candidate-given, copy_bytes-given, copy_fields-given, sample_table-given, append_rebound-given, shared-given, colon-given, scope_row-given, scopes-given
+from Rattle.qualified.crate.given use search-given, match_row-given, append_attrs-given, append_index-given, same_shape-given, candidate-given, copy_fields-given, sample_table-given, append_rebound-given, shared-given, colon-given, scope_row-given, scopes-given
 from RattleGenerated.Prelude use ◌<◌, ◌++◌, ◌≡◌, ◌+◌, length, ◌≤◌, true, false
 use Rattle.qualified.specs as specs
-
-abbrev pub field {𝓁} : field-given {𝓁, _}
-field = record {
-  loop-byte = λ now. now.out.old ++ now.byte-iterator ≡ now.args.out.old ++ now.data.now;
-}
 
 abbrev pub append_attrs {𝓁} : append_attrs-given {𝓁, _}
 append_attrs = record {
@@ -29,11 +24,6 @@ match_row = record {
   attrs-measure = λ now. length now.rest;
 }
 
-abbrev pub append_hit {𝓁} : append_hit-given {𝓁, _}
-append_hit = record {
-  loop-byte = λ now. now.out.old ++ now.byte-iterator ≡ now.args.out.old ++ now.id.now;
-}
-
 abbrev pub search {𝓁} : search-given {𝓁, _}
 search = record {
   loop-rest = λ now. specs.Search now.input.now now.wanted.now now.name.now now.scope.now
@@ -51,11 +41,6 @@ abbrev pub candidate {𝓁} : candidate-given {𝓁, _}
 candidate = record {
   loop-sample = λ now. (now.slot + length now.sample-iterator ≡ length now.samples.now) ×
     (specs.candidate now.slot now.sample-iterator now.row.now ≡ specs.candidate 0 now.samples.now now.row.now);
-}
-
-abbrev pub copy_bytes {𝓁} : copy_bytes-given {𝓁, _}
-copy_bytes = record {
-  loop-byte = λ now. now.bytes ++ now.byte-iterator ≡ now.input.now;
 }
 
 abbrev pub copy_fields {𝓁} : copy_fields-given {𝓁, _}

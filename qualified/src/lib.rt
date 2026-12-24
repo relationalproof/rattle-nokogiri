@@ -39,17 +39,14 @@ pub fn append_word(out: &mut Vec<u8>, index: u32)
     ensures size { length out.new ≡ length out.old + 4 }
 {
     let bytes = index.to_le_bytes();
-    out.push(bytes[0]);
-    out.push(bytes[1]);
-    out.push(bytes[2]);
-    out.push(bytes[3]);
+    out.extend_from_slice(&bytes);
 }
 
 #[total]
 fn field(out: &mut Vec<u8>, data: &[u8])
     ensures { out.new ≡ out.old ++ specs.field data.now }
 {
-    for &byte in data { out.push(byte); }
+    out.extend_from_slice(data);
     out.push(0);
 }
 
@@ -136,7 +133,7 @@ fn append_hit(out: &mut Vec<u8>, id: &[u8], hit: bool)
     ensures { out.new ≡ cond hit (out.old ++ id.now) out.old }
 {
     if !hit { return; }
-    for &byte in id { out.push(byte); }
+    out.extend_from_slice(id);
 }
 
 /// Successful searches account for the entire index and emit exactly
@@ -212,7 +209,7 @@ fn copy_bytes(input: &[u8]) -> Vec<u8>
     ensures { result ≡ input.now }
 {
     let mut bytes = Vec::with_capacity(input.len());
-    for &byte in input { bytes.push(byte); }
+    bytes.extend_from_slice(input);
     bytes
 }
 
