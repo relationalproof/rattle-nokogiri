@@ -217,14 +217,27 @@ module RattleNokogiri
     def attributes(record, limit = nil)
       attrs = nil
       cursor = @bytes.index("\0", record) + 1
+      # Root-only bindings let a single hot key reuse its expanded name.
+      # Match at this byte and require both the key and value delimiters.
+      if block_given? && @key_pattern && @bytes.match?(@key_pattern, cursor)
+        offset = cursor + @hot_key.bytesize + 1
+        return yield(@hot_key, offset, @hot_local, @hot_ns) if @bytes.index("\0", offset) == limit - 2
+      end
       until @bytes.getbyte(cursor) == 0
         key = field(cursor).freeze
         cursor += key.bytesize + 1
         # A single value ends just before the empty-key sentinel. Defer its
         # decoding until the Attr is read. Declarations use the eager path.
         if limit && !attrs && @bytes.index("\0", cursor) == limit - 2
-          return yield(key, cursor) if block_given?
-          return {key => cursor}
+          return {key => cursor} unless block_given?
+          return yield(key, cursor, key, nil) unless @shared_scope
+          prefix, local = attribute_parts(key)
+          ns = prefix && @shared_scope.fetch(prefix)
+          if !@key_pattern && key.bytesize <= 128
+            @hot_key, @hot_local, @hot_ns = key, local, ns
+            @key_pattern = /\G#{Regexp.escape(key.b)}\x00/n
+          end
+          return yield(key, cursor, local, ns)
         end
         value = field(cursor)
         (attrs ||= {})[key] = value

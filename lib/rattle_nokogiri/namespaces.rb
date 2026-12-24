@@ -4,10 +4,7 @@ module Nokogiri
     class Node
       def attribute_with_ns(local, uri)
         if @storage && !@attrs
-          @attrs = @storage.attributes(@record, @start) do |key, offset|
-            scope = attribute_scope
-            prefix, name = scope ? @storage.attribute_parts(key) : [nil, key]
-            ns = prefix && scope.fetch(prefix)
+          @attrs = @storage.attributes(@record, @start) do |key, offset, name, ns|
             next({key => offset}) unless name == local && ns&.href == uri
             attr = Attr.allocate
             attr.send(:setup_attribute, self, key, offset, name, ns)

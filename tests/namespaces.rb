@@ -98,3 +98,15 @@ end
 doc.decorators(Nokogiri::XML::Attr) << decorator
 doc.root.element_children.each { |n| n.attribute_with_ns("k", "urn:x") }
 p observed
+
+# A shared binding may reuse a key, but a dotted name is literal, a longer
+# key is distinct and later attributes must remain visible.
+long = "k" * 129
+doc = Nokogiri.XML("<r xmlns:x='urn:x'><a x:#{long}='long'/><a x:a.b='first'/><a x:a.b='茶'/>" \
+                   "<a x:axb='other'/><a x:a.bc='longer'/><a x:a.b='two' k='second'/><a k='plain'/></r>")
+doc.root.element_children.each do |n|
+  attr = n.attribute_with_ns("a.b", "urn:x")
+  puts [attr&.value, n["k"], n.attribute_nodes.map(&:name)].inspect
+end
+doc = Nokogiri.XML("<r xmlns:x='u'><a x:k='1'/><a xmlns:x='v' x:k='2'/><a x:k='3'/></r>")
+puts doc.root.element_children.map { |n| %w[u v].map { |uri| n.attribute_with_ns("k", uri)&.value } }.inspect
