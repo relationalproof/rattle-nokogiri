@@ -72,3 +72,7 @@ check("records", "records", [
     ("offset < first", "offset <= first", "survivors"),
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
+check("qualified", "qualified", [
+    ("(true, xml::NsMatch", "(false, xml::NsMatch", "select", "returns"),
+    ("Uri(uri), local", "Uri(local), uri", "select", "returns"),
+])

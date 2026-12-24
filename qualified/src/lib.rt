@@ -1,0 +1,16 @@
+//! Successful expanded-name queries must use the namespace-resolved
+//! rows of this source and the supplied URI, local name and filters.
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn select(source: &[u8], uri: Vec<u8>, local: Vec<u8>, filters: xml::NsFilters) -> Option<Vec<usize>>
+    ensures { specs.Selection source.now uri local filters result }
+{
+    let rows = xml::parse_dom_ns(source)?;
+    let mut steps = Vec::new();
+    steps.push((true, xml::NsMatch::Uri(uri), local, filters));
+    Some(xml::select_ns(&rows, None, &steps))
+}
+
+#[cfg(test)]
+mod tests;

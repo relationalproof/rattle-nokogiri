@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "qualified",
+    visibility = ["//native:__pkg__"],
+    deps = ["@rattle//library/std", "@rattle_xml//xml"],
+)
+
+rattle_test(
+    name = "qualified_test",
+    size = "small",
+    crate = ":qualified",
+)

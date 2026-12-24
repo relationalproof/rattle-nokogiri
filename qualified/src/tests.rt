@@ -1,0 +1,9 @@
+#[test]
+fn shadowed() {
+    let input = b"<r xmlns:p='a'><p:x/><g xmlns:p='b'><p:x/></g><p:x/></r>";
+    let mut uri = Vec::new();
+    uri.push(b'a');
+    let mut local = Vec::new();
+    local.push(b'x');
+    assert_eq!(super::select(input, uri, local, Vec::new()).unwrap().as_slice(), &[1, 4]);
+}

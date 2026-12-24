@@ -4,7 +4,7 @@ load("@rattle//bazel:rules.bzl", "rattle_exports", "rattle_join", "rattle_librar
 rattle_library(
     name = "rnbridge",
     cc_deps = [],
-    deps = ["@rattle//library/std", "//axis:xmlaxis", "//html:htmlscan", "//records", "@rattle_xml//xml"],
+    deps = ["@rattle//library/std", "//axis:xmlaxis", "//html:htmlscan", "//records", "//qualified", "@rattle_xml//xml"],
 )
 rattle_exports(name = "exports", crate = ":rnbridge")
 cc_binary(name = "image", linkshared = True, deps = [":exports"])
