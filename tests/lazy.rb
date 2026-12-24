@@ -343,3 +343,10 @@ doc = Nokogiri.XML("<r><a>hi</a></r>")
   raise unless node.line.nil?
 end
 puts "default line numbers consume no instance slot and explicit assignments take precedence"
+
+ids = Nokogiri.XML("<r><a id='' /><a ids='no' id='茶'/><a i='x' id='ok'/><a ID='a'/><a/></r>").root.element_children
+raise unless ids.map { |n| n["id"] } == ["", "茶", "ok", nil, nil]
+raise unless ids.map { |n| n.key?("id") } == [true, true, true, false, false]
+ids.first["id"] = "new"
+raise unless ids.first["id"] == "new"
+puts "first-field id lookup respects length, case, empty values and edits"

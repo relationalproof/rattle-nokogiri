@@ -164,6 +164,12 @@ module RattleNokogiri
       return unless key.is_a?(String)
       size = key.bytesize
       cursor = @bytes.index("\0", record) + 1
+      # XML id is a frequent first key. Check the delimiter as well, so
+      # longer names such as ids still use the ordinary field scan.
+      if key == "id" && @bytes.getbyte(cursor) == 105 &&
+          @bytes.getbyte(cursor + 1) == 100 && @bytes.getbyte(cursor + 2) == 0
+        return field(cursor + 3)
+      end
       until @bytes.getbyte(cursor) == 0
         mid = @bytes.index("\0", cursor)
         if mid - cursor == size
