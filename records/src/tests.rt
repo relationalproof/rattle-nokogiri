@@ -98,3 +98,20 @@ fn row_fields() {
     assert_eq!(super::group_step(true, 40, 4, 40, 40), (true, true, 0));
     assert_eq!(super::group_step(false, 0, 3, 12, 12), (true, false, 0));
 }
+
+#[test]
+fn index_slices() {
+    let input = b"\x03\0\0\0urn:x\0tag\0id\0\0v\0\0";
+    let (ordinal, uri, local, more) = super::index_header(input).unwrap();
+    assert_eq!(ordinal, &[3, 0, 0, 0]);
+    assert_eq!(uri, b"urn:x");
+    assert_eq!(local, b"tag");
+    let (key, fields) = super::field(more).unwrap();
+    assert_eq!(key, b"id");
+    let (ns, value, rest) = super::index_pair(fields).unwrap();
+    assert_eq!(ns, b"");
+    assert_eq!(value, b"v");
+    assert_eq!(rest, &[0]);
+    assert!(super::index_header(b"abc").is_none());
+    assert!(super::index_pair(b"uri\0value").is_none());
+}

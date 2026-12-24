@@ -136,7 +136,7 @@ mod tests;
 
 /// Each field consumes at least its NUL terminator.
 #[total]
-fn field(input: &[u8]) -> Option<(&[u8], &[u8])>
+pub fn field(input: &[u8]) -> Option<(&[u8], &[u8])>
     ensures {
         elim result [ None ↦ specs.delimiter 0 input.now ≡ None | Some p ↦
         (specs.delimiter 0 input.now ≡ Some (length p.0.now)) ×
@@ -253,4 +253,34 @@ pub fn group_step(rows: bool, active: usize, kind: u8, end: usize, next: usize) 
     let close = stop != 0 && next == stop;
     let copy = (kind == 3 || kind == 4) && (!rows || stop != 0);
     (copy, close, if close { 0 } else { stop })
+}
+
+/// A namespace entry starts with a four-byte ordinal followed by the
+/// URI and local name. Keep the ordinal as bytes for the Ruby result.
+#[total]
+pub fn index_header(input: &[u8]) -> Option<(&[u8], &[u8], &[u8], &[u8])>
+    ensures {
+        elim result [ None ↦ ⊤ | Some p ↦
+        (p.0.now ≡ take 4 input.now) × (length p.0.now ≡ 4) ×
+        specs.Pair (drop 4 input.now) p.1.now p.2.now p.3.now ×
+        (length p.3.now < length input.now) ]
+    }
+{
+    if input.len() < 4 { return None; }
+    let (ordinal, fields) = input.split_at(4);
+    let (uri, local, tail) = index_pair(fields)?;
+    Some((ordinal, uri, local, tail))
+}
+
+/// Attribute fields follow a nonempty local key.
+#[total]
+pub fn index_pair(input: &[u8]) -> Option<(&[u8], &[u8], &[u8])>
+    ensures {
+        elim result [ None ↦ ⊤ | Some p ↦
+        specs.Pair input.now p.0.now p.1.now p.2.now × (length p.2.now < length input.now) ]
+    }
+{
+    let (ns, rest) = field(input)?;
+    let (value, tail) = field(rest)?;
+    Some((ns, value, tail))
 }

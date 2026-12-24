@@ -153,3 +153,15 @@ end
   raise "ordinal table #{i}" unless actual == expected.pack("V*")
 end
 puts "128 namespace ordinal tables including text, comments and CDATA"
+
+entry = [7].pack("V") + "urn:x\0tag\0id\0\0v\0\0"
+query = ["urn:x", "tag", "", "id", "v", "equal"].join("\0")
+raise unless Native.ns_find(entry, query, 8, true) == [7]
+(1...entry.bytesize).each do |n|
+  begin
+    Native.ns_find(entry.byteslice(0, n), query, 8, true)
+    raise "accepted incomplete index entry at byte #{n}"
+  rescue ArgumentError
+  end
+end
+puts "all partial qualified index entries rejected"

@@ -134,3 +134,8 @@ group_step rows active kind end next =
   let stop = boundary rows active kind end in
   let close = not (eqb stop 0) && eqb next stop in
   ((eqb kind 3 || eqb kind 4) && (not rows || not (eqb stop 0)), close, cond close 0 stop)
+
+abbrev pub Pair : List ℕ → List ℕ → List ℕ → List ℕ → Type 0
+Pair input first second tail =
+  Field input first (drop (length first + 1) input) ×
+  Field (drop (length first + 1) input) second tail

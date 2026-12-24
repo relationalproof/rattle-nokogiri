@@ -58,6 +58,8 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("Some((ns, value, tail))", "Some((value, ns, tail))", "index_pair", "returns"),
+    ("input.split_at(4)", "input.split_at(3)", "index_header", "returns"),
     ("next == stop", "next != stop", "group_step", "returns"),
     ("kind == 3 || kind == 4", "kind == 3 || kind == 8", "group_step", "returns"),
     ("previous < stop", "previous > stop", "extend_cut", "returns"),
