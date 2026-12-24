@@ -24,7 +24,7 @@ module RattleNokogiri
 
     def exclude(first, limit)
       (@cuts ||= {})[first] = limit
-      @packed_cuts = nil
+      @sorted_cuts = @packed_cuts = nil
       self
     end
 
@@ -81,8 +81,27 @@ module RattleNokogiri
     def text(start, limit)
       return +"" if start == limit
       kind = @bytes.getbyte(start)
-      return unless (kind == 3 || kind == 4) && @bytes.unpack1("V", offset: start + 5) == limit
-      @bytes.byteslice(start + 9, limit - start - 10).force_encoding(Encoding::UTF_8)
+      if (kind == 3 || kind == 4) && word(start + 5) == limit
+        return @bytes.byteslice(start + 9, limit - start - 10).force_encoding(Encoding::UTF_8)
+      end
+      return unless @document.send(:search_arena).equal?(self)
+      return if @document.instance_variable_get(:@decorators) || (@cuts && cut_inside?(start, limit))
+      # Read the immutable preorder stream without allocating child
+      # wrappers. Descend through elements and skip comments.
+      buffer = String.new(encoding: Encoding::BINARY)
+      while start < limit
+        kind = @bytes.getbyte(start)
+        if kind == 1
+          start = word(start + 9)
+        else
+          finish = word(start + 5)
+          if kind == 3 || kind == 4
+            buffer.bytesplice(buffer.bytesize, 0, @bytes, start + 9, finish - start - 10)
+          end
+          start = finish
+        end
+      end
+      buffer.force_encoding(Encoding::UTF_8)
     end
 
     def joined_text(nodes, rows: false)
@@ -107,7 +126,6 @@ module RattleNokogiri
     # descendant changes the text, so defer to the live tree in that case.
     def attribute_text(nodes, key)
       return if @changes
-      cuts = @cuts&.keys&.sort
       ranges = []
       previous = 1
       capacity = 0
@@ -117,8 +135,7 @@ module RattleNokogiri
         start = node.instance_variable_get(:@start)
         limit = node.instance_variable_get(:@limit)
         return if record < previous
-        cut = cuts&.bsearch { |offset| offset >= start }
-        return if cut && cut < limit
+        return if @cuts && cut_inside?(start, limit)
         ranges << record << start << limit
         capacity += limit - record
         previous = limit
@@ -161,6 +178,12 @@ module RattleNokogiri
     end
 
     private
+
+    def cut_inside?(start, limit)
+      @sorted_cuts ||= @cuts.keys.sort
+      cut = @sorted_cuts.bsearch { |offset| offset >= start }
+      cut && cut < limit
+    end
 
     def word(offset)
       @bytes.unpack1("V", offset: offset)

@@ -210,3 +210,12 @@ items.first["sku"] = "changed"
 raise unless items.attribute_text_rows("sku").first == ["changed", "B"]
 raise unless catalog.xpath("//none").attribute_text_rows("sku").empty?
 puts "attribute and text batches preserve detached snapshots, missing and empty values"
+
+mixed = Nokogiri.XML("<r><i>A<b>茶</b><!--ignore--><i><![CDATA[B]]></i></i><i>C</i></r>")
+first = mixed.root.element_children.first
+raise unless first.text == "A茶B" && wrappers(mixed) == 3
+mixed.root.element_children.last.unlink
+raise unless first.text == "A茶B"
+mixed.at_xpath("//b").unlink
+raise unless first.text == "AB"
+puts "ordinary descendant text skips wrappers and respects newly removed descendants"
