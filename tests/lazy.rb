@@ -429,3 +429,34 @@ raise unless doc.xpath("//p:a[starts-with(@k,'x')]", binding).size == 1
 raise unless doc.xpath("//p:a[@k='xy']", binding).size == 1
 raise unless doc.xpath("//p:a[@k='x\0y']", binding).empty?
 puts "qualified predicates bypass the index for unsupported operators and embedded NUL"
+
+doc = Nokogiri.XML("<r xmlns:x='urn:x'><a x:k='one'/><a x:k='two'/><a x:k='three'/></r>")
+a, b, c = doc.root.element_children.to_a
+first = a.attribute_with_ns("k", "urn:x")
+raise unless first.equal?(a.instance_variable_get(:@attrs))
+raise unless first.equal?(a.attribute_with_ns("k", "urn:x"))
+raise if a.attribute_with_ns("k", nil) || a.attribute_with_ns("other", "urn:x")
+raise unless a.attribute("x:k").equal?(first) && a.attribute_nodes == [first]
+a["extra"] = "value"
+raise unless a["x:k"] == "one" && a["extra"] == "value"
+second = b.attribute_with_ns("k", "urn:x")
+second.value = "new"
+raise unless b.key?("x:k") && b["x:k"] == "new"
+third = c.attribute_with_ns("k", "urn:x")
+third.unlink
+raise unless c.attribute_nodes.empty? && third.value == "three"
+puts "sole namespace hits skip the attribute hash and promote on lexical access"
+
+plain = Nokogiri.XML("<r a='A' b='B'/>").root
+raise if plain.attribute_with_ns("a", "urn:other")
+raise unless plain.attribute_with_ns("b", nil).value == "B"
+raise unless plain.attribute_with_ns("b", nil).equal?(plain.attribute("b"))
+raise if plain.attribute_with_ns("absent", nil)
+puts "unqualified attribute lookup checks all fields and respects a requested URI"
+
+a, b = Nokogiri.XML("<r><a k='A'/><b k='B'/></r>").root.element_children.to_a
+attr = a.attribute_with_ns("k", nil)
+raise unless attr.equal?(a.attribute_with_ns("k", nil)) && a.attribute_nodes.first.equal?(attr)
+raise unless b.attribute_with_ns("k", nil).value == "B" && b["k"] == "B"
+raise if Nokogiri.XML("<r>text</r>").root.children.first.attribute_with_ns("k", nil)
+puts "plain single hits retain identity through enumeration and reads"

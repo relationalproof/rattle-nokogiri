@@ -98,15 +98,23 @@ module Nokogiri
         buffer
       end
 
+      # Only a single namespace hit can be stored directly. Promote it
+      # before operations that use the lexical map, keeping wrapper identity.
+      private def promote_attribute
+        @attrs = {@attrs.instance_variable_get(:@qualified_key) => @attrs}
+      end
+
       def attribute_nodes
         @attrs ||= @storage.attributes(@record, @start) if @storage
         return [] unless @attrs
+        promote_attribute if @attrs.is_a?(Attr)
         @attrs.each_key { |k| attribute(k) }
         @attrs.values
       end
 
       def attribute(name)
         @attrs ||= @storage.attributes(@record, @start) if @storage
+        promote_attribute if @attrs.is_a?(Attr)
         value = @attrs && @attrs[name]
         return value unless value.is_a?(String) || value.is_a?(Integer)
         if name.include?(":") && (scope = attribute_scope)
@@ -124,6 +132,7 @@ module Nokogiri
 
       def key?(name)
         return !!@storage.get(@record, name, true) if @storage && !@attrs
+        promote_attribute if @attrs.is_a?(Attr)
         !!@attrs && @attrs.key?(name)
       end
 
@@ -167,6 +176,7 @@ module Nokogiri
 
       def get(name)
         return @storage.get(@record, name) if @storage && !@attrs
+        promote_attribute if @attrs.is_a?(Attr)
         attr = @attrs && @attrs[name]
         return @storage.field(attr) if attr.is_a?(Integer)
         attr.is_a?(String) ? attr.dup : attr&.value
@@ -217,6 +227,7 @@ module Nokogiri
       def detach(node)
         if node.node_type == ATTRIBUTE_NODE
           document.send(:invalidate_queries, nil, self)
+          promote_attribute if @attrs.is_a?(Attr)
           @attrs.delete(node.instance_variable_get(:@qualified_key) || node.node_name)
         else
           document.send(:invalidate_queries, node)

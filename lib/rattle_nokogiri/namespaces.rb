@@ -3,7 +3,21 @@ module Nokogiri
   module XML
     class Node
       def attribute_with_ns(local, uri)
-        @attrs ||= @storage.attributes(@record, @start) if @storage
+        if @storage && !@attrs
+          @attrs = @storage.attributes(@record, @start) do |key, offset|
+            scope = attribute_scope
+            prefix, name = scope ? @storage.attribute_parts(key) : [nil, key]
+            ns = prefix && scope.fetch(prefix)
+            next({key => offset}) unless name == local && ns&.href == uri
+            attr = Attr.allocate
+            attr.send(:setup_attribute, self, key, offset, name, ns)
+            attr
+          end
+          return @attrs if @attrs.is_a?(Attr)
+        elsif @attrs.is_a?(Attr)
+          return @attrs if @attrs.name == local && @attrs.namespace&.href == uri
+          return nil
+        end
         @attrs&.each do |key, value|
           if value.is_a?(String) || value.is_a?(Integer)
             if (scope = attribute_scope)

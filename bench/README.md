@@ -97,7 +97,7 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Batched catalog | 15,166 | 15,166 | 18,000 |
 | Feed | 5,079 | 5,080 | 5,500 |
 | Batched feed | 3,589 | 3,589 | 4,000 |
-| Drawing | 2,163 | 1,528 | 1,600 |
+| Drawing | 2,163 | 1,272 | 1,400 |
 | Article | 43,256 | 40,855 | 41,500 |
 
 These counts exclude native allocations. The baseline comes from the

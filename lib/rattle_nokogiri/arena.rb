@@ -213,22 +213,22 @@ module RattleNokogiri
     end
 
     def attributes(record, limit = nil)
-      attrs = {}
+      attrs = nil
       cursor = @bytes.index("\0", record) + 1
       until @bytes.getbyte(cursor) == 0
         key = field(cursor).freeze
         cursor += key.bytesize + 1
         # A single value ends just before the empty-key sentinel. Defer its
         # decoding until the Attr is read. Declarations use the eager path.
-        if limit && attrs.empty? && @bytes.index("\0", cursor) == limit - 2
-          attrs[key] = cursor
-          break
+        if limit && !attrs && @bytes.index("\0", cursor) == limit - 2
+          return yield(key, cursor) if block_given?
+          return {key => cursor}
         end
         value = field(cursor)
-        attrs[key] = value
+        (attrs ||= {})[key] = value
         cursor += value.bytesize + 1
       end
-      attrs
+      attrs || {}
     end
 
     private
