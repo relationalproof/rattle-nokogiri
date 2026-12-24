@@ -63,12 +63,12 @@ module Nokogiri
               i += name.bytesize + 1
               raw = tape.unpack1("Z*", offset: i).force_encoding(Encoding::UTF_8)
               i += raw.bytesize + 1
-              (attrs ||= {})[name.freeze] ||= RattleNokogiri::HTML.decode(raw)
+              (attrs ||= {})[name.freeze] ||= RattleNokogiri::HTML.decode_owned(raw)
             end
             i += 1
             parent = parent.send(:append_parsed, Element.allocate, value, 1, nil, attrs)
           when 3
-            value = RattleNokogiri::HTML.decode(value)
+            value = RattleNokogiri::HTML.decode_owned(value)
             parent.send(:append_parsed, Text.allocate, "text", 3, value, nil)
           when 4
             parent.send(:append_parsed, CDATA.allocate, "#cdata-section", 4, value, nil)

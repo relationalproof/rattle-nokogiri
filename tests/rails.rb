@@ -3,6 +3,7 @@ require "rails-html-sanitizer"
 safe = Rails::HTML4::SafeListSanitizer.new
 full = Rails::HTML4::FullSanitizer.new
 [
+  "<p title='章&amp;節'>茶 &amp;lt; 水</p>", "<p>&amp;&amp;&amp;</p>",
   "", "text &amp; more", "<p><b>note</b> <em>A &amp; B</em></p>",
   "<div id='foo'><strong>one</strong><i>two</i></div>",
   "<p class='x'>a<br>b</p>", "<!--hi--><span>ok</span>",

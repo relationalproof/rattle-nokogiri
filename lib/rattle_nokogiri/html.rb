@@ -11,8 +11,15 @@ module RattleNokogiri
     COMMON = {"&amp;" => "&", "&lt;" => "<", "&gt;" => ">", "&quot;" => '"', "&nbsp;" => "\u00a0"}.freeze
     REFERENCE = /&(#x[0-9a-fA-F]{1,8}|#\d{1,10}|[A-Za-z][A-Za-z0-9]{1,31});/
 
-    def self.decode(text)
-      return text unless text.include?("&")
+    # The event reader owns the just-unpacked string. A single literal
+    # ampersand reference can be shortened in place without rescanning
+    # the decoded bytes (e.g. &amp;lt; must remain &lt;).
+    def self.decode_owned(text)
+      first = text.byteindex("&")
+      return text unless first
+      if text.byteindex("&amp;", first) == first && !text.byteindex("&", first + 1)
+        return text.bytesplice(first, 5, "&")
+      end
       # A literal replacement avoids per-reference MatchData and block
       # dispatch. Mixed references still require the single-pass decoder.
       return text.gsub("&amp;", "&") unless text.match?(/&(?!amp;)/)
