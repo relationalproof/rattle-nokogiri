@@ -49,3 +49,12 @@ sibling.first.remove
 para.add_child(sibling.last)
 puts [before.length, sibling.length, para.children.length, fragment.to_html].inspect
 puts sibling.map(&:text).inspect
+
+node = Loofah.html4_fragment("<a href='/' title='茶'>go</a>").children.first
+snapshot = node.attributes
+puts [snapshot.keys, snapshot["title"].equal?(node.attribute("title"))].inspect
+snapshot.clear
+puts node.attributes.keys.inspect
+node.attributes["title"].remove
+puts node.attributes.keys.inspect
+puts node.children.first.attributes.empty?

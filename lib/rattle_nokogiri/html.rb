@@ -224,3 +224,20 @@ module Nokogiri
     end
   end
 end
+
+module RattleNokogiri
+  module HTMLAttributes
+    # Loofah edits the returned snapshot while walking a fragment. Keep
+    # the hash independent and reuse the node's canonical Attr wrappers.
+    def attributes
+      return super unless @document.is_a?(Nokogiri::HTML4::Document)
+      result = {}
+      @attrs&.each_key do |key|
+        attr = attribute(key)
+        result[attr.node_name] = attr
+      end
+      result
+    end
+  end
+end
+Nokogiri::XML::Node.prepend(RattleNokogiri::HTMLAttributes)
