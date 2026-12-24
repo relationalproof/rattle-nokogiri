@@ -74,19 +74,21 @@ times without a speed threshold for these larger workloads.
 | 120-paragraph HTML article | Run Rails HTML4 safe-list sanitization with tag and attribute restrictions |
 
 These synthetic examples include costs that the small benchmarks omit.
-A catalog deletion materializes the affected sibling list. An uncached SVG
-query reparses the preserved source to resolve expanded names. All four
+A catalog deletion materializes the affected sibling list. The SVG case
+builds the expanded-name index for a single query. The feed case reads
+individual fields, including CDATA leaves, so it does not measure the
+NodeSet text batching path. All four
 took longer than upstream in local testing. The
 8,000-product catalog exceeds the combined node and attribute budget even
 though its input fits in 1 MiB. The limits suite checks its rejection.
 
 
-| Ruby objects per operation | Before (`aa5e0a9`) | Local measurement | CI maximum |
+| Ruby objects per operation | Before (`28e1f19`) | Local measurement | CI maximum |
 | --- | ---: | ---: | ---: |
-| Catalog | 258,144 | 57,148 | 70,000 |
-| Feed | 31,159 | 8,580 | 12,000 |
-| Drawing | 17,542 | 7,671 | 10,000 |
-| Article | 51,179 | 47,339 | 50,000 |
+| Catalog | 57,148 | 57,153 | 70,000 |
+| Feed | 8,580 | 5,580 | 7,000 |
+| Drawing | 7,671 | 7,675 | 10,000 |
+| Article | 47,339 | 45,898 | 48,000 |
 
 These counts exclude native allocations. The baseline comes from the
-[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51510548331).
+[previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51514478257).

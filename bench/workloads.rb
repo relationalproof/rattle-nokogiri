@@ -26,7 +26,7 @@ if ARGV.first == "worker"
   exit
 end
 
-budgets = {"catalog" => 70_000, "feed" => 12_000, "drawing" => 10_000, "article" => 50_000}
+budgets = {"catalog" => 70_000, "feed" => 7_000, "drawing" => 10_000, "article" => 48_000}
 runs = %w[original rattle].map do |backend|
   out, err, status = Open3.capture3(RbConfig.ruby, __FILE__, "worker", backend)
   abort err unless status.success?
