@@ -28,3 +28,17 @@ puts doc.xpath(query).length
 20.times { |i| doc.xpath("//a[@id='#{i}']") }
 puts doc.xpath(query).length
 puts doc.xpath("//a | //a").length
+
+cut = Nokogiri.XML("<r><g><i id='a'/><i id='b'/></g><g><i id='c'/></g></r>")
+old = cut.xpath("//i")
+group = old.first.parent
+group.unlink
+puts cut.xpath("//*").map(&:name).inspect
+puts cut.css("i").map { |n| n["id"] }.inspect
+puts group.xpath(".//i").map { |n| n["id"] }.inspect
+puts cut.at_xpath("//i").equal?(old.last)
+cut.root.add_child(group)
+puts cut.xpath("//i").map { |n| n["id"] }.inspect
+old.last.unlink
+old.first.unlink
+puts cut.xpath("//i").map { |n| n["id"] }.inspect

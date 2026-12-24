@@ -193,7 +193,7 @@ module Nokogiri
       end
 
       def detach(node)
-        document.send(:invalidate_queries)
+        document.send(:invalidate_queries, node)
         if node.node_type == ATTRIBUTE_NODE
           @attrs.delete(node.instance_variable_get(:@qualified_key) || node.node_name)
         else
@@ -253,7 +253,11 @@ module Nokogiri
     class Document < Node
       attr_reader :encoding
 
-      private def invalidate_queries
+      # A first subtree removal preserves preorder outside one interval.
+      # Further edits use the mutable tree, never a stale selection.
+      private def invalidate_queries(removed = nil)
+        @pruned = removed.send(:exclude_subtree, @arena) if @arena && removed
+        @pruned = nil unless @arena && removed
         @arena = nil
         @query_cache = nil
       end

@@ -17,12 +17,18 @@ module RattleNokogiri
 
     MODES = {nil => 0, present: 1, equal: 2, word: 3}.freeze
 
+    def exclude(first, limit)
+      @removed = first...limit
+      self
+    end
+
     def lookup(name, filters)
       return unless name.is_a?(String) && filters.length <= 1
       op, key, expected = filters.first
       mode = MODES[op]
       return unless mode && !key.is_a?(Array)
       offsets = Native.find(@bytes, name, key.to_s, expected.to_s, mode)
+      offsets.reject! { |offset| @removed.cover?(offset) } if @removed
       offsets.map! { |offset| node(offset) }
     end
 
@@ -139,6 +145,10 @@ module Nokogiri
         @document.decorate(self)
       end
 
+      def exclude_subtree(arena)
+        arena.exclude(@record - 13, @limit) if @storage.equal?(arena)
+      end
+
       def child_list
         return @nodes if @nodes
         # Only materialize siblings where the edit happens. A child list
@@ -152,6 +162,10 @@ module Nokogiri
       private
 
       attr_reader :arena
+
+      def search_arena
+        @arena || @pruned
+      end
 
       def install_arena(bytes)
         @arena = RattleNokogiri::Arena.new(self, bytes)

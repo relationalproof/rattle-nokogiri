@@ -85,7 +85,7 @@ module Nokogiri
           end
           return parents
         end
-        if simple && root.document? && (arena = root.send(:arena))
+        if simple && root.document? && (arena = root.send(:search_arena))
           hits = arena.lookup(name, filters)
           return hits if hits
         end
