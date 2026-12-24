@@ -5,19 +5,20 @@
 use super::field;
 use xml::{NodeKind, Nodes};
 
-fn finish(bytes: &mut [u8], start: usize) {
-    let end = bytes.len() as u32;
-    bytes[start + 5..start + 9].copy_from_slice(&end.to_le_bytes());
+fn finish_element(bytes: &mut [u8], (_, start, child): (usize, usize, usize)) -> Option<()> {
+    let end = bytes.len();
+    if !records::seal(&mut bytes[start + 5..start + 13], start, child, end) { return None; }
+    Some(())
 }
 
 pub fn encode(rows: Nodes, capacity: usize) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(capacity);
     bytes.push(0);
-    let mut path: Vec<(usize, usize)> = Vec::new();
+    let mut path: Vec<(usize, usize, usize)> = Vec::new();
     let mut remaining = 65536 - rows.len();
     for (i, (kind, parent, data, attrs)) in rows.into_iter().enumerate() {
         while path.last().map(|p| p.0) != parent {
-            finish(&mut bytes, path.pop()?.1);
+            finish_element(&mut bytes, path.pop()?)?;
         }
         let start = bytes.len();
         let tag = match kind {
@@ -33,19 +34,18 @@ pub fn encode(rows: Nodes, capacity: usize) -> Option<Vec<u8>> {
         if tag == 1 {
             if path.len() >= 128 || attrs.len() >= remaining { return None; }
             remaining -= attrs.len() + 1;
-            path.push((i, start));
             for (k, v) in attrs {
                 field(&mut bytes, &k);
                 field(&mut bytes, &v);
             }
             bytes.push(0);
-            let child = bytes.len() as u32;
-            bytes[start + 9..start + 13].copy_from_slice(&child.to_le_bytes());
+            path.push((i, start, bytes.len()));
         } else {
-            finish(&mut bytes, start);
+            let end = bytes.len();
+            if !records::seal(&mut bytes[start + 5..start + 9], start, end, end) { return None; }
         }
     }
-    for (_, start) in path { finish(&mut bytes, start); }
+    for entry in path { finish_element(&mut bytes, entry)?; }
     Some(bytes)
 }
 

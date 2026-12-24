@@ -33,3 +33,17 @@ fn queries() {
     assert!(!matches_field(3, b"a", b"a", b"a  b", b""));
     assert!(!matches_field(4, b"a", b"a", b"a", b"a"));
 }
+
+#[test]
+fn ordered_offsets() {
+    let mut slots = [0u8; 8];
+    assert!(super::seal(&mut slots, 100, 256, 513));
+    assert!(!super::seal(&mut slots, 100, 113, 200));
+    assert!(!super::seal(&mut slots, 100, 201, 200));
+    assert!(!super::seal(&mut slots, 100, 201, 4294967296));
+    assert_eq!(slots, [1, 2, 0, 0, 0, 1, 0, 0]);
+    let mut leaf = [0u8; 4];
+    assert!(!super::seal(&mut leaf, 100, 110, 111));
+    assert!(super::seal(&mut leaf, 100, 110, 110));
+    assert_eq!(leaf, [110, 0, 0, 0]);
+}

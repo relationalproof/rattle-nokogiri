@@ -1,6 +1,6 @@
 from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.core.specs.Traits.Cmp use list_eq
-from RattleGenerated.Prelude use Bool, drop, false, length, not, true, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use Bool, leb, ltb, drop, false, length, not, true, ◌&&◌, ◌||◌
 from Rattle.core.specs.Numbers.Bits use little_endian
 from RattleGenerated.Prelude use List, None, Option, Some, [], cond, eqb, ℕ, ◌++◌, ◌+◌, ◌∷◌
 
@@ -42,3 +42,13 @@ abbrev pub matches : ℕ → List ℕ → List ℕ → List ℕ → List ℕ →
 matches mode key attr value expected = list_eq eqb key attr &&
   (eqb mode 1 || (eqb mode 2 && list_eq eqb value expected) ||
     (eqb mode 3 && contains_word expected value))
+
+-- A leaf has one offset and no children. An element has a second
+-- offset at or before the end, strictly after the fixed header.
+abbrev pub valid : ℕ → ℕ → ℕ → ℕ → Bool
+valid size start child end = leb end 4294967295 && leb child end &&
+  ((eqb size 4 && eqb child end && ltb (start + 9) child) ||
+   (eqb size 8 && ltb (start + 13) child))
+
+abbrev pub offsets : ℕ → ℕ → ℕ → List ℕ
+offsets size child end = little_endian 4 end ++ cond (eqb size 8) (little_endian 4 child) []

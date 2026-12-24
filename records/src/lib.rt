@@ -110,5 +110,26 @@ pub fn matches_field(mode: u8, key: &[u8], attr: &[u8], value: &[u8], expected: 
     mode == 3 && contains_word(value, expected)
 }
 
+/// Fill the reserved header slots only if all offsets are representable
+/// and the next sibling advances beyond this record's payload.
+#[total]
+pub fn seal(slots: &mut [u8], start: usize, child: usize, end: usize) -> bool
+    ensures { result ≡ specs.valid (length slots.old) start child end }
+    ensures bytes { slots.new ≡ cond result (specs.offsets (length slots.old) child end) slots.old }
+{
+    if end > 4294967295 || child > end || start >= child { return false; }
+    if slots.len() == 4 && child == end && child - start > 9 {
+        slots.copy_from_slice(&(end as u32).to_le_bytes());
+        return true;
+    }
+    if slots.len() == 8 && child - start > 13 {
+        let (limit, first) = slots.split_at_mut(4);
+        limit.copy_from_slice(&(end as u32).to_le_bytes());
+        first.copy_from_slice(&(child as u32).to_le_bytes());
+        return true;
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests;

@@ -52,6 +52,7 @@ check("html", "htmlscan", [
 check("records", "records", [
     ("kind == 1 { 13", "kind == 1 { 12", "header_width", "returns"),
     ("out.push(bytes[2])", "out.push(bytes[1])", "append_header", "returns"),
+    ("child - start > 13", "child - start >= 13", "seal", "returns"),
     ("if byte == 0", "if byte == 1", "field_len"),
     ('name == b"*"', 'name == b"?"', "candidate", "returns"),
     ("mode == 2", "mode == 4", "matches_field", "returns"),
