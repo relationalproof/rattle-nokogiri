@@ -115,7 +115,7 @@ Individual mixed-content reads also use the native walker for ranges of at least
 
 The adapter also provides `NodeSet#element_text_rows` for feeds and tables.
 For an unedited `element_children` snapshot below the 20-bit offset limit,
-both batch methods can read sibling ranges without creating Ruby nodes.
+both batch methods and joined text for multiple elements can read sibling ranges without creating Ruby nodes.
 Each row contains the descendant text of each direct element child, in order.
 Empty children produce empty strings and childless rows produce empty arrays.
 The same eligibility rules apply to the native batch path. Other sets use
