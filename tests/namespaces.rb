@@ -123,3 +123,12 @@ three.add_next_sibling(Nokogiri::XML::Node.new("next", doc))
 puts three.parent.children.map(&:name).inspect
 one.parent.add_child(three)
 puts [one.parent.equal?(three.parent), three.previous_sibling.equal?(one.next_sibling)].inspect
+
+doc = Nokogiri.XML("<r xmlns:x='urn:x'><a x:k='茶'/><b x:k=''/></r>")
+doc.root.element_children.each do |element|
+  attr = element.attribute_with_ns("k", "urn:x")
+  attr.value.replace("copy")
+  puts [attr.value, attr.parent.equal?(element), attr.document.equal?(doc)].inspect
+  attr.value = "edited"
+  puts [attr.value, element.attribute_with_ns("k", "urn:x").value].inspect
+end
