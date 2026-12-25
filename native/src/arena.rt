@@ -4,9 +4,15 @@
 //! references are little-endian byte offsets, never process addresses.
 use xml::{NodeKind, Nodes};
 
-fn finish_element(bytes: &mut [u8], (_, start, child): (usize, usize, usize)) -> Option<()> {
-    if !records::seal_record(bytes, start, child, true) { return None; }
-    Some(())
+// Close frames at the boundary immediately before the next row. EOF
+// requests the document parent and drains the same stack.
+fn select_owner(bytes: &mut [u8], path: &mut Vec<(usize, usize, usize)>, parent: Option<usize>) -> Option<usize> {
+    loop {
+        let (close, start, child) = records::parent_step(parent, path.last().copied())?;
+        if !close { return Some(start); }
+        if !records::seal_record(bytes, start, child, true) { return None; }
+        path.pop()?;
+    }
 }
 
 pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u8>> {
@@ -20,9 +26,7 @@ pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u
     let mut path: Vec<(usize, usize, usize)> = Vec::new();
     let mut remaining = 65536 - rows.len();
     for (i, (kind, parent, data, attrs)) in rows.into_iter().enumerate() {
-        while path.last().map(|p| p.0) != parent {
-            finish_element(&mut bytes, path.pop()?)?;
-        }
+        let owner = select_owner(&mut bytes, &mut path, parent)?;
         let start = bytes.len();
         if qualified_rows { qualified::append_word(&mut positions, start as u32); }
         let tag = match kind {
@@ -32,7 +36,6 @@ pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u
             NodeKind::CommentNode => 8,
             NodeKind::ProcessingInstruction(_) => return None,
         };
-        let owner = path.last().map(|p| p.1).unwrap_or(0);
         if tag == 1 && (path.len() >= 128 || attrs.len() >= remaining) { return None; }
         records::append_record(&mut bytes, tag, owner as u32, &data, &attrs);
         if tag == 1 {
@@ -43,7 +46,7 @@ pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u
             if !records::seal_record(&mut bytes, start, end, false) { return None; }
         }
     }
-    for entry in path { finish_element(&mut bytes, entry)?; }
+    select_owner(&mut bytes, &mut path, None)?;
     // Maintain row ordinals across comments and character records as well.
     if qualified_rows {
         let base = bytes.len();

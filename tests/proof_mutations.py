@@ -63,6 +63,9 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("row == wanted", "row != wanted", "parent_step", "returns"),
+    ("Some((true, start, child))", "Some((true, child, start))", "parent_step", "returns"),
+    ("if parent.is_some()", "if parent.is_none()", "parent_step", "returns"),
     ("end - start < width + 5", "end - start < width + 7", "seal_record", "returns"),
     ("out.extend_from_slice(attr.1.as_slice());", "out.extend_from_slice(attr.0.as_slice());", "append_record"),
     ("append_header(out, kind, owner);", "append_header(out, kind, 0);", "append_record", "returns"),

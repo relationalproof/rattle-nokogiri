@@ -229,3 +229,12 @@ lexical (a ∷ rest) = a.0 ++ [ 0 ] ++ a.1 ++ [ 0 ] ++ lexical rest
 abbrev pub unsealed : ℕ → ℕ → List ℕ → List (List ℕ × List ℕ) → List ℕ
 unsealed kind owner payload attrs =
   header kind owner ++ payload ++ [ 0 ] ++ cond (eqb kind 1) (lexical attrs) []
+
+-- A matching open row owns the next record. Otherwise close exactly
+-- the innermost subtree before considering any ancestor.
+abbrev pub parent_step : Option ℕ → Option (ℕ × ℕ × ℕ) → Option (Bool × ℕ × ℕ)
+parent_step None None = Some (false, 0, 0)
+parent_step (Some _) None = None
+parent_step None (Some (_, start, child)) = Some (true, start, child)
+parent_step (Some parent) (Some (row, start, child)) =
+  Some (cond (eqb row parent) (false, start, 0) (true, start, child))

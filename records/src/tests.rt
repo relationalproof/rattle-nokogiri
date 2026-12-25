@@ -218,3 +218,13 @@ fn seal_in_place() {
     assert!(super::seal_record(&mut text, 1, 12, false));
     assert_eq!(text, [99, 3, 1, 0, 0, 0, 12, 0, 0, 0, 120, 0]);
 }
+
+#[test]
+fn parent_selection() {
+    let frame = Some((7, 91, 108));
+    assert_eq!(super::parent_step(Some(7), frame), Some((false, 91, 0)));
+    assert_eq!(super::parent_step(Some(2), frame), Some((true, 91, 108)));
+    assert_eq!(super::parent_step(None, frame), Some((true, 91, 108)));
+    assert_eq!(super::parent_step(None, None), Some((false, 0, 0)));
+    assert_eq!(super::parent_step(Some(7), None), None);
+}

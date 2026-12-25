@@ -509,3 +509,19 @@ pub fn seal_record(out: &mut [u8], start: usize, child: usize, element: bool) ->
     let (slots, _) = rest.split_at_mut(width);
     seal(slots, start, child, end)
 }
+
+/// None rejects an orphan. True closes the top frame at the current
+/// tape length, false selects the owning byte offset (zero for document).
+#[total]
+pub fn parent_step(parent: Option<usize>, top: Option<(usize, usize, usize)>) -> Option<(bool, usize, usize)>
+    ensures { result ≡ specs.parent_step parent top }
+{
+    let Some((row, start, child)) = top else {
+        if parent.is_some() { return None; }
+        return Some((false, 0, 0));
+    };
+    if let Some(wanted) = parent {
+        if row == wanted { return Some((false, start, 0)); }
+    }
+    Some((true, start, child))
+}
