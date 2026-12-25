@@ -586,3 +586,18 @@ raise unless b.key?("p:a.b") && b["p:a.b"] == "茶"
 raise if c.key?("p:a.b") || d["p:a.b"]
 raise unless e["p:a.b"] == "last"
 puts "repeated qualified lookups preserve literal names, boundaries and mutable keys"
+
+source = "<svg xmlns='urn:s'><outer><inner><use/><use/></inner></outer></svg>"
+doc = Nokogiri.XML(source)
+a, b = doc.xpath("//s:use", "s" => "urn:s").to_a
+nodes = doc.instance_variable_get(:@namespace_arena).instance_variable_get(:@nodes)
+raise unless nodes.length - 1 == 3
+inner = a.freeze.parent
+raise unless nodes.length - 1 == 4 && b.parent.equal?(inner)
+raise unless inner.parent.parent.equal?(doc.root) && nodes.length - 1 == 5
+doc = Nokogiri.XML(source)
+hit = doc.at_xpath("//s:use", "s" => "urn:s")
+seen = []
+doc.decorators(Nokogiri::XML::Node) << Module.new { define_singleton_method(:extended) { |n| seen << n.name } }
+raise unless hit.parent.name == "inner" && seen == %w[outer inner]
+puts "shared parents materialize one level at a time and honor late decorators"

@@ -316,7 +316,7 @@ module Nokogiri
 
     class Element < Node
       def parent
-        Integer === @parent ? @storage.send(:node, @parent) : @parent
+        Integer === @parent ? @storage.parent_at(@parent) : @parent
       end
     end
 

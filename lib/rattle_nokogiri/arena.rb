@@ -30,9 +30,19 @@ module RattleNokogiri
         @nodes[offset] ||= begin
           bounds = @bytes.unpack1("Q<", offset: offset + 5)
           parent = pair >> 32
-          owner = defer ? (@nodes[parent] || parent) : node(parent)
+          owner = defer ? parent : node(parent)
           element(offset, owner, bounds >> 32, bounds & 0xffff_ffff)
         end
+      end
+    end
+
+    # Shared-scope hits can only have an element or the cached document
+    # as parent. Keep its own ancestors lazy until the next navigation.
+    def parent_at(offset)
+      @nodes[offset] ||= begin
+        return node(offset) if @document.instance_variable_get(:@decorators)
+        bounds = @bytes.unpack1("Q<", offset: offset + 5)
+        element(offset, word(offset + 1), bounds >> 32, bounds & 0xffff_ffff)
       end
     end
 
