@@ -9,9 +9,18 @@ chunks = ["", "字", "a&amp;b", "<!--skip-->", "<![CDATA[<x>]]>", "<b>c<i>d</i><
       content = Array.new(rng.rand(0..5)) { chunks.sample(random: rng) }.join
       "<field id='x'>#{content}</field>"
     end
-    "<item>ignore#{fields.join(" <!--gap--> ")}tail</item>"
+    id = ["", " id=''", " id='茶&amp;'"].sample(random: rng)
+    "<item#{id}>ignore#{fields.join(" <!--gap--> ")}tail</item>"
   end
   doc = Nokogiri.XML("<r>#{items.join}</r>")
+  children = doc.root.element_children
+  if Nokogiri.uses_libxml?
+    puts children.map { |n| n.element_children.map(&:text) }.inspect
+    puts children.map { |n| [n["id"], n.text] }.inspect
+  else
+    puts children.element_text_rows.inspect
+    puts children.attribute_text_rows("id").inspect
+  end
   rows = doc.xpath("//item")
   puts rows.map { |n| n.element_children.map(&:text) }.inspect
   if Nokogiri.uses_libxml?

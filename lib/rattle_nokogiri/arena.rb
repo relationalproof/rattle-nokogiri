@@ -183,6 +183,23 @@ module RattleNokogiri
       buffer.force_encoding(Encoding::UTF_8)
     end
 
+    # A pending element_children snapshot already describes an ordered
+    # sequence of disjoint subtrees. Reuse the checked sibling walker
+    # until an edit or a full-width offset requires the wrapper path.
+    def child_rows(owner, key = nil)
+      start = owner.instance_variable_get(:@start)
+      limit = owner.instance_variable_get(:@limit)
+      return if limit >= (1 << 20)
+      ranges = []
+      Native.siblings(@bytes, start, limit).each do |word|
+        ranges << ((word & 0xfffff) + 13) if key
+        ranges << ((word >> 20) & 0xfffff) << (word >> 40)
+      end
+      packed = ranges.pack("V*")
+      return Native.attribute_text(@bytes, packed, key, limit - start) if key
+      Native.text_rows(@bytes, packed, limit - start)
+    end
+
     def joined_text(nodes, rows: false)
       ranges = []
       previous = 1

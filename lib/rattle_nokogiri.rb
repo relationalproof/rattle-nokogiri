@@ -79,7 +79,11 @@ module RattleNokogiri
 
     # Adapter extension equivalent to map { |n| n.element_children.map(&:text) }.
     def element_text_rows
-      materialize if @pending
+      if @pending
+        result = pending_rows(nil)
+        return result if result
+        materialize
+      end
       if @members && (arena = document.send(:arena)) && !document.instance_variable_get(:@decorators)
         result = arena.joined_text(@members, rows: true)
         return result if result
@@ -87,8 +91,17 @@ module RattleNokogiri
       map { |node| node.element_children.map(&:text) }
     end
 
+    private def pending_rows(key)
+      return if document.instance_variable_get(:@decorators)
+      document.send(:arena)&.child_rows(@pending, key)
+    end
+
     def attribute_text_rows(key)
-      materialize if @pending
+      if @pending
+        result = pending_rows(key) if key.is_a?(String)
+        return result if result
+        materialize
+      end
       if @members && key.is_a?(String) && (arena = document.send(:search_arena)) &&
           !document.instance_variable_get(:@decorators)
         result = arena.attribute_text(@members, key)

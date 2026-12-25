@@ -558,3 +558,21 @@ raise unless Nokogiri.XML(source).root.element_children.element_text_rows == [["
 raise unless Nokogiri.XML(source).root.element_children.attribute_text_rows("id") == [["a", "茶"], [nil, "B"]]
 raise unless Nokogiri.XML(source).root.element_children.inner_text == "茶B"
 puts "deferred root snapshots retain joined and tabular text APIs"
+
+doc = Nokogiri.XML("<r>skip<i id=''><a>茶</a><!--gap--><b/></i><i/><i id='c'><v><![CDATA[&]]></v></i></r>")
+set = doc.root.element_children
+raise unless set.attribute_text_rows("id") == [["", "茶"], [nil, ""], ["c", "&"]]
+raise unless set.element_text_rows == [["茶", ""], [], ["&"]] && wrappers(doc) == 1
+raise unless set.attribute_text_rows(:id) == [["", "茶"], [nil, ""], ["c", "&"]]
+raise unless wrappers(doc) == 4
+doc = Nokogiri.XML("<r><i><b>text</b></i></r>")
+before = doc.root.element_children
+doc.at_xpath("//b").unlink
+raise unless before.element_text_rows == [[]]
+doc = Nokogiri.XML("<r><i k='a'/></r>")
+before = doc.root.element_children
+doc.decorators(Nokogiri::XML::Node) << Module.new
+raise unless before.attribute_text_rows("k") == [["a", ""]]
+doc = Nokogiri.XML("<r>#{"<i>#{'x' * 34}</i>" * 20_000}</r>")
+raise unless doc.root.element_children.attribute_text_rows("k").size == 20_000
+puts "direct child batches preserve empty values and fall back on edits, decorators and wide offsets"
