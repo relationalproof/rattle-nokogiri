@@ -13,6 +13,7 @@ chunks = ["", "字", "a&amp;b", "<!--skip-->", "<![CDATA[<x>]]>", "<b>c<i>d</i><
   end
   doc = Nokogiri.XML("<r>#{items.join}</r>")
   rows = doc.xpath("//item")
+  puts rows.map { |n| n.element_children.map(&:text) }.inspect
   if Nokogiri.uses_libxml?
     puts rows.map { |n| n.element_children.map(&:text) }.inspect
   else
@@ -33,4 +34,22 @@ end
   else
     puts selection.attribute_text_rows("sku").inspect
   end
+end
+
+# A snapshot can outlive an edit through a different traversal. Exercise
+# both an untouched projection and a later read with live child identities.
+64.times do |i|
+  inner = Array.new(5) { |j| "<v>#{i}-#{j}#{chunks.sample(random: rng)}</v>" }
+  doc = Nokogiri.XML("<r><item>lead#{inner.join('<!--gap-->')}</item><out/></r>")
+  item = doc.at_xpath("//item")
+  snapshot = item.element_children
+  puts snapshot.map(&:text).inspect if i.even?
+  node = doc.xpath("//v")[rng.rand(5)]
+  case i % 4
+  when 0 then node.unlink
+  when 1 then doc.at_xpath("//out").add_child(node)
+  when 2 then node.content = "edited 文"
+  when 3 then item.add_child(Nokogiri::XML::Node.new("after", doc))
+  end
+  puts [snapshot.map(&:text), snapshot.include?(node), item.element_children.map(&:text)].inspect
 end
