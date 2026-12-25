@@ -316,3 +316,32 @@ sealed_element owner child end tag tail attrs clean fields =
         grind (append_assoc) in
   let used : length raw ≡ length input - length tail = grind (length-append raw tail) in
   rw used (decode_element input tag tail attrs start payload clean fields)
+
+-- Relate the absolute slice used by Closed to the local record update.
+abbrev pub seal_at : ℕ → ℕ → ℕ → List ℕ → List ℕ
+seal_at at child end xs =
+  take (at + 5) xs ++ recs.offsets 8 child end ++ drop 8 (drop (at + 5) xs)
+
+pub seal_prefix : (prior rest : List ℕ) (child end : ℕ) →
+  seal_at (length prior) child end (prior ++ rest) ≡ prior ++ sealed child end rest
+seal_prefix [] _ _ _ = refl
+seal_prefix (b ∷ prior) rest child end =
+  grind (seal_prefix prior rest child end)
+
+after_prefix : (prior rest : List ℕ) → drop (length prior) (prior ++ rest) ≡ rest
+after_prefix [] _ = refl
+after_prefix (_ ∷ prior) rest = after_prefix prior rest
+
+pub closed_step : (prior : List ℕ) (owner child : ℕ) (tag tail name key expected : List ℕ)
+  (attrs : Fields) (op : Option AttrOp) → Clean tag → CleanFields attrs → length name ≢ 0 →
+  let raw = recs.unsealed 1 owner tag attrs in
+  let before = prior ++ (raw ++ tail) in
+  let after = seal_at (length prior) child (length before) before in
+  Step (drop (length prior) after) name key expected (code op) (length raw)
+    (matches_row (Element, None, tag, attrs) (query name op key expected))
+closed_step prior owner child tag tail name key expected attrs op clean fields valid =
+  let raw = recs.unsealed 1 owner tag attrs in
+  let end = length (prior ++ (raw ++ tail)) in
+  let decoded = sealed_element owner child end tag tail attrs clean fields in
+  rw (seal_prefix prior (raw ++ tail) child end, after_prefix prior (sealed child end (raw ++ tail)))
+    (step_for _ name key expected op _ (Some (tag, attrs)) valid decoded)
