@@ -446,6 +446,8 @@ raise unless first.equal?(a.instance_variable_get(:@attrs))
 raise unless first.equal?(a.attribute_with_ns("k", "urn:x"))
 raise if a.attribute_with_ns("k", nil) || a.attribute_with_ns("other", "urn:x")
 raise unless a.attribute("x:k").equal?(first) && a.attribute_nodes == [first]
+raise if a.key?("k") || a["other"] || a.attribute("k")
+raise unless a["x:k"] == "one" && a.instance_variable_get(:@attrs).equal?(first)
 a["extra"] = "value"
 raise unless a["x:k"] == "one" && a["extra"] == "value"
 second = b.attribute_with_ns("k", "urn:x")
@@ -454,7 +456,7 @@ raise unless b.key?("x:k") && b["x:k"] == "new"
 third = c.attribute_with_ns("k", "urn:x")
 third.unlink
 raise unless c.attribute_nodes.empty? && third.value == "three"
-puts "sole namespace hits skip the attribute hash and promote on lexical access"
+puts "sole namespace hits skip the attribute hash and promote only on structural edits"
 
 plain = Nokogiri.XML("<r a='A' b='B'/>").root
 raise if plain.attribute_with_ns("a", "urn:other")

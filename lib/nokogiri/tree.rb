@@ -114,7 +114,7 @@ module Nokogiri
       end
 
       # Only a single namespace hit can be stored directly. Promote it
-      # before operations that use the lexical map, keeping wrapper identity.
+      # only when adding another key or detaching it.
       private def promote_attribute
         @attrs = {@attrs.instance_variable_get(:@qualified_key) => @attrs}
       end
@@ -122,14 +122,14 @@ module Nokogiri
       def attribute_nodes
         @attrs ||= @storage.attributes(@record, @start) if @storage
         return [] unless @attrs
-        promote_attribute if @attrs.is_a?(Attr)
+        return [@attrs] if @attrs.is_a?(Attr)
         @attrs.each_key { |k| attribute(k) }
         @attrs.values
       end
 
       def attribute(name)
         @attrs ||= @storage.attributes(@record, @start) if @storage
-        promote_attribute if @attrs.is_a?(Attr)
+        return @attrs.instance_variable_get(:@qualified_key) == name ? @attrs : nil if @attrs.is_a?(Attr)
         value = @attrs && @attrs[name]
         return value unless value.is_a?(String) || value.is_a?(Integer)
         if name.include?(":") && (scope = attribute_scope)
@@ -147,7 +147,7 @@ module Nokogiri
 
       def key?(name)
         return !!@storage.get(@record, name, true) if @storage && !@attrs
-        promote_attribute if @attrs.is_a?(Attr)
+        return @attrs.instance_variable_get(:@qualified_key) == name if @attrs.is_a?(Attr)
         !!@attrs && @attrs.key?(name)
       end
 
@@ -191,14 +191,18 @@ module Nokogiri
 
       def get(name)
         return @storage.get(@record, name) if @storage && !@attrs
-        promote_attribute if @attrs.is_a?(Attr)
+        return attribute(name)&.value if @attrs.is_a?(Attr)
         attr = @attrs && @attrs[name]
         return @storage.field(attr) if attr.is_a?(Integer)
         attr.is_a?(String) ? attr.dup : attr&.value
       end
 
       def set(name, value)
-        attr = attribute(name) || ((@attrs ||= {})[name] = Attr.new(document, name))
+        attr = attribute(name)
+        unless attr
+          promote_attribute if @attrs.is_a?(Attr)
+          (@attrs ||= {})[name] = attr = Attr.new(document, name)
+        end
         attr.send(:attach_to, self)
         attr.value = value
       end
