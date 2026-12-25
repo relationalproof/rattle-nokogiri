@@ -29,7 +29,7 @@ seconds = Integer(ENV.fetch("SOAK_SECONDS", "15"))
 abort "SOAK_SECONDS must be positive" unless seconds.positive?
 if ARGV == ["large"]
   require_relative "../tests/workloads"
-  cases = %i[catalog catalog_batch feed feed_batch drawing article].map do |kind|
+  cases = Workloads::CASES.map do |kind|
     input = Workloads.public_send(kind)
     [kind, input, Workloads.process(kind, input)]
   end

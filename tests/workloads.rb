@@ -4,6 +4,8 @@ require "nokogiri"
 require "rails-html-sanitizer"
 
 module Workloads
+  CASES = %i[catalog catalog_batch feed feed_batch headlines drawing article].freeze
+
   module_function
 
   def catalog(count = 6_000)
@@ -28,6 +30,11 @@ module Workloads
 
   def feed_batch
     feed
+  end
+
+  def headlines
+    rows = Array.new(300) { |i| "<title>茶<b>#{i}</b></title>skip<!--gap--><title/>" }
+    "<headlines>#{rows.join}</headlines>"
   end
 
   def drawing
@@ -59,6 +66,8 @@ module Workloads
       raise unless items.size == 500
       return items.element_text_rows if kind == :feed_batch && items.respond_to?(:element_text_rows)
       items.map { |item| item.element_children.map(&:text) }
+    when :headlines
+      Nokogiri.XML(input).root.element_children.map(&:text)
     when :drawing
       ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
       uses = Nokogiri.XML(input).xpath("//s:use[@x:href]", ns)
@@ -72,7 +81,7 @@ module Workloads
 end
 
 if $PROGRAM_NAME == __FILE__
-  %i[catalog catalog_batch feed feed_batch drawing article].each do |kind|
+  Workloads::CASES.each do |kind|
     result = Workloads.process(kind, Workloads.public_send(kind))
     puts kind
     puts result
