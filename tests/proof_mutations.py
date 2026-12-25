@@ -157,4 +157,5 @@ check("qualified", "qualified", [
     ("code (Some Word) = 3", "code (Some Word) = 2", "one_field Word", "decision"),
     ("code (Some Equal) = 2", "code (Some Equal) = 1", "one_field Equal", "decision"),
     ("Some (i + length xs)", "Some (i + length xs + 1)", "delimited _ _ _ empty", "decision"),
+    ("drop 8 (drop 5 xs)", "drop 7 (drop 5 xs)", "seal_prefix []", "decision"),
 ], source_file="proofs/Decisions.antt")
