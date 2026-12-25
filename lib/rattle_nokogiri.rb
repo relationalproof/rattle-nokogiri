@@ -111,7 +111,13 @@ module RattleNokogiri
     end
 
     def inner_text
-      materialize if @pending
+      if @pending
+        unless @document.instance_variable_get(:@decorators)
+          joined = @document.send(:arena)&.child_rows(@pending, join: true)
+          return joined if joined
+        end
+        materialize
+      end
       if @members && @members.length > 1 && (arena = document.send(:arena)) &&
           !document.instance_variable_get(:@decorators)
         joined = arena.joined_text(@members)

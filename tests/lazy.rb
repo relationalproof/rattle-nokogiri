@@ -601,3 +601,22 @@ seen = []
 doc.decorators(Nokogiri::XML::Node) << Module.new { define_singleton_method(:extended) { |n| seen << n.name } }
 raise unless hit.parent.name == "inner" && seen == %w[outer inner]
 puts "shared parents materialize one level at a time and honor late decorators"
+
+doc = Nokogiri.XML("<r>#{"outside<i>茶<b>!</b></i><!--x--><i><![CDATA[聲]]></i>" * 300}</r>")
+set = doc.root.element_children
+raise unless set.text == "茶!聲" * 300 && wrappers(doc) == 1
+set.text.replace("changed")
+raise unless set.inner_text == "茶!聲" * 300 && set.size == 600
+doc = Nokogiri.XML("<r><i>one</i></r>")
+item = doc.at_xpath("//i")
+def item.inner_text = "custom"
+raise unless doc.root.element_children.text == "custom"
+doc = Nokogiri.XML("<r><a>A</a><b>B</b></r>")
+set = doc.root.element_children
+doc.decorators(Nokogiri::XML::Element) << Module.new { def inner_text = "decorated" }
+raise unless set.inner_text == "decorateddecorated"
+puts "joined element snapshots skip non-elements and preserve singletons and decorators"
+doc = Nokogiri.XML("<r><a>A</a><b>B</b></r>")
+set = doc.root.element_children
+doc.at_xpath("//a").content = "new"
+raise unless set.text == "newB"
