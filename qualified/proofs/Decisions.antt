@@ -191,3 +191,25 @@ element_bytes input _ _ _ (element tag attrs rest key more prev field empty) =
   let k : key ≡ [] = grind in
   let tail : rest ≡ 0 ∷ more = grind (field_bytes rest key more field, k) in
   (more, refl, grind (read_bytes input tag attrs rest prev, serialize attrs more, tail))
+
+-- Forward direction. XML field bytes exclude NUL and attribute names
+-- are nonempty, so an arbitrary suffix cannot change their boundaries.
+pub data Clean : List ℕ → Type 0 where
+  empty : Clean []
+  byte : (b : ℕ) (xs : List ℕ) → Clean xs → Clean (suc b ∷ xs)
+
+pub data CleanFields : Fields → Type 0 where
+  no_fields : CleanFields []
+  more_fields : (k v : List ℕ) (xs : Fields) → Clean k → length k ≢ 0 →
+    Clean v → CleanFields xs → CleanFields ((k, v) ∷ xs)
+
+delimited : (xs tail : List ℕ) (i : ℕ) → Clean xs →
+  recs.delimiter i (xs ++ 0 ∷ tail) ≡ Some (i + length xs)
+delimited _ _ _ empty = grind
+delimited _ tail i (byte b xs h) = grind (delimited xs tail (i + 1) h)
+
+pub encoded_field : (xs tail : List ℕ) → Clean xs → Field (xs ++ 0 ∷ tail) xs tail
+encoded_field _ _ empty = (refl, refl, refl)
+encoded_field _ tail (byte b xs h) =
+  let ih = encoded_field xs tail h in
+  (grind (delimited xs tail 1 h), grind (ih.1), grind (ih.2))
