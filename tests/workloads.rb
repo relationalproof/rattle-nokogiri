@@ -4,7 +4,7 @@ require "nokogiri"
 require "rails-html-sanitizer"
 
 module Workloads
-  CASES = %i[catalog catalog_batch feed feed_batch headlines joined_headlines item_rows drawing_links drawing article].freeze
+  CASES = %i[catalog catalog_batch feed feed_batch headlines joined_headlines headline_count item_rows drawing_links drawing_probe drawing article].freeze
 
   module_function
 
@@ -41,12 +41,20 @@ module Workloads
     headlines
   end
 
+  def headline_count
+    headlines
+  end
+
   def item_rows
     rows = Array.new(500) { |i| "<item id='#{i}'><a>茶</a>#{i}</item><!--note-->" }
     "<r>#{rows.join}</r>"
   end
 
   def drawing_links
+    drawing
+  end
+
+  def drawing_probe
     drawing
   end
 
@@ -83,14 +91,22 @@ module Workloads
       Nokogiri.XML(input).root.element_children.map(&:text)
     when :joined_headlines
       Nokogiri.XML(input).root.element_children.text
+    when :headline_count
+      Nokogiri.XML(input).root.element_children.size
     when :item_rows
       items = Nokogiri.XML(input).root.element_children
       return items.attribute_text_rows("id") if items.respond_to?(:attribute_text_rows)
       items.map { |n| [n["id"], n.text] }
-    when :drawing, :drawing_links
+    when :drawing, :drawing_links, :drawing_probe
       ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
       uses = Nokogiri.XML(input).xpath("//s:use[@x:href]", ns)
       raise unless uses.size == 128
+      if kind == :drawing_probe
+        return uses.map do |node|
+          raise if node.attribute_with_ns("href", "urn:other")
+          node.attribute_with_ns("href", ns["x"]).value
+        end
+      end
       if kind == :drawing_links
         key = "xlink:href"
         return uses.map { |n| n[key] }

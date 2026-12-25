@@ -78,6 +78,7 @@ no child wrappers exist. Accessing nodes or
 editing the tree preserves the original membership and canonical wrappers.
 Moving a text node keeps the caller’s wrapper attached to its new parent. Older children snapshots retain the detached text and its value at the time of the move. The destination reuses the original wrapper, so Ruby object identity there can differ from libxml2.
 For child ranges of at least 4 KiB ending below 1 MiB, the native sibling walker packs the record, first child and subtree end into three 20-bit offsets. Smaller ranges and larger offsets use full-width Ruby reads. Character payloads share a lazy UTF-8 view while header reads use binary offsets.
+For eligible snapshots, `size` and `length` cache the native sibling count without unpacking offsets or wrapping every element. The native walker still uses a temporary output buffer.
 For namespaced XML, Rattle resolves names before returning the document.
 Ruby creates top-level wrappers immediately and materializes descendants
 on demand. A four-byte offset per row maps index hits to records. Reading
