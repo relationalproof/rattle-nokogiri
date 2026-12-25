@@ -217,7 +217,13 @@ module Nokogiri
       # No sibling search, detach or reparenting is required.
       def append_parsed(node, name, type, value, attrs)
         node.send(:setup_parsed, self, name, type, value, attrs)
-        writable_children << node
+        # The first child replaces the shared empty list. Later appends
+        # still detach any snapshot captured by a decorator.
+        if @nodes.equal?(NO_CHILDREN)
+          @nodes = [node]
+        else
+          writable_children << node
+        end
         node
       end
 

@@ -241,8 +241,8 @@ module RattleNokogiri
     def attributes
       return super unless @document.is_a?(Nokogiri::HTML4::Document)
       result = {}
-      @attrs&.each_key do |key|
-        attr = attribute(key)
+      @attrs&.each do |key, value|
+        attr = value.is_a?(String) ? attribute(key) : value
         result[attr.send(:html_name)] = attr
       end
       result

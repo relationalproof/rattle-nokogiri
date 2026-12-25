@@ -187,3 +187,11 @@ first.name.replace("x")
 puts [first.name, second.name, second.name.encoding.name, frag.to_html].inspect
 first.name = "i"
 puts [first.name, second.name, frag.to_html].inspect
+
+# Repeated attribute snapshots after the scrubber wraps an attribute.
+link = Loofah.html4_fragment("<a title='tea' href='here'>x<b>y</b></a>").children.first
+title = link.attribute("title")
+attrs = link.attributes
+attrs.delete("href")
+title.value = "new"
+puts [link.attributes.keys, link.attributes["title"].equal?(title), link["title"], link.to_html].inspect
