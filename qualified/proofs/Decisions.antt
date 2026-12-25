@@ -283,3 +283,17 @@ pub encoded_step : (owner : ℕ) (tag tail name key expected : List ℕ) (attrs 
 encoded_step owner tag tail name key expected attrs op clean fields valid =
   step_for _ name key expected op _ (Some (tag, attrs)) valid
     (unsealed_element owner tag tail attrs clean fields)
+
+-- The converse of scan_agrees. A single decoded stream can serve every
+-- supported query without changing record boundaries or source rows.
+pub stream_exact : (bytes name key expected : List ℕ) (op : Option AttrOp)
+  (cursor : ℕ) (rows : List (ℕ × View)) → length name ≢ 0 →
+  Stream bytes cursor rows →
+  Exact bytes name key expected (code op) (selected (query name op key expected) rows) cursor
+stream_exact _ _ _ _ _ _ _ _ sentinel = begin
+stream_exact bytes name key expected op _ _ valid (advance rows at used view prior decoded) =
+  let test = query name op key expected in
+  let ih = stream_exact bytes name key expected op at rows valid prior in
+  let s = step_for (drop at bytes) name key expected op used view valid decoded in
+  rw (append_view test rows at view)
+    (visited (selected test rows) at used (accepts_view view test) ih s)
