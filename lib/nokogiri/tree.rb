@@ -261,7 +261,7 @@ module Nokogiri
           promote_attribute if @attrs.is_a?(Attr)
           key = node.instance_variable_get(:@qualified_key) || node.node_name
           return unless @attrs && @attrs[key].equal?(node)
-          document.send(:invalidate_queries, nil, self)
+          @document.send(:invalidate_queries, nil, self)
           @attrs.delete(key)
         else
           # A missing child must not leave a cut in the immutable query index.
@@ -269,13 +269,13 @@ module Nokogiri
           # A scrubber often moves the only child out of a frozen
           # snapshot. The empty replacement can be shared immediately.
           if list.length == 1 && list.first.equal?(node)
-            document.send(:invalidate_queries, node)
+            @document.send(:invalidate_queries, node)
             @nodes = NO_CHILDREN
             return
           end
           index = list.index { |child| child.equal?(node) }
           return unless index
-          document.send(:invalidate_queries, node)
+          @document.send(:invalidate_queries, node)
           writable_children.delete_at(index)
         end
       end
@@ -306,17 +306,17 @@ module Nokogiri
       end
 
       def insert_relative(node, pivot, offset)
-        raise ArgumentError, "cross-document move" unless node.document.equal?(document)
+        raise ArgumentError, "cross-document move" unless node.document.equal?(@document)
         return node if node.equal?(pivot)
         ancestor = self
         while ancestor
           raise ArgumentError, "cyclic tree" if node.equal?(ancestor)
-          break if ancestor.equal?(document)
+          break if ancestor.equal?(@document)
           ancestor = ancestor.parent
         end
-        document.send(:moving_text, node) if Text === node && node.node_type == TEXT_NODE
+        @document.send(:moving_text, node) if Text === node && node.node_type == TEXT_NODE
         node.unlink
-        document.send(:invalidate_queries)
+        @document.send(:invalidate_queries)
         if pivot
           list = writable_children
           index = list.index { |child| child.equal?(pivot) }
