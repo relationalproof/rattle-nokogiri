@@ -63,6 +63,8 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("if !close { return Some(start);", "if !close { return Some(child);", "select_owner", "returns"),
+    ("if let Some(_) = parent", "if let None = parent", "select_owner", "returns"),
     ("row == wanted", "row != wanted", "parent_step", "returns"),
     ("Some((true, start, child))", "Some((true, child, start))", "parent_step", "returns"),
     ("if parent.is_some()", "if parent.is_none()", "parent_step", "returns"),

@@ -525,3 +525,24 @@ pub fn parent_step(parent: Option<usize>, top: Option<(usize, usize, usize)>) ->
     }
     Some((true, start, child))
 }
+
+/// Consume just the nonmatching suffix of the stack. A document
+/// boundary (including EOF) closes every remaining frame.
+#[total]
+pub fn select_owner(bytes: &mut [u8], path: &mut Vec<(usize, usize, usize)>, parent: Option<usize>) -> Option<usize>
+    ensures closed { specs.Closed parent bytes.old path.old bytes.new path.new }
+    ensures {
+        elim result [ None ↦ ⊤ | Some owner ↦
+          specs.parent_step parent (specs.current_frame path.new) ≡ Some (false, owner, 0) ]
+    }
+{
+    while path.len() > 0 {
+        let frame = path[path.len() - 1];
+        let (close, start, child) = parent_step(parent, Some(frame))?;
+        if !close { return Some(start); }
+        if !seal_record(bytes, start, child, true) { return None; }
+        path.pop();
+    }
+    if let Some(_) = parent { return None; }
+    Some(0)
+}

@@ -4,7 +4,7 @@ from Rattle.core.specs.Lemmas.Auto use auto
 from native.List use take-append-drop
 from std.List use append-nil, append_assoc
 
-from Rattle.records.specs use empty_walk, advance, initial, emit, miss, begin, visited, empty_siblings, sibling, begin_walk, unwind, skip_text, visit_tag
+from Rattle.records.specs use unchanged, close_top, empty_walk, advance, initial, emit, miss, begin, visited, empty_siblings, sibling, begin_walk, unwind, skip_text, visit_tag
 from Rattle.records.specs use leaf, opened, closed, pair, matches
 from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌, cond, ◌++◌, [], ◌∷◌, ℕ, ◌+◌, ◌*◌, ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use inl, inr
@@ -125,3 +125,13 @@ pub seal_record-returns-clause-bytes {𝓁} : needs.seal_record-returns-clause-b
 seal_record-returns-clause-bytes known =
   grind (auto, append_assoc, take-append-drop (known.args.start + 5) known.args.out.old,
     take-append-drop known.if-element.width known.split_at_mut-rest.result.1.old)
+
+
+pub select_owner-loop-path-init {𝓁} : needs.select_owner-loop-path-init-goal {𝓁}
+select_owner-loop-path-init known = unchanged
+
+pub select_owner-loop-path-preserved {𝓁} : needs.select_owner-loop-path-preserved-goal {𝓁}
+select_owner-loop-path-preserved known =
+  rw (known.pop.ensures.rest, known.seal_record.ensures.bytes, known.if-not-seal_record.is)
+    (close_top _ _ known.in_ok-close.field-0.1 known.in_ok-close.field-0.2
+      known.loop-path.invariant (grind (auto)) (grind (auto)))

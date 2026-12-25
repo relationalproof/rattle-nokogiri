@@ -228,3 +228,27 @@ fn parent_selection() {
     assert_eq!(super::parent_step(None, None), Some((false, 0, 0)));
     assert_eq!(super::parent_step(Some(7), None), None);
 }
+
+#[test]
+fn close_suffix() {
+    let mut bytes = [0u8; 64];
+    let mut path = Vec::new();
+    path.push((0, 1, 16));
+    path.push((2, 16, 32));
+    path.push((3, 32, 49));
+    assert_eq!(super::select_owner(&mut bytes, &mut path, Some(0)), Some(1));
+    assert_eq!(path.len(), 1);
+    assert_eq!(bytes[6], 0);
+    assert_eq!(bytes[21], 64);
+    assert_eq!(bytes[25], 32);
+    assert_eq!(bytes[37], 64);
+    assert_eq!(bytes[41], 49);
+    assert_eq!(super::select_owner(&mut bytes, &mut path, None), Some(0));
+    assert_eq!(path.len(), 0);
+    assert_eq!(bytes[6], 64);
+    assert_eq!(bytes[10], 16);
+    assert_eq!(super::select_owner(&mut bytes, &mut path, Some(0)), None);
+    path.push((9, 1, 2));
+    assert_eq!(super::select_owner(&mut bytes, &mut path, None), None);
+    assert_eq!(path.len(), 1);
+}

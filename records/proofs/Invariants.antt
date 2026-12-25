@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.records.crate.given use walk_text-given, survivors-given, step-given, scan-given, field_len-given, single_word-given, contains_word-given, siblings-given, path_walk-given, append_record-given
+from Rattle.records.crate.given use select_owner-given, walk_text-given, survivors-given, step-given, scan-given, field_len-given, single_word-given, contains_word-given, siblings-given, path_walk-given, append_record-given
 use Rattle.records.specs as specs
 from RattleGenerated.Prelude use ◌<◌, ◌⊎◌, ◌++◌, ◌≤◌, ◌-◌, length, ◌+◌, ◌≡◌
 from Rattle.records.specs use delimiter
@@ -72,4 +72,10 @@ abbrev pub append_record {𝓁} : append_record-given {𝓁, _}
 append_record = record {
   loop-attr = λ now. now.out.old ++ specs.lexical now.attr-iterator ≡
     now.args.out.old ++ specs.unsealed 1 now.owner now.data.now now.attrs.now;
+}
+
+abbrev pub select_owner {𝓁} : select_owner-given {𝓁, _}
+select_owner = record {
+  loop-path = λ now. specs.Closed now.parent now.args.bytes.old now.args.path.old now.bytes.old now.path.old;
+  loop-path-measure = λ now. length now.path;
 }

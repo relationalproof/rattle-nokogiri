@@ -4,17 +4,6 @@
 //! references are little-endian byte offsets, never process addresses.
 use xml::{NodeKind, Nodes};
 
-// Close frames at the boundary immediately before the next row. EOF
-// requests the document parent and drains the same stack.
-fn select_owner(bytes: &mut [u8], path: &mut Vec<(usize, usize, usize)>, parent: Option<usize>) -> Option<usize> {
-    loop {
-        let (close, start, child) = records::parent_step(parent, path.last().copied())?;
-        if !close { return Some(start); }
-        if !records::seal_record(bytes, start, child, true) { return None; }
-        path.pop()?;
-    }
-}
-
 pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(capacity);
     bytes.push(0);
@@ -26,7 +15,7 @@ pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u
     let mut path: Vec<(usize, usize, usize)> = Vec::new();
     let mut remaining = 65536 - rows.len();
     for (i, (kind, parent, data, attrs)) in rows.into_iter().enumerate() {
-        let owner = select_owner(&mut bytes, &mut path, parent)?;
+        let owner = records::select_owner(&mut bytes, &mut path, parent)?;
         let start = bytes.len();
         if qualified_rows { qualified::append_word(&mut positions, start as u32); }
         let tag = match kind {
@@ -46,7 +35,7 @@ pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u
             if !records::seal_record(&mut bytes, start, end, false) { return None; }
         }
     }
-    select_owner(&mut bytes, &mut path, None)?;
+    records::select_owner(&mut bytes, &mut path, None)?;
     // Maintain row ordinals across comments and character records as well.
     if qualified_rows {
         let base = bytes.len();

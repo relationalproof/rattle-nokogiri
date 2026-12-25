@@ -238,3 +238,23 @@ parent_step (Some _) None = None
 parent_step None (Some (_, start, child)) = Some (true, start, child)
 parent_step (Some parent) (Some (row, start, child)) =
   Some (cond (eqb row parent) (false, start, 0) (true, start, child))
+
+abbrev pub Frames : Type 0
+Frames = List (ℕ × ℕ × ℕ)
+
+abbrev pub current_frame : Frames → Option (ℕ × ℕ × ℕ)
+current_frame stack =
+  cond (eqb (length stack) 0) None (get_elem? stack (length stack - 1))
+
+-- Every transition removes one nonmatching frame and seals exactly
+-- that element's reserved slots at the current preorder boundary.
+pub data Closed (parent : Option ℕ) (original : List ℕ) (frames : Frames) :
+    List ℕ → Frames → Type 0 where
+  unchanged : Closed parent original frames original frames
+  close_top : (before : List ℕ) (stack : Frames) (start child : ℕ) →
+    Closed parent original frames before stack →
+    parent_step parent (current_frame stack) ≡ Some (true, start, child) →
+    valid 8 start child (length before) ≡ true →
+    Closed parent original frames
+      (take (start + 5) before ++ offsets 8 child (length before) ++ drop 8 (drop (start + 5) before))
+      (take (length stack - 1) stack)
