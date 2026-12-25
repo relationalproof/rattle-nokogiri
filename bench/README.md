@@ -58,7 +58,7 @@ went from 20,380 to 20,580 KiB, peak RSS was 20,580 KiB, and live slots went
 from 34,198 to 34,064. This short run does not establish long-term leak freedom
 or predict memory use on larger workloads.
 
-Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all seven application
+Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all nine application
 cases below. Each cycle reparses each input and compares all outputs with
 the warmup results. Three warmup cycles precede the first memory reading.
 The same memory ceilings apply. CI runs each mode in a fresh process for
@@ -66,7 +66,7 @@ at least 60 seconds and the large mode completes at least ten cycles.
 
 ## Application workloads
 
-Run `ruby bench/workloads.rb` for seven cases on five generated documents. The runner
+Run `ruby bench/workloads.rb` for nine cases on six generated documents. The runner
 compares complete results from separate processes and reports the median
 of five runs per backend after warmup. GC runs before each sample. Input
 generation is excluded. CI requires matching output and checks Ruby allocation budgets. It reports
@@ -79,6 +79,8 @@ times without a speed threshold for these larger workloads.
 | 500-item RSS feed | Follow a child path and read titles, GUIDs and CDATA descriptions |
 | Same feed, batched | Read the same fields with the adapter extension and compare to ordinary Nokogiri iteration |
 | 600 XML headlines | Map text over root elements with nested tags, empty fields, comments and interleaved text |
+| 500 direct XML children | Read IDs and descendant text across inline elements and comments |
+| SVG links | Read XLink values without requesting any ancestors |
 | 128-group SVG document | Resolve namespaces, select use elements and read XLink attributes |
 | 120-paragraph HTML article | Run Rails HTML4 safe-list sanitization with tag and attribute restrictions |
 
@@ -86,7 +88,7 @@ These synthetic examples include costs that the small benchmarks omit.
 A catalog deletion materializes the affected sibling list. The SVG case
 builds the expanded-name index for a single query. The ordinary feed case reads
 individual fields, including CDATA leaves, so it does not measure the
-NodeSet text batching path. Both batch cases include parsing and
+NodeSet text batching path. All batch cases include parsing and
 selection and check every field against ordinary Nokogiri iteration. The
 8,000-product catalog exceeds the combined node and attribute budget even
 though its input fits in 1 MiB. The limits suite checks its rejection.
@@ -99,8 +101,10 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Feed | 5,079 | 3,580 | 3,800 |
 | Batched feed | 3,589 | 2,586 | 2,800 |
 | Headlines | — | 629 | 700 |
+| Direct child rows | — | 1,540 | 1,600 |
+| SVG links | — | 372 | 440 |
 | Drawing | 2,163 | 1,157 | 1,250 |
-| Article | 43,256 | 38,695 | 39,000 |
+| Article | 43,256 | 38,455 | 39,000 |
 
 These counts exclude native allocations. The baseline comes from the
 [previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51533615576).

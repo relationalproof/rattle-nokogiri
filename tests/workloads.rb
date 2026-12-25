@@ -4,7 +4,7 @@ require "nokogiri"
 require "rails-html-sanitizer"
 
 module Workloads
-  CASES = %i[catalog catalog_batch feed feed_batch headlines drawing article].freeze
+  CASES = %i[catalog catalog_batch feed feed_batch headlines item_rows drawing_links drawing article].freeze
 
   module_function
 
@@ -35,6 +35,15 @@ module Workloads
   def headlines
     rows = Array.new(300) { |i| "<title>茶<b>#{i}</b></title>skip<!--gap--><title/>" }
     "<headlines>#{rows.join}</headlines>"
+  end
+
+  def item_rows
+    rows = Array.new(500) { |i| "<item id='#{i}'><a>茶</a>#{i}</item><!--note-->" }
+    "<r>#{rows.join}</r>"
+  end
+
+  def drawing_links
+    drawing
   end
 
   def drawing
@@ -68,10 +77,18 @@ module Workloads
       items.map { |item| item.element_children.map(&:text) }
     when :headlines
       Nokogiri.XML(input).root.element_children.map(&:text)
-    when :drawing
+    when :item_rows
+      items = Nokogiri.XML(input).root.element_children
+      return items.attribute_text_rows("id") if items.respond_to?(:attribute_text_rows)
+      items.map { |n| [n["id"], n.text] }
+    when :drawing, :drawing_links
       ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
       uses = Nokogiri.XML(input).xpath("//s:use[@x:href]", ns)
       raise unless uses.size == 128
+      if kind == :drawing_links
+        key = "xlink:href"
+        return uses.map { |n| n[key] }
+      end
       uses.map { |n| [n.parent["id"], n.attribute_with_ns("href", ns["x"]).value] }
     when :article
       sanitizer = Rails::HTML4::SafeListSanitizer.new
