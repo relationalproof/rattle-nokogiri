@@ -249,3 +249,37 @@ unsealed_element owner tag tail attrs clean fields =
         grind (append_assoc) in
   let used : length block_bytes ≡ length (block_bytes ++ tail) - length tail = grind (length-append block_bytes tail) in
   rw used (decode_element (block_bytes ++ tail) tag tail attrs start payload clean fields)
+
+-- Construct scanner evidence for the same view, keeping its source
+-- fields fixed instead of choosing an existential decoded witness.
+prefix_for : (input name key expected : List ℕ) (op : Option AttrOp)
+  (tag : List ℕ) (attrs : Fields) (rest : List ℕ) → Read input tag attrs rest →
+  (hit : Bool) × Prefix input name key expected (code op) rest (candidate tag name) hit ×
+    ((candidate tag name && hit) ≡ (candidate tag name && matches_filters attrs (filters op key expected)))
+prefix_for input name key expected op _ _ _ (named tag tail kind f) =
+  (eqb (code op) 0, opened tag tail kind f, grind (initial_hit op key expected))
+prefix_for input name key expected op _ _ _ (attr tag attrs rest k more v next prev a n b) =
+  let ih = prefix_for input name key expected op tag attrs rest prev in
+  let ok = candidate tag name in
+  (ih.0 || (ok && matches (code op) k key v expected),
+    pair rest k more v next ok ih.0 ih.1 a n b,
+    grind (ih.2, extend op attrs k v key expected))
+
+pub step_for : (input name key expected : List ℕ) (op : Option AttrOp)
+  (used : ℕ) (view : View) → length name ≢ 0 → Decoded input used view →
+  Step input name key expected (code op) used (accepts_view view (query name op key expected))
+step_for _ _ _ _ _ _ _ _ (ignored kind payload tail k n f) = leaf kind payload tail k n f
+step_for input name key expected op _ _ valid (element tag attrs rest k more prev f n) =
+  let h = prefix_for input name key expected op tag attrs rest prev in
+  let eq : accepts_view (Some (tag, attrs)) (query name op key expected) ≡
+        (candidate tag name && h.0) = grind (h.2) in
+  rw eq (closed rest k more (candidate tag name) h.0 h.1 f n)
+
+pub encoded_step : (owner : ℕ) (tag tail name key expected : List ℕ) (attrs : Fields)
+  (op : Option AttrOp) → Clean tag → CleanFields attrs → length name ≢ 0 →
+  let block_bytes = recs.unsealed 1 owner tag attrs in
+  Step (block_bytes ++ tail) name key expected (code op) (length block_bytes)
+    (matches_row (Element, None, tag, attrs) (query name op key expected))
+encoded_step owner tag tail name key expected attrs op clean fields valid =
+  step_for _ name key expected op _ (Some (tag, attrs)) valid
+    (unsealed_element owner tag tail attrs clean fields)
