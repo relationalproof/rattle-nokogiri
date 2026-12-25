@@ -157,3 +157,17 @@ The decorated slice edit case appends a new member followed by an existing
 one to each 80-node slice. On CRuby 3.4.13, 1,000 iterations used 8,000
 allocations, down from 88,000 at `24e26cc`. The order and uniqueness checks
 also run against Nokogiri in `tests/rails.rb`.
+
+## Comparing revisions
+
+Run `ruby bench/revisions.rb /path/to/built/base` from the candidate checkout
+with both native backends built. The runner loads each revision's Ruby adapter
+and backend in a fresh process using the candidate's workload definitions.
+Use the same Ruby and gems on an otherwise idle host. For example, on Linux
+prefix the command with `taskset -c 8` if CPU 8 is available.
+
+Twenty pairs alternate which version runs first. Every sample must match
+the initial input size and complete output. A case fails if the median
+candidate/base time ratio exceeds 1.10 and its lower quartile exceeds 1.05.
+This local comparison needs two builds. Single-checkout CI tests the decision
+logic, compares against Nokogiri and enforces the allocation budgets above.
