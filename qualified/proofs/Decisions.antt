@@ -3,7 +3,10 @@ mod Decisions ⦃this_target : ThisTarget⦄ where
 
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, ◌++◌, length, drop, cond, eqb,
   Option, Some, None, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌, ◌-◌, ◌+◌, refl
-from native.List use get_elem?
+from native.List use get_elem?, take-append-drop
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use ◌≤◌, take
+from std.List use append_assoc
 from Rattle.core.specs.Traits.Cmp use list_eq
 from Rattle.xml.types use AttrOp, Present, Equal, Word, Element
 from Rattle.xml.specs use Fields, Filters, QueryStep, matches_row, matches_filters, matches_field, compare_value
@@ -141,3 +144,50 @@ scan_agrees bytes name key expected op _ _ valid (visited xs at used hit prior s
   let decision = step_agrees (drop at bytes) name key expected op used hit valid step in
   (ih.0 ++ [ (at, decision.0) ], advance _ _ _ _ ih.1 decision.1,
     grind (ih.2, decision.2, append_view (query name op key expected) ih.0 at decision.0))
+
+-- Recover the actual NUL at a Field boundary, not only the two slices.
+terminated : (bytes : List ℕ) (i n : ℕ) → recs.delimiter i bytes ≡ Some n →
+  (i ≤ n) × (drop (n - i) bytes ≡ 0 ∷ drop (suc (n - i)) bytes)
+terminated [] _ _ h = absurd (grind)
+terminated (zero ∷ xs) i n h = (grind, grind)
+terminated (suc b ∷ xs) i n h =
+  let ih = terminated xs (i + 1) n (grind) in
+  let shift : n - i ≡ suc (n - (i + 1)) = grind (ih.0) in
+  (grind (ih.0), rw shift ih.1)
+
+pub field_bytes : (input value rest : List ℕ) → Field input value rest → input ≡ value ++ 0 ∷ rest
+field_bytes input value rest h =
+  let term = terminated input 0 (length value) h.0 in
+  grind (term.1, h.1, h.2, take-append-drop (length value) input)
+
+abbrev with_tail : Fields → List ℕ → List ℕ
+with_tail [] tail = tail
+with_tail (a ∷ rest) tail = a.0 ++ 0 ∷ (a.1 ++ 0 ∷ with_tail rest tail)
+
+snoc : (attrs : Fields) (k v tail : List ℕ) →
+  with_tail (attrs ++ [ (k, v) ]) tail ≡ with_tail attrs (k ++ 0 ∷ (v ++ 0 ∷ tail))
+snoc [] _ _ _ = refl
+snoc (_ ∷ rest) k v tail = grind (snoc rest k v tail)
+
+serialize : (attrs : Fields) (tail : List ℕ) →
+  with_tail attrs (0 ∷ tail) ≡ recs.lexical attrs ++ tail
+serialize [] _ = refl
+serialize (a ∷ rest) tail = grind (serialize rest tail, append_assoc)
+
+read_bytes : (input tag : List ℕ) (attrs : Fields) (rest : List ℕ) →
+  Read input tag attrs rest → drop (width 1) input ≡ tag ++ 0 ∷ with_tail attrs rest
+read_bytes input _ _ _ (named tag tail _ field) = field_bytes _ _ _ field
+read_bytes input _ _ _ (attr tag attrs rest key more value next prev a _ b) =
+  rw (snoc attrs key value next)
+    (grind (read_bytes input tag attrs rest prev, field_bytes rest key more a, field_bytes more value next b))
+
+-- The decoder's tag and ordered pairs recover the encoder's exact
+-- lexical payload, including the final empty key, before the next record.
+pub element_bytes : (input : List ℕ) (used : ℕ) (tag : List ℕ) (attrs : Fields) →
+  Decoded input used (Some (tag, attrs)) →
+  (tail : List ℕ) × (used ≡ length input - length tail) ×
+    (drop (width 1) input ≡ tag ++ 0 ∷ (recs.lexical attrs ++ tail))
+element_bytes input _ _ _ (element tag attrs rest key more prev field empty) =
+  let k : key ≡ [] = grind in
+  let tail : rest ≡ 0 ∷ more = grind (field_bytes rest key more field, k) in
+  (more, refl, grind (read_bytes input tag attrs rest prev, serialize attrs more, tail))
