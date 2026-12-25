@@ -55,7 +55,7 @@ module Nokogiri
 
       def children
         return NodeSet.from_snapshot(@document, NO_CHILDREN) if @value && !@nodes
-        NodeSet.from_snapshot(@document, (@nodes || child_list).freeze)
+        NodeSet.from_snapshot(@document, (@nodes || child_list).freeze, true)
       end
 
       def element_children
@@ -307,6 +307,7 @@ module Nokogiri
           break if ancestor.equal?(document)
           ancestor = ancestor.parent
         end
+        document.send(:moving_text, node) if Text === node && node.node_type == TEXT_NODE
         node.unlink
         document.send(:invalidate_queries)
         if pivot
@@ -329,6 +330,36 @@ module Nokogiri
 
     class Document < Node
       attr_reader :encoding
+
+      # NodeSets taken between moves share one timestamp. Identity
+      # hashing stays stable when the first subsequent move marks it.
+      class TextView
+        attr_reader :sequence
+        attr_accessor :changed
+
+        def initialize(sequence)
+          @sequence = sequence
+        end
+      end
+      private_constant :TextView
+
+      # The common case (one move) needs no per-snapshot copies. Keep
+      # weak timestamps to discard older values on repeated moves.
+      private def capture_text
+        @current_view ||= begin
+          view = TextView.new(@sequence ||= 0)
+          (@snapshots ||= ObjectSpace::WeakMap.new)[view] = true
+          view
+        end
+      end
+
+      private def moving_text(node)
+        return unless @snapshots
+        node.send(:record_move, @sequence, @snapshots)
+        @sequence += 1
+        @current_view.changed = true if @current_view
+        @current_view = nil
+      end
 
       # Removal preserves the original order of the remaining records.
       private def invalidate_queries(removed = nil, changed = nil)
@@ -391,6 +422,28 @@ module Nokogiri
     end
 
     class Text < CharacterData
+      private def record_move(sequence, snapshots)
+        if @moved
+          @history ||= ObjectSpace::WeakKeyMap.new
+          snapshots.each_key do |view|
+            next if view.sequence > @moved || @history.key?(view)
+            @history[view] = former_node
+          end
+        end
+        @moved = sequence
+        @former = @value
+      end
+
+      private def former_node
+        @former = Text.new(@former, @document) if @former.is_a?(String)
+        @former
+      end
+
+      private def at_snapshot(view)
+        return self unless @moved && view.sequence <= @moved
+        @history && @history[view] || former_node
+      end
+
       def self.new(value, document)
         node = allocate
         if self == CDATA
@@ -449,14 +502,15 @@ module Nokogiri
       private_constant :EMPTY_MEMBERS, :NO_LENGTH
 
       # Accept either a private result array or a frozen snapshot.
-      def self.from_snapshot(document, nodes)
-        allocate.send(:setup_snapshot, document, nodes)
+      def self.from_snapshot(document, nodes, mixed = false)
+        allocate.send(:setup_snapshot, document, nodes, mixed)
       end
 
       # Preserve the gem's decoration order without constructing and
       # iterating an empty input list before installing the snapshot.
-      private def setup_snapshot(document, nodes)
+      private def setup_snapshot(document, nodes, mixed)
         @document = document
+        @view = document.send(:capture_text) if mixed
         document.decorate(self)
         @members = nodes unless nodes.empty?
         self
@@ -478,8 +532,18 @@ module Nokogiri
         @pending = nil
       end
 
+      private def resolve_member(member)
+        Text === member ? member.send(:at_snapshot, @view) : member
+      end
+
       def push(node)
         materialize if @pending
+        if @view&.changed
+          @members = to_a
+          @seen = nil
+          @view = @document.send(:capture_text)
+        end
+        @view ||= @document.send(:capture_text) if Text === node
         @members = @members.dup if @members && @members.frozen?
         @members ||= []
         if @members.length < 8
@@ -505,24 +569,31 @@ module Nokogiri
         list = @members || EMPTY_MEMBERS
         # Decorated traversal calls [] once per member. An integer index
         # can never produce a slice. Keep range and two-argument handling below.
-        return list[index] if length.equal?(NO_LENGTH) && index.is_a?(Integer)
+        if length.equal?(NO_LENGTH) && index.is_a?(Integer)
+          item = list[index]
+          return @view&.changed ? resolve_member(item) : item
+        end
         values = length.equal?(NO_LENGTH) ? list[index] : list[index, length]
         # A slice already owns an ordered subset of unique members.
-        values.is_a?(Array) ? NodeSet.from_snapshot(document, values.freeze) : values
+        return values unless values.is_a?(Array)
+        values.map! { |v| resolve_member(v) } if @view
+        NodeSet.from_snapshot(document, values.freeze, !!@view)
       end
 
       def to_a
         materialize if @pending
-        (@members || EMPTY_MEMBERS).dup
+        values = (@members || EMPTY_MEMBERS).dup
+        values.map! { |v| resolve_member(v) } if @view
+        values
       end
 
       def |(other)
         materialize if @pending
         # Preserve first occurrence even if decorators customize hash or eql?.
         seen = {}.compare_by_identity
-        (@members || EMPTY_MEMBERS).each { |node| seen[node] = true }
+        (@members || EMPTY_MEMBERS).each { |node| seen[@view ? resolve_member(node) : node] = true }
         other.to_a.each { |node| seen[node] = true }
-        NodeSet.from_snapshot(document, seen.keys)
+        NodeSet.from_snapshot(document, seen.keys, true)
       end
 
       def unlink

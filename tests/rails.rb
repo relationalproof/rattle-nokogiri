@@ -205,3 +205,5 @@ div.add_child(moved)
 empty = span.children
 span.add_child(Nokogiri::XML::Text.new("new", span.document))
 puts [snapshot.text, moved.parent.equal?(div), empty.length, span.text, frag.to_html].inspect
+moved.content = "updated"
+puts [snapshot.first.parent&.name, snapshot.text, moved.content, div.text].inspect

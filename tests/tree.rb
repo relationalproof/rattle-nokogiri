@@ -175,3 +175,28 @@ puts set.map(&:name).inspect
 item = factory.call
 puts (item.element_children | item.children).map(&:name).inspect
 puts [factory.call.element_children.length, factory.call.children.freeze.length].inspect
+
+# The original wrapper follows the move. A saved NodeSet still points
+# at the old detached text, even after a second move and content edits.
+doc = Nokogiri.XML("<r><a>茶</a><b/><c/><d/></r>")
+a, b, c, d = doc.root.element_children.to_a
+old = a.children.freeze
+copy = a.children
+text = old.first
+initial = Nokogiri::XML::NodeSet.new(doc, [text])
+union = old | initial
+b.add_child(text)
+text.content = "new"
+middle = b.children
+slice = middle[0, 1]
+c.add_child(text)
+text.content = "third"
+recent = c.children
+d.add_child(text)
+text.content = "last"
+[old, copy, initial, union, middle, slice, recent, d.children].each do |set|
+  puts [set.map(&:text), set.to_a.first.parent&.name, set.sum { |n| n.text.bytesize }].inspect
+end
+puts [old.first.equal?(text), old.first.equal?(copy.first), text.parent.name].inspect
+copy << text
+puts copy.map(&:text).inspect

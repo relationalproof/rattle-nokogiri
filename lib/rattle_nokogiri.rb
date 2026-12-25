@@ -43,7 +43,7 @@ module RattleNokogiri
       end
       materialize if @pending
       members = @members
-      members&.length&.times { |i| yield members[i] }
+      members&.length&.times { |i| yield(@view ? resolve_member(@members[i]) : members[i]) }
       self
     end
 
@@ -65,7 +65,7 @@ module RattleNokogiri
         end
         materialize
       end
-      return super unless block && @members&.frozen? && !@document.instance_variable_get(:@decorators)
+      return super unless !@view && block && @members&.frozen? && !@document.instance_variable_get(:@decorators)
       @members.map(&block)
     end
 
@@ -73,7 +73,7 @@ module RattleNokogiri
     # Mutable sets and decorators still control iteration through Enumerable.
     def sum(initial = 0, &)
       materialize if @pending
-      return super unless @members&.frozen? && !@document.instance_variable_get(:@decorators)
+      return super unless !@view && @members&.frozen? && !@document.instance_variable_get(:@decorators)
       @members.sum(initial, &)
     end
 

@@ -620,3 +620,18 @@ doc = Nokogiri.XML("<r><a>A</a><b>B</b></r>")
 set = doc.root.element_children
 doc.at_xpath("//a").content = "new"
 raise unless set.text == "newB"
+
+doc = Nokogiri.XML("<r><a>start</a><b/></r>")
+left, right = doc.root.element_children.to_a
+text = left.children.first
+saved = {}
+40.times do |i|
+  text.content = "v#{i}"
+  saved[i] = text.parent.children if i % 7 == 0
+  (i.even? ? right : left).add_child(text)
+  GC.start if i % 5 == 0
+end
+saved.each do |i, set|
+  raise unless set.text == "v#{i}" && set.first.parent.nil?
+end
+puts "live text snapshots retain detached values through repeated moves and GC"
