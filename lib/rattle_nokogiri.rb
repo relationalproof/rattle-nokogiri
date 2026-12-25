@@ -33,7 +33,12 @@ module RattleNokogiri
       if @document.instance_variable_get(:@decorators)
         # Decorators can override length and indexing. Snapshot the count,
         # then dispatch every access through the decorated receiver.
-        length.times { |i| yield self[i] }
+        count = length
+        index = 0
+        while index < count
+          yield self[index]
+          index += 1
+        end
         return self
       end
       materialize if @pending

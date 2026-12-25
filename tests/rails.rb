@@ -168,3 +168,14 @@ end
 nodes = Loofah.html4_fragment("<b>a</b><i>b</i>").children
 puts [nodes[-2].name, nodes[-1].name, nodes[2], nodes[-3], nodes[0, 1].map(&:name),
       nodes[1..].map(&:name), nodes[0].equal?(nodes[0, 1].first)].inspect
+
+# Iteration takes the length once even when a decorated set grows.
+fragment = Loofah.html4_fragment("<div><i>a</i><b>b</b></div>")
+owner = fragment.children.first
+set = owner.children
+visits = []
+set.each do |node|
+  visits << node.name
+  set << owner
+end
+puts [visits, set.map(&:name)].inspect
