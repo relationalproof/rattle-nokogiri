@@ -179,3 +179,11 @@ set.each do |node|
   set << owner
 end
 puts [visits, set.map(&:name)].inspect
+
+# Short HTML names can share internal bytes without sharing public strings.
+frag = Loofah.html4_fragment("<P><B>茶</B><b>two</b></P>")
+first, second = frag.children.first.children.to_a
+first.name.replace("x")
+puts [first.name, second.name, second.name.encoding.name, frag.to_html].inspect
+first.name = "i"
+puts [first.name, second.name, frag.to_html].inspect

@@ -42,6 +42,11 @@ module Nokogiri
     end
 
     class Node
+      # The fragment scanner lowercases ASCII names before emission.
+      # Only internal names are shared. Node#name returns a mutable copy.
+      SHORT_TAGS = Array.new(26) { |i| (97 + i).chr(Encoding::UTF_8).freeze }.freeze
+      private_constant :SHORT_TAGS
+
       # Skip end events and empty attribute sentinels without allocating
       # a separate Ruby string for each delimiter in a scrubber tree.
       private def unpack_html(tape)
@@ -54,7 +59,11 @@ module Nokogiri
             i += 2
             next
           end
-          value = tape.unpack1("Z*", offset: i + 1).force_encoding(Encoding::UTF_8)
+          value = if kind == 1 && tape.getbyte(i + 2) == 0
+            SHORT_TAGS.fetch(tape.getbyte(i + 1) - 97)
+          else
+            tape.unpack1("Z*", offset: i + 1).force_encoding(Encoding::UTF_8)
+          end
           i += value.bytesize + 2
           case kind
           when 1
