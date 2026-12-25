@@ -297,3 +297,22 @@ stream_exact bytes name key expected op _ _ valid (advance rows at used view pri
   let s = step_for (drop at bytes) name key expected op used view valid decoded in
   rw (append_view test rows at view)
     (visited (selected test rows) at used (accepts_view view test) ih s)
+
+-- The frame closer writes two little-endian words starting five bytes
+-- into a record. Descendants and later siblings can follow in tail.
+abbrev pub sealed : ℕ → ℕ → List ℕ → List ℕ
+sealed child end xs =
+  take 5 xs ++ recs.offsets 8 child end ++ drop 8 (drop 5 xs)
+
+pub sealed_element : (owner child end : ℕ) (tag tail : List ℕ) (attrs : Fields) →
+  Clean tag → CleanFields attrs →
+  let raw = recs.unsealed 1 owner tag attrs in
+  Decoded (sealed child end (raw ++ tail)) (length raw) (Some (tag, attrs))
+sealed_element owner child end tag tail attrs clean fields =
+  let raw = recs.unsealed 1 owner tag attrs in
+  let input = sealed child end (raw ++ tail) in
+  let start : get_elem? input 0 ≡ Some 1 = refl in
+  let payload : drop (width 1) input ≡ tag ++ 0 ∷ (recs.lexical attrs ++ tail) =
+        grind (append_assoc) in
+  let used : length raw ≡ length input - length tail = grind (length-append raw tail) in
+  rw used (decode_element input tag tail attrs start payload clean fields)
