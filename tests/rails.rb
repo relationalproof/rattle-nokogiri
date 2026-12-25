@@ -163,3 +163,8 @@ puts [before.map(&:text), parent.children.map(&:text), before.last.equal?(parent
   puts fragment.to_html.inspect
   puts fragment.children.first.to_html.inspect
 end
+
+# Decorated scalar reads and slices must agree at both ends.
+nodes = Loofah.html4_fragment("<b>a</b><i>b</i>").children
+puts [nodes[-2].name, nodes[-1].name, nodes[2], nodes[-3], nodes[0, 1].map(&:name),
+      nodes[1..].map(&:name), nodes[0].equal?(nodes[0, 1].first)].inspect

@@ -444,6 +444,9 @@ module Nokogiri
 
       def [](index, length = NO_LENGTH)
         list = @members || EMPTY_MEMBERS
+        # Decorated traversal calls [] once per member. An integer index
+        # can never produce a slice. Keep range and two-argument handling below.
+        return list[index] if length.equal?(NO_LENGTH) && index.is_a?(Integer)
         values = length.equal?(NO_LENGTH) ? list[index] : list[index, length]
         # A slice already owns an ordered subset of unique members.
         values.is_a?(Array) ? NodeSet.from_snapshot(document, values.freeze) : values
