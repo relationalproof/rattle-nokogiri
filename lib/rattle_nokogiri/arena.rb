@@ -21,6 +21,16 @@ module RattleNokogiri
 
     attr_reader :shared_scope, :shared_namespace
 
+    def located(index, query, positions)
+      Native.located_ns(index, query, positions, @bytes).map! do |pair|
+        offset = pair & 0xffff_ffff
+        @nodes[offset] ||= begin
+          bounds = @bytes.unpack1("Q<", offset: offset + 5)
+          element(offset, node(pair >> 32), bounds >> 32, bounds & 0xffff_ffff)
+        end
+      end
+    end
+
     def resolve_rows(indices, positions)
       indices.map! do |i|
         offset = positions.unpack1("V", offset: i * 4)

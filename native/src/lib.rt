@@ -170,3 +170,11 @@ pub extern "C" fn rn_path_rows(bytes: &[u8], path: &[u8], output: &mut [u8]) -> 
         None => 0,
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_located_ns(data: &[u8], query: &[u8], positions: &[u8], tape: &[u8], output: &mut [u8]) -> usize {
+    match query::located(data, query, positions, tape, output) {
+        Some(count) => count + 1,
+        None => 0,
+    }
+}

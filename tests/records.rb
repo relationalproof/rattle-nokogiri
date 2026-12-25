@@ -134,12 +134,29 @@ tape = Native.tape(source, document: true)
 raise unless tape.getbyte(-1) == 255
 base = tape.unpack1("V", offset: tape.bytesize - 5)
 index = tape.byteslice(base, tape.bytesize - base - 5)
+table = tape.unpack1("V", offset: base - 5)
+positions = tape.byteslice(table, base - 5 - table)
+body = tape.byteslice(0, table)
 filters = [["", "", "", ""]] + ["", "urn:a", "urn:b"].product(["id"], ["", "文"], ["present", "equal"])
 cases = %w[urn:a urn:b urn:c].product(%w[* i g], filters)
 cases.each do |uri, local, filter|
   query = [uri, local, *filter].join("\0")
   expected = Native.ns_find(source, query, 20, false)
+  pairs = expected.map do |id|
+    offset = positions.unpack1("V", offset: 4 * id)
+    offset | (body.unpack1("V", offset: offset + 1) << 32)
+  end
+  raise "wrong qualified offset or parent" unless Native.located_ns(index, query, positions, body) == pairs
   raise "index mismatch #{query.inspect}" unless Native.ns_find(index, query, 20, true) == expected
+end
+query = ["urn:a", "*", "", "", "", ""].join("\0")
+[[positions.chop, body], [positions, body.chop], ["", body], [positions, body.dup.tap { |b| b.setbyte(1, 3) }],
+ [positions, body.dup.tap { |b| b[2, 4] = [1].pack("V") }]].each do |rows, bytes|
+  begin
+    Native.located_ns(index, query, rows, bytes)
+    raise "accepted invalid location"
+  rescue ArgumentError
+  end
 end
 puts "#{cases.size} indexed queries agree with namespace resolution"
 

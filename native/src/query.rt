@@ -67,7 +67,7 @@ fn next<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
     Some(value)
 }
 
-pub fn indexed(data: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize> {
+fn indexed_hits(data: &[u8], query: &[u8]) -> Option<Vec<u8>> {
     let mut parts = query.split(|&b| b == 0);
     let wanted = parts.next()?;
     let name = parts.next()?;
@@ -76,7 +76,29 @@ pub fn indexed(data: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize> {
     let expected = parts.next()?;
     let op = parts.next()?;
     if parts.next().is_some() || wanted.is_empty() { return None; }
-    let hits = qualified::search(data, wanted, name, attr_uri, key, expected, op == b"present")?;
+    qualified::search(data, wanted, name, attr_uri, key, expected, op == b"present")
+}
+
+/// Expand only matching ordinals into pairs of tape offsets. Cached Ruby
+/// nodes remain authoritative, including already materialized ancestors.
+pub fn located(data: &[u8], query: &[u8], positions: &[u8], tape: &[u8], output: &mut [u8]) -> Option<usize> {
+    let hits = indexed_hits(data, query)?;
+    if positions.len() % 4 != 0 || hits.len() / 4 > output.len() / 8 { return None; }
+    for (slot, id) in output.chunks_exact_mut(8).zip(hits.chunks_exact(4)) {
+        let at = word(positions, word(id, 0)? * 4)?;
+        if at == 0 || tape.get(at) != Some(&1) { return None; }
+        let parent = word(tape, at + 1)?;
+        let end = word(tape, at + 5)?;
+        let child = word(tape, at + 9)?;
+        if parent >= at || child <= at + 13 || child > end || end > tape.len() { return None; }
+        let pair = (parent as u64) << 32 | at as u64;
+        slot.copy_from_slice(&pair.to_le_bytes());
+    }
+    Some(hits.len() / 4)
+}
+
+pub fn indexed(data: &[u8], query: &[u8], output: &mut [u8]) -> Option<usize> {
+    let hits = indexed_hits(data, query)?;
     records::emit_bytes(output, 0, hits.as_slice())?;
     Some(hits.len() / 4)
 }

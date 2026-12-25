@@ -35,8 +35,9 @@ module Nokogiri
         uri, local = key.is_a?(Array) ? key : ["", key]
         fields = [*name, uri, local.to_s, value.to_s, op.to_s]
         return if fields.any? { |s| s.include?("\0") }
-        indices = RattleNokogiri::Native.ns_find(@namespace_index || @namespace_source, fields.join("\0"),
-                                                       @namespace_rows.bytesize / 4, !!@namespace_index)
+        query = fields.join("\0")
+        return @namespace_arena.located(@namespace_index, query, @namespace_rows) if @namespace_index
+        indices = RattleNokogiri::Native.ns_find(@namespace_source, query, @namespace_rows.bytesize / 4, false)
         @namespace_arena.resolve_rows(indices, @namespace_rows)
       end
     end

@@ -143,6 +143,18 @@ module RattleNokogiri
       output.unpack("Q<#{size - 1}")
     end
 
+    LOCATED_NS = extern("size_t rn_located_ns(void*, size_t, void*, size_t, void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :LOCATED_NS
+    private_class_method :rn_located_ns
+
+    def self.located_ns(index, query, positions, tape)
+      output = NUL * (positions.bytesize * 2)
+      size = LOCATED_NS.call(index, index.bytesize, query, query.bytesize, positions, positions.bytesize,
+                             tape, tape.bytesize, output, output.bytesize)
+      raise ArgumentError, "invalid namespace location" unless size.between?(1, positions.bytesize / 4 + 1)
+      output.unpack("Q<#{size - 1}")
+    end
+
     INDEX_FIND = extern("size_t rn_indexed_ns(void*, size_t, void*, size_t, void*, size_t)")
     private_constant :INDEX_FIND
     private_class_method :rn_indexed_ns

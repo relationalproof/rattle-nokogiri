@@ -99,7 +99,8 @@ records directly. Only matches and their ancestors need wrappers. Absolute child
 without predicates follow checked record boundaries in Rattle. For tapes from 16 KiB up to but excluding 1 MiB, each hit carries packed record, child and end offsets. Adjacent same-depth hits reuse the parent wrapper. Relative
 paths visit one level at a time. For qualified descendant searches with at
 most one presence or equality filter, a namespaced document reuses expanded
-names and maps matching rows back to Ruby objects. If the index exceeds the
+names. The native lookup returns each matching element offset and its parent
+offset together. Ruby reuses cached nodes at both offsets. If the index exceeds the
 existing output buffer, uncached searches reparse a frozen source snapshot.
 
 On an unchanged, undecorated XML document without namespaces, NodeSet text
