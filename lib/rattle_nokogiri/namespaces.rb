@@ -7,7 +7,7 @@ module Nokogiri
           @attrs = @storage.attributes(@record, @start) do |key, offset, name, ns|
             next nil unless name == local && ns&.href == uri
             attr = Attr.allocate
-            attr.send(:setup_attribute, self, key, offset, name, ns, @storage)
+            attr.send(:setup_attribute, self, @document, key, offset, name, ns, @storage)
             attr
           end
           return @attrs unless Hash === @attrs

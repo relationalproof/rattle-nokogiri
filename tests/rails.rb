@@ -207,3 +207,10 @@ span.add_child(Nokogiri::XML::Text.new("new", span.document))
 puts [snapshot.text, moved.parent.equal?(div), empty.length, span.text, frag.to_html].inspect
 moved.content = "updated"
 puts [snapshot.first.parent&.name, snapshot.text, moved.content, div.text].inspect
+
+frag = Loofah.html4_fragment("<a title='字'>hello</a>")
+link = frag.children.first
+attr = link.attribute("title")
+puts [link, link.children.first, attr].map { |node| node.document.equal?(frag.document) }.inspect
+attr.unlink
+puts [attr.document.equal?(link.document), attr.parent.nil?, attr.value, link.attribute_nodes.length].inspect

@@ -148,7 +148,7 @@ module Nokogiri
 
       private def wrap_attribute(key, value, local = nil, namespace = nil)
         attr = Attr.allocate
-        attr.send(:setup_attribute, self, key, value, local, namespace, @storage)
+        attr.send(:setup_attribute, self, @document, key, value, local, namespace, @storage)
         @attrs[key] = attr
       end
 
@@ -471,13 +471,13 @@ module Nokogiri
     end
 
     class Attr < Node
-      private def setup_attribute(owner, key, value, local, namespace, storage)
+      private def setup_attribute(owner, document, key, value, local, namespace, storage)
         @value_source = storage if value.is_a?(Integer)
         # Decorators can read the Attr immediately.
         @qualified_key = key
         @namespace = namespace if namespace
         @parent = owner
-        @document = owner.document
+        @document = document
         @node_name = local || key
         @node_type = ATTRIBUTE_NODE
         @value = value
