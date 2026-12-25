@@ -58,12 +58,13 @@ module RattleNokogiri
     private_constant :SIBLINGS
     private_class_method :rn_siblings
 
-    def self.siblings(bytes, start, limit)
+    def self.siblings(bytes, start, limit, count_only: false)
       raise ArgumentError, "invalid sibling range" unless start.between?(1, limit) && limit < (1 << 20)
       # Each element occupies at least 16 bytes in a validated record stream.
       output = NUL * ((limit - start) / 16 * 8)
       size = SIBLINGS.call(bytes, bytes.bytesize, start, limit, output, output.bytesize)
       raise ArgumentError, "invalid sibling records" unless size.between?(1, output.bytesize / 8 + 1)
+      return size - 1 if count_only
       output.unpack("Q<#{size - 1}")
     end
 

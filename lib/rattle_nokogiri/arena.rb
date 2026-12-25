@@ -106,6 +106,10 @@ module RattleNokogiri
       end
     end
 
+    def child_count(start, limit)
+      Native.siblings(@bytes, start, limit, count_only: true)
+    end
+
     def children(start, limit, owner, elements_only = false)
       mixed = false
       if elements_only && limit < (1 << 20) && limit - start >= 4096

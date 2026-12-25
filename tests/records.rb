@@ -56,6 +56,7 @@ def check(bytes, cursor, parent, node, elements, positions = nil, paths = nil, a
   if kind == 1
     paths[start] = [names, start | (content << 20) | (cursor << 40)] if paths
     raise "wrong sibling sequence" unless Native.siblings(bytes, first, cursor) == expected
+    raise "wrong sibling count" unless Native.siblings(bytes, first, cursor, count_only: true) == expected.length
   end
   raise "wrong subtree end" unless cursor == limit
   cursor

@@ -78,6 +78,13 @@ module Nokogiri
         @element_nodes ||= @storage.children(@start, @limit, self, true).freeze
       end
 
+      # Only pending snapshots use this count. Edits switch live reads
+      # to the child list and leave the original range unchanged.
+      private def original_count
+        return unless @limit < (1 << 20) && @limit - @start >= 4096
+        @original_count ||= @storage.child_count(@start, @limit)
+      end
+
       private def original_texts
         @storage.child_texts(@start, @limit)
       end
@@ -560,7 +567,11 @@ module Nokogiri
       end
 
       def length
-        materialize if @pending
+        if @pending
+          count = @pending.send(:original_count) unless @document.instance_variable_get(:@decorators)
+          return count if count
+          materialize
+        end
         (@members || EMPTY_MEMBERS).length
       end
 

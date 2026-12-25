@@ -8,7 +8,7 @@ source = "<r>" + 200.times.map { |i| "<item id='#{i}'>#{i}</item>" }.join + "</r
 doc = Nokogiri.XML(source)
 raise unless doc.root.name == "r" && wrappers(doc) == 1
 items = doc.root.element_children
-raise unless items.length == 200 && wrappers(doc) == 201
+raise unless items.length == 200 && wrappers(doc) == 1
 raise unless items.last.text == "199" && wrappers(doc) == 201
 text = items.first.children.first
 text.content = "changed"
@@ -414,7 +414,7 @@ puts "warm RSS text reads share encoding metadata and still observe edited CDATA
 
 doc = Nokogiri.XML("<r>#{'a<!--note--><x/>b<![CDATA[茶]]>' * 110}</r>")
 raise unless doc.root.instance_variable_get(:@limit).between?(4096, 16_383)
-raise unless doc.root.element_children.size == 110 && wrappers(doc) == 111
+raise unless doc.root.element_children.size == 110 && wrappers(doc) == 1
 raise unless doc.root.text == "ab茶" * 110
 puts "medium mixed sibling ranges bypass character wrappers"
 
@@ -490,6 +490,7 @@ puts "packed path, direct scan and lazy children share wrappers across edits"
   root = Nokogiri.XML("<r>#{rows}</r>").root
   elements = root.element_children
   raise unless elements.length == count
+  raise unless elements.first.name == "i" # Materialize before testing shared storage.
   all = root.children
   raise unless all.instance_variable_get(:@members).equal?(elements.instance_variable_get(:@members))
   elements.first.unlink
@@ -641,3 +642,20 @@ raise if entry.attribute("missing")
 raise unless entry.instance_variable_get(:@attrs)["id"].is_a?(Integer)
 raise unless entry["id"] == "茶"
 puts "ordinary lexical misses retain the encoded value for subsequent reads"
+
+doc = Nokogiri.XML("<r>#{"outside<a><b/></a><!--c-->" * 400}</r>")
+set = doc.root.element_children
+raise unless set.size == 400 && doc.root.element_children.length == 400 && wrappers(doc) == 1
+first = doc.at_xpath("//a")
+first.unlink
+raise unless set.length == 400 && doc.root.element_children.size == 399
+raise unless set.first.equal?(first)
+set << doc.root
+raise unless set.size == 401
+doc = Nokogiri.XML("<r>#{"<!--empty-->" * 500}</r>")
+raise unless doc.root.element_children.empty? && wrappers(doc) == 1
+doc = Nokogiri.XML("<r>#{"<i/>" * 400}</r>")
+set = doc.root.element_children
+doc.decorators(Nokogiri::XML::Node) << Module.new
+raise unless set.size == 400 && wrappers(doc) == 401
+puts "element counts preserve old snapshots, zero matches and late decorators"
