@@ -182,3 +182,24 @@ fn scope_classification() {
     assert_eq!(super::scope_attr(initial, true, b"xmlns:p", &value), (true, true, false, true));
     assert_eq!(super::scope_attr(initial, true, b"p:id", &value), (true, false, false, false));
 }
+
+#[test]
+fn encoded_rows() {
+    let rows = xml::parse_dom(b"<r>t<a/><!--c--><![CDATA[d]]></r>").unwrap();
+    let (bytes, positions) = super::encode_rows(rows.as_slice(), 0, true).unwrap();
+    let (plain, none) = super::encode_rows(rows.as_slice(), 128, false).unwrap();
+    assert_eq!(bytes.as_slice(), plain.as_slice());
+    assert_eq!(none.len(), 0);
+    assert_eq!(positions.as_slice(), &[1,0,0,0, 17,0,0,0, 28,0,0,0, 44,0,0,0, 55,0,0,0]);
+    assert_eq!(bytes.len(), 66);
+    assert_eq!(bytes[6], 66);
+    assert_eq!(bytes[10], 17);
+    assert_eq!(bytes[17], 3);
+    assert_eq!(bytes[29], 1);
+    assert_eq!(bytes[33], 44);
+    assert_eq!(bytes[44], 8);
+    assert_eq!(bytes[55], 4);
+    let mut orphan = Vec::new();
+    orphan.push((xml::NodeKind::Element, Some(1), Vec::new(), Vec::new()));
+    assert!(super::encode_rows(orphan.as_slice(), 0, false).is_none());
+}

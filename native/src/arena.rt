@@ -2,42 +2,11 @@
 //! sentinel. Each record starts with kind, parent and exclusive subtree end.
 //! Elements add the first child (equal to end if childless). All three
 //! references are little-endian byte offsets, never process addresses.
-use xml::{NodeKind, Nodes};
+use xml::Nodes;
 
 pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u8>> {
-    let mut bytes = Vec::with_capacity(capacity);
-    bytes.push(0);
-    let qualified_rows = scope.is_some();
-    let mut positions = Vec::with_capacity(if qualified_rows { rows.len() * 4 } else { 0 });
-    // A single root scope suffices for unprefixed descendants when no
-    // descendant declares a namespace. Qualified attributes are allowed.
-    let root_scope = scope.unwrap_or(false);
-    let mut path: Vec<(usize, usize, usize)> = Vec::new();
-    let mut remaining = 65536 - rows.len();
-    for (i, (kind, parent, data, attrs)) in rows.into_iter().enumerate() {
-        let owner = records::select_owner(&mut bytes, &mut path, parent)?;
-        let start = bytes.len();
-        if qualified_rows { qualified::append_word(&mut positions, start as u32); }
-        let tag = match kind {
-            NodeKind::Element => 1u8,
-            NodeKind::TextNode => 3,
-            NodeKind::CDataNode => 4,
-            NodeKind::CommentNode => 8,
-            NodeKind::ProcessingInstruction(_) => return None,
-        };
-        if tag == 1 && attrs.len() >= remaining { return None; }
-        records::append_record(&mut bytes, tag, owner as u32, &data, &attrs);
-        if tag == 1 {
-            remaining -= attrs.len() + 1;
-            if !records::open_element(&mut path, i, start, bytes.len()) { return None; }
-        } else {
-            let end = bytes.len();
-            if !records::seal_record(&mut bytes, start, end, false) { return None; }
-        }
-    }
-    records::select_owner(&mut bytes, &mut path, None)?;
-    // Maintain row ordinals across comments and character records as well.
-    if qualified_rows {
+    let (mut bytes, positions) = qualified::encode_rows(rows.as_slice(), capacity, scope.is_some())?;
+    if let Some(root_scope) = scope {
         let base = bytes.len();
         bytes.extend_from_slice(&positions);
         qualified::append_word(&mut bytes, base as u32);

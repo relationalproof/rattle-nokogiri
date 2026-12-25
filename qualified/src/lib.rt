@@ -379,3 +379,64 @@ pub fn scopes(rows: &[xml::NodeRow]) -> (bool, bool, bool, bool)
     }
     info
 }
+
+#[total]
+fn encode_kind(row: &xml::NodeRow) -> Option<u8>
+    ensures { result ≡ specs.record_tag row.now.0 }
+{
+    match &row.0 {
+        xml::NodeKind::Element => Some(1),
+        xml::NodeKind::TextNode => Some(3),
+        xml::NodeKind::CDataNode => Some(4),
+        xml::NodeKind::CommentNode => Some(8),
+        xml::NodeKind::ProcessingInstruction(_) => None,
+    }
+}
+
+#[total]
+fn encode_body(bytes: &mut Vec<u8>, path: &mut Vec<(usize, usize, usize)>, row: &xml::NodeRow,
+               i: usize, tag: u8, owner: u32, budget: usize) -> Option<usize>
+    ensures {
+        elim result [ None ↦ ⊤ | Some left ↦
+          specs.Written bytes.old path.old row.now i tag owner budget bytes.new path.new left ]
+    }
+{
+    let start = bytes.len();
+    let count = row.3.len();
+    if tag == 1 && count >= budget { return None; }
+    records::append_record(bytes, tag, owner, row.2.as_slice(), row.3.as_slice());
+    let end = bytes.len();
+    if tag == 1 {
+        if !records::open_element(path, i, start, end) { return None; }
+        Some(budget - (count + 1))
+    } else {
+        if !records::seal_record(bytes.as_mut_slice(), start, end, false) { return None; }
+        Some(budget)
+    }
+}
+
+/// Consume every XML row in preorder. Byte zero is the document sentinel.
+#[total]
+pub fn encode_rows(rows: &[xml::NodeRow], capacity: usize, wide: bool) -> Option<(Vec<u8>, Vec<u8>)>
+    ensures { elim result [ None ↦ ⊤ | Some pair ↦ specs.Tape rows.now wide pair.0 pair.1 ] }
+{
+    if rows.len() > 65536 { return None; }
+    let mut bytes = Vec::with_capacity(capacity);
+    bytes.push(0);
+    let mut positions = Vec::with_capacity(if wide { rows.len() * 4 } else { 0 });
+    let mut path = Vec::new();
+    let mut budget = 65536 - rows.len();
+    let mut i = 0usize;
+    for row in rows {
+        let owner = records::select_owner(bytes.as_mut_slice(), &mut path, row.1)?;
+        let start = bytes.len();
+        if start > 4294967295 || owner > 4294967295 { return None; }
+        if wide { append_word(&mut positions, start as u32); }
+        let tag = encode_kind(row)?;
+        budget = encode_body(&mut bytes, &mut path, row, i, tag, owner as u32, budget)?;
+        i += 1;
+    }
+    records::select_owner(bytes.as_mut_slice(), &mut path, None)?;
+    if path.len() != 0 { return None; }
+    Some((bytes, positions))
+}

@@ -1,3 +1,5 @@
+from Rattle.records.specs use Frames, can_open, valid, offsets, unsealed, Closed, parent_step, current_frame
+from RattleGenerated.Prelude use ◌<◌, ◌-◌
 from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.xml.specs use xmlns_prefix, xmlns_colon
 from native.List use get_elem?
@@ -10,7 +12,7 @@ from Rattle.core.specs.Traits.Cmp use list_eq
 from RattleGenerated.Prelude use Bool, eqb, ltb, ◌&&◌, ◌||◌
 from RattleGenerated.Prelude use List, None, Option, Some, [], true, false, ℕ, ⊤, ◌≡◌, ◌∷◌
 from Rattle.xml.specs use NsNodes, NsFilters, ParsedNs, select_ns
-from Rattle.xml.types use Uri, Element
+from Rattle.xml.types use Uri, Element, NodeKind, TextNode, CDataNode, CommentNode, ProcessingInstruction
 
 abbrev pub Selection : List ℕ → List ℕ → List ℕ → NsFilters → Option (List ℕ) → Type 0
 Selection _ _ _ _ None = ⊤
@@ -180,3 +182,45 @@ scope_row s row = cond (element_kind row.0)
 abbrev pub scopes : Nodes → Scope → Scope
 scopes [] s = s
 scopes (row ∷ rest) s = scopes rest (scope_row s row)
+
+abbrev pub record_tag : NodeKind → Option ℕ
+record_tag Element = Some 1
+record_tag TextNode = Some 3
+record_tag CDataNode = Some 4
+record_tag CommentNode = Some 8
+record_tag (ProcessingInstruction _) = None
+
+abbrev pub body : List ℕ → Row → ℕ → ℕ → List ℕ
+body before row tag owner = before ++ unsealed tag owner row.2 row.3
+
+abbrev pub Written : List ℕ → Frames → Row → ℕ → ℕ → ℕ → ℕ → List ℕ → Frames → ℕ → Type 0
+Written before stack row i tag owner budget after frames left =
+  let payload = body before row tag owner in
+  let at = length before in
+  let end = length payload in
+  cond (eqb tag 1)
+    ((length row.3 < budget) × (left ≡ budget - (length row.3 + 1)) ×
+     (can_open stack i at end ≡ true) × (after ≡ payload) × (frames ≡ stack ++ [ (i, at, end) ]))
+    ((left ≡ budget) × (valid 4 at end end ≡ true) ×
+     (after ≡ take (at + 5) payload ++ offsets 4 end end ++ drop 4 (drop (at + 5) payload)) ×
+     (frames ≡ stack))
+
+pub data Encoded (source : Nodes) (wide : Bool) :
+    Nodes → ℕ → List ℕ → Frames → List ℕ → ℕ → Type 0 where
+  empty_tape : Encoded source wide source 0 [ 0 ] [] [] (65536 - length source)
+  next_row : (row : Row) (rest : Nodes) (i : ℕ) (before : List ℕ) (stack : Frames)
+    (positions : List ℕ) (budget : ℕ) (closed : List ℕ) (remaining : Frames)
+    (owner tag : ℕ) (after : List ℕ) (frames : Frames) (left : ℕ) →
+    Encoded source wide (row ∷ rest) i before stack positions budget →
+    Closed row.1 before stack closed remaining →
+    parent_step row.1 (current_frame remaining) ≡ Some (false, owner, 0) →
+    record_tag row.0 ≡ Some tag →
+    Written closed remaining row i tag owner budget after frames left →
+    Encoded source wide rest (i + 1) after frames
+      (cond wide (positions ++ word (length before)) positions) left
+
+pub data Tape (source : Nodes) (wide : Bool) : List ℕ → List ℕ → Type 0 where
+  complete : (before : List ℕ) (stack : Frames) (positions : List ℕ) (left : ℕ) (after : List ℕ) →
+    Encoded source wide [] (length source) before stack positions left →
+    Closed None before stack after [] →
+    Tape source wide after positions

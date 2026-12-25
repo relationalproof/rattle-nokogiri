@@ -3,10 +3,10 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
-from RattleGenerated.Prelude use Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use length, cond, ◌++◌, Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
 from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs, Fields
 from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
-from Rattle.qualified.specs use accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry, start_table, add_row
+from Rattle.qualified.specs use empty_tape, next_row, complete, word, accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry, start_table, add_row
 use Rattle.qualified.crate.needs as needs
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
@@ -98,3 +98,34 @@ sample_table-loop-row-preserved known =
   let step = rw known.in_ok-id.is at known.observe-id.ensures.value in
   (grind (auto), rw known.push-3.ensures.value
     (add_row _ _ _ _ _ _ (rw rows at known.loop-row.invariant.1) step))
+
+pub encode_rows-loop-row-init {𝓁} : needs.encode_rows-loop-row-init-goal {𝓁}
+encode_rows-loop-row-init known =
+  let rows : known.into_iter.result ≡ known.args.rows.now = grind (auto) in
+  (grind (auto), rw (rows, known.push.ensures.value, known.with_capacity-bytes.ensures.value,
+    known.new-path.ensures.value, known.with_capacity-positions.ensures.value, known.budget.is,
+    known.len-2.ensures.value) empty_tape)
+
+pub encode_rows-loop-row-preserved {𝓁} : needs.encode_rows-loop-row-preserved-goal {𝓁}
+encode_rows-loop-row-preserved known =
+  let rows : known.loop-row.row-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new = grind (auto) in
+  let positions : known.if-wide-2.positions ≡ cond known.args.wide
+        (known.loop-row.positions ++ word (length known.loop-row.bytes)) known.loop-row.positions = grind (auto) in
+  let owner = rw known.in_ok-owner.is at known.select_owner-owner.ensures.unnamed-2 in
+  let tag = rw known.in_ok-tag.is at known.encode_kind-tag.ensures.value in
+  let step = rw (known.in_ok-budget.is, known.as_mut_slice.ensures.after, known.end-value)
+    at known.encode_body-budget.ensures.value in
+  (grind (auto), rw (positions, known.i.is)
+    (next_row _ _ _ _ _ _ _ _ _ known.in_ok-owner.field-0 known.in_ok-tag.field-0 _ _ _
+      (rw rows at known.loop-row.invariant.1)
+      (rw known.as_mut_slice.ensures.before at known.select_owner-owner.ensures.closed)
+      owner (grind (tag)) step))
+
+pub encode_rows-returns {𝓁} : needs.encode_rows-returns-goal {𝓁}
+encode_rows-returns known =
+  let rows : known.loop-row.row-iterator ≡ [] = grind (auto) in
+  let count : known.loop-row.i ≡ length known.args.rows.now = grind (auto) in
+  let empty : known.borrow-select_owner-2.new ≡ [] = grind (auto) in
+  rw (known.as_mut_slice-2.ensures.after, known.end-value)
+    (complete _ _ _ _ _ (rw (rows, count) at known.loop-row.invariant.1)
+      (rw (known.as_mut_slice-2.ensures.before, empty) at known.select_owner.ensures.closed))

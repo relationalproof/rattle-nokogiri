@@ -37,6 +37,10 @@ def check(pkg, crate, mutations):
                             and "known.if-enter.limits ≡ cond" in result.stdout
                             and "known.loop-limits.limits ++ [ known.end.result ]" in result.stdout
                             and "proofs/Lib.antt:" in result.stdout)
+            elif goal == "row-parent":
+                rejected = ("expected type `Closed known.in-Some.field-0.now.1 known.loop-row.bytes" in result.stdout
+                            and "but this has type `Closed (option-Option-make-None" in result.stdout
+                            and "proofs/Lib.antt:" in result.stdout)
             elif goal in constructor_types:
                 # A hand-written proof fails at the corresponding constructor.
                 rejected = (f"error: this `{goal}` lands at index" in result.stdout
@@ -105,6 +109,11 @@ check("records", "records", [
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
 check("qualified", "qualified", [
+    ("xml::NodeKind::CDataNode => Some(4)", "xml::NodeKind::CDataNode => Some(3)", "encode_kind", "returns"),
+    ("append_record(bytes, tag, owner,", "append_record(bytes, tag, 0,", "encode_body", "returns"),
+    ("Some(budget - (count + 1))", "Some(budget - count)", "encode_body", "returns"),
+    ("bytes.as_mut_slice(), start, end, false", "bytes.as_mut_slice(), start, end, true", "encode_body", "returns"),
+    ("&mut path, row.1)?", "&mut path, None)?", "encode_rows", "row-parent"),
     ("byte == 58", "byte == 59", "colon", "returns"),
     ("value.len() > 1024", "value.len() >= 1024", "scope_attr", "returns"),
     ("child && prefix", "prefix", "scope_row"),
