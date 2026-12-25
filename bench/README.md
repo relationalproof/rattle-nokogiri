@@ -110,7 +110,7 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | SVG links | — | 386 | 440 |
 | SVG namespace probe | — | 901 | 1,100 |
 | Drawing | 2,163 | 1,157 | 1,250 |
-| Article | 43,256 | 37,857 | 38,400 |
+| Article | 43,256 | 37,016 | 37,800 |
 
 These counts exclude native allocations. The baseline comes from the
 [previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51533615576).
