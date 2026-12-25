@@ -3,10 +3,10 @@ mod Decisions ⦃this_target : ThisTarget⦄ where
 
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, ◌++◌, length, drop, cond, eqb,
   Option, Some, None, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌, ◌-◌, ◌+◌, refl
-from native.List use get_elem?, take-append-drop
+from native.List use get_elem?, take-append-drop, length-append
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use ◌≤◌, take
-from std.List use append_assoc
+from std.List use append_assoc, append-nil
 from Rattle.core.specs.Traits.Cmp use list_eq
 from Rattle.xml.types use AttrOp, Present, Equal, Word, Element
 from Rattle.xml.specs use Fields, Filters, QueryStep, matches_row, matches_filters, matches_field, compare_value
@@ -213,3 +213,39 @@ encoded_field _ _ empty = (refl, refl, refl)
 encoded_field _ tail (byte b xs h) =
   let ih = encoded_field xs tail h in
   (grind (delimited xs tail 1 h), grind (ih.1), grind (ih.2))
+
+
+read_fields : (input tag : List ℕ) (prior rest : Fields) (tail : List ℕ) →
+  CleanFields rest → Read input tag prior (with_tail rest tail) →
+  Read input tag (prior ++ rest) tail
+read_fields input tag prior _ tail no_fields prev = rw (append-nil prior) prev
+read_fields input tag prior _ tail (more_fields k v xs a n b rest) prev =
+  let next = with_tail xs tail in
+  let pair = attr tag prior _ k _ v next prev
+        (encoded_field k (v ++ 0 ∷ next) a) n (encoded_field v next b) in
+  let ih = read_fields input tag (prior ++ [ (k, v) ]) xs tail rest pair in
+  rw (← append_assoc prior [ (k, v) ] xs) ih
+
+pub decode_element : (input tag tail : List ℕ) (attrs : Fields) →
+  get_elem? input 0 ≡ Some 1 →
+  drop (width 1) input ≡ tag ++ 0 ∷ (recs.lexical attrs ++ tail) →
+  Clean tag → CleanFields attrs →
+  Decoded input (length input - length tail) (Some (tag, attrs))
+decode_element input tag tail attrs kind payload clean fields =
+  let rest = with_tail attrs (0 ∷ tail) in
+  let eq : drop (width 1) input ≡ tag ++ 0 ∷ rest = grind (serialize attrs tail) in
+  let first = named tag rest kind (rw eq (encoded_field tag rest clean)) in
+  element tag attrs (0 ∷ tail) [] tail (read_fields input tag [] attrs (0 ∷ tail) fields first)
+    (encoded_field [] tail empty) refl
+
+pub unsealed_element : (owner : ℕ) (tag tail : List ℕ) (attrs : Fields) →
+  Clean tag → CleanFields attrs →
+  let block_bytes = recs.unsealed 1 owner tag attrs in
+  Decoded (block_bytes ++ tail) (length block_bytes) (Some (tag, attrs))
+unsealed_element owner tag tail attrs clean fields =
+  let block_bytes = recs.unsealed 1 owner tag attrs in
+  let start : get_elem? (block_bytes ++ tail) 0 ≡ Some 1 = refl in
+  let payload : drop (width 1) (block_bytes ++ tail) ≡ tag ++ 0 ∷ (recs.lexical attrs ++ tail) =
+        grind (append_assoc) in
+  let used : length block_bytes ≡ length (block_bytes ++ tail) - length tail = grind (length-append block_bytes tail) in
+  rw used (decode_element (block_bytes ++ tail) tag tail attrs start payload clean fields)
