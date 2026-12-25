@@ -576,3 +576,13 @@ raise unless before.attribute_text_rows("k") == [["a", ""]]
 doc = Nokogiri.XML("<r>#{"<i>#{'x' * 34}</i>" * 20_000}</r>")
 raise unless doc.root.element_children.attribute_text_rows("k").size == 20_000
 puts "direct child batches preserve empty values and fall back on edits, decorators and wide offsets"
+
+doc = Nokogiri.XML("<r xmlns:p='urn:p'><a p:a.b='first'/><b p:a.b='茶'/><c p:axb='x'/><d p:a.bc='long'/><e z='1' p:a.b='last'/></r>")
+a, b, c, d, e = doc.root.element_children.to_a
+key = +"p:a.b"
+raise unless a[key] == "first"
+key.replace("other")
+raise unless b.key?("p:a.b") && b["p:a.b"] == "茶"
+raise if c.key?("p:a.b") || d["p:a.b"]
+raise unless e["p:a.b"] == "last"
+puts "repeated qualified lookups preserve literal names, boundaries and mutable keys"

@@ -102,7 +102,7 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Batched feed | 3,589 | 2,586 | 2,800 |
 | Headlines | — | 629 | 700 |
 | Direct child rows | — | 1,540 | 1,600 |
-| SVG links | — | 372 | 440 |
+| SVG links | — | 386 | 440 |
 | Drawing | 2,163 | 1,157 | 1,250 |
 | Article | 43,256 | 38,455 | 39,000 |
 

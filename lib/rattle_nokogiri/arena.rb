@@ -255,12 +255,24 @@ module RattleNokogiri
           @bytes.getbyte(cursor + 1) == 100 && @bytes.getbyte(cursor + 2) == 0
         return presence ? true : field(cursor + 3)
       end
+      # Only reuse a previously matched long lexical key at this exact
+      # position. The terminating NUL excludes longer names.
+      lookup = @lookup
+      if lookup && lookup[0] == key && @bytes.match?(lookup[1], cursor)
+        return presence ? true : field(cursor + size + 1)
+      end
       until @bytes.getbyte(cursor) == 0
         mid = @bytes.index("\0", cursor)
         if mid - cursor == size
           i = 0
           i += 1 while i < size && @bytes.getbyte(cursor + i) == key.getbyte(i)
-          return presence ? true : field(mid + 1) if i == size
+          if i == size
+            if @shared_scope && !lookup && size.between?(4, 128)
+              literal = key.dup.freeze
+              @lookup = [literal, /\G#{Regexp.escape(literal.b)}\x00/n].freeze
+            end
+            return presence ? true : field(mid + 1)
+          end
         end
         cursor = @bytes.index("\0", mid + 1) + 1
       end
