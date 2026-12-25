@@ -9,13 +9,13 @@ ROOT = Path(__file__).resolve().parents[1]
 BAZEL = os.environ.get("BAZEL", "../rattle/rattle/build/bazel")
 
 
-def check(pkg, crate, mutations):
+def check(pkg, crate, mutations, source_file="src/lib.rt"):
     source = ROOT / pkg
     with tempfile.TemporaryDirectory(prefix="mutant_", dir=ROOT) as tmp:
         copy = Path(tmp)
         shutil.copytree(source, copy, dirs_exist_ok=True)
         target = f"//{copy.name}:{crate}"
-        path = copy / "src/lib.rt"
+        path = copy / source_file
         original = path.read_text()
 
         def build():
@@ -46,6 +46,10 @@ def check(pkg, crate, mutations):
                 rejected = ("expected type `Closed known.in-Some.field-0.now.1 known.loop-row.bytes" in result.stdout
                             and "but this has type `Closed (option-Option-make-None" in result.stdout
                             and "proofs/Lib.antt:" in result.stdout)
+            elif goal == "decision":
+                rejected = ("proofs/Decisions.antt:" in result.stdout
+                            and f"| {function} " in result.stdout
+                            and "the goal fails" in result.stdout)
             elif goal in constructor_types:
                 # A hand-written proof fails at the corresponding constructor.
                 rejected = (f"error: this `{goal}` lands at index" in result.stdout
@@ -147,3 +151,9 @@ check("qualified", "qualified", [
     ("present || value", "present && value", "attribute", "returns"),
     ("Uri(uri), local", "Uri(local), uri", "select", "returns"),
 ])
+
+# Mutate the interpretation, independently of the scanner implementation.
+check("qualified", "qualified", [
+    ("code (Some Word) = 3", "code (Some Word) = 2", "one_field Word", "decision"),
+    ("code (Some Equal) = 2", "code (Some Equal) = 1", "one_field Equal", "decision"),
+], source_file="proofs/Decisions.antt")
