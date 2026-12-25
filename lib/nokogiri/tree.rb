@@ -60,11 +60,26 @@ module Nokogiri
 
       def element_children
         elements = if @storage && !@nodes
+          # Short nested records are often read only via map(&:text).
+          # The original range remains a snapshot even after tree edits.
+          if !@element_nodes && @limit - @start < 4096 && !@parent.equal?(@document) &&
+              @document.send(:arena) && !@document.instance_variable_get(:@decorators)
+            return NodeSet.from_range(@document, self)
+          end
           @element_nodes ||= @storage.children(@start, @limit, self, true).freeze
         else
           child_list.select(&:element?)
         end
         NodeSet.from_snapshot(document, elements)
+      end
+
+      private def original_elements
+        return @storage.children(@start, @limit, self, true).freeze if @nodes
+        @element_nodes ||= @storage.children(@start, @limit, self, true).freeze
+      end
+
+      private def original_texts
+        @storage.child_texts(@start, @limit)
       end
 
       def next_sibling
@@ -422,7 +437,24 @@ module Nokogiri
         self
       end
 
+      def self.from_range(document, owner)
+        set = from_snapshot(document, EMPTY_MEMBERS)
+        set.instance_variable_set(:@pending, owner)
+        set
+      end
+
+      def freeze
+        materialize if @pending
+        super
+      end
+
+      private def materialize
+        @members = @pending.send(:original_elements)
+        @pending = nil
+      end
+
       def push(node)
+        materialize if @pending
         @members = @members.dup if @members && @members.frozen?
         @members ||= []
         if @members.length < 8
@@ -439,10 +471,12 @@ module Nokogiri
       end
 
       def length
+        materialize if @pending
         (@members || EMPTY_MEMBERS).length
       end
 
       def [](index, length = NO_LENGTH)
+        materialize if @pending
         list = @members || EMPTY_MEMBERS
         # Decorated traversal calls [] once per member. An integer index
         # can never produce a slice. Keep range and two-argument handling below.
@@ -453,10 +487,12 @@ module Nokogiri
       end
 
       def to_a
+        materialize if @pending
         (@members || EMPTY_MEMBERS).dup
       end
 
       def |(other)
+        materialize if @pending
         # Preserve first occurrence even if decorators customize hash or eql?.
         seen = {}.compare_by_identity
         (@members || EMPTY_MEMBERS).each { |node| seen[node] = true }

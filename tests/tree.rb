@@ -151,3 +151,27 @@ puts items.sum(10) { |n| items << doc.root; n.text.to_i }
 puts [items.length, items.sum { |n| n.text.to_i }, doc.xpath("//missing").sum(7)].inspect
 puts doc.root.element_children.sum(+"") { |n| n.text }.inspect
 puts doc.root.children.sum { |n| break n.text if n.text == "2"; 0 }.inspect
+
+# A deferred element snapshot still observes node edits, but its membership
+# must not follow a removal, an append, or a move made before the first read.
+doc = Nokogiri.XML("<r><item>skip<a>A</a><!--gap--><b>B</b><c/></item><out/></r>")
+item = doc.at_xpath("//item")
+before = item.element_children
+puts before.map(&:text).inspect
+first = doc.at_xpath("//a")
+first.content = "edited"
+doc.at_xpath("//out").add_child(first)
+item.add_child(Nokogiri::XML::Node.new("d", doc))
+puts [before.map(&:text), before.first.equal?(first), item.element_children.map(&:name)].inspect
+factory = -> { Nokogiri.XML("<r><item><a>A</a><b>B</b></item></r>").at_xpath("//item") }
+puts factory.call.element_children.map { |node| node.name }.inspect
+puts factory.call.element_children.freeze.to_a.map(&:text).inspect
+puts factory.call.element_children.each.map(&:text).inspect
+puts factory.call.element_children.to_a.map(&:name).inspect
+item = factory.call
+set = item.element_children
+set << item
+puts set.map(&:name).inspect
+item = factory.call
+puts (item.element_children | item.children).map(&:name).inspect
+puts [factory.call.element_children.length, factory.call.children.freeze.length].inspect

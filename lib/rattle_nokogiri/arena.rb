@@ -111,6 +111,23 @@ module RattleNokogiri
       list
     end
 
+    # Existing wrappers may have custom text methods. Let ordinary
+    # iteration dispatch to them before invoking any user code.
+    def child_texts(start, limit)
+      values = []
+      while start < limit
+        if @bytes.getbyte(start) == 1
+          return if @nodes[start]
+          bounds = @bytes.unpack1("Q<", offset: start + 5)
+          start = bounds & 0xffff_ffff
+          values << text(bounds >> 32, start)
+        else
+          start = word(start + 5)
+        end
+      end
+      values
+    end
+
     # Avoid creating a Text wrapper just to read a single text-only child.
     def text(start, limit)
       return +"" if start == limit

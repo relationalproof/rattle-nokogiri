@@ -71,6 +71,9 @@ element name and attributes. Reading a single attribute compares keys in
 place and decodes only the requested value. Presence checks avoid decoding the value. A single attribute on a lazy element keeps its value offset until read, including after detachment. A
 [wrapper cache](lib/rattle_nokogiri/arena.rb) gives each accessed node one
 Ruby identity. Reading element children skips text and comment wrappers.
+For short nested ranges in an unedited XML document, an undecorated
+`element_children.map(&:text)` can read text directly. Accessing nodes or
+editing the tree preserves the original membership and canonical wrappers.
 For child ranges of at least 4 KiB ending below 1 MiB, the native sibling walker packs the record, first child and subtree end into three 20-bit offsets. Smaller ranges and larger offsets use full-width Ruby reads. Character payloads share a lazy UTF-8 view while header reads use binary offsets.
 For namespaced XML, Rattle resolves names before returning the document.
 Ruby creates top-level wrappers immediately and materializes descendants

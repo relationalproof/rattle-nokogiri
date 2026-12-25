@@ -23,6 +23,9 @@ require_relative "rattle_nokogiri/html"
 # Preserve the gem's ordering and decorators for mixed or edited sets.
 module RattleNokogiri
   module BatchText
+    ORIGINAL_TEXT = Nokogiri::XML::Element.instance_method(:text)
+    private_constant :ORIGINAL_TEXT
+
     # Like the gem, capture length once so appended nodes wait until the
     # next pass. The backing array can detach during the block.
     def each
@@ -33,6 +36,7 @@ module RattleNokogiri
         length.times { |i| yield self[i] }
         return self
       end
+      materialize if @pending
       members = @members
       members&.length&.times { |i| yield members[i] }
       self
@@ -41,6 +45,14 @@ module RattleNokogiri
     # A frozen snapshot cannot grow while Array#map is yielding. Push
     # detaches the receiver, preserving the gem's initial iteration length.
     def map(&block)
+      if @pending
+        if block.equal?(:text.to_proc) && @document.send(:arena) && !@document.instance_variable_get(:@decorators) &&
+            Nokogiri::XML::Element.instance_method(:text) == ORIGINAL_TEXT
+          values = @pending.send(:original_texts)
+          return values if values
+        end
+        materialize
+      end
       return super unless block && @members&.frozen? && !@document.instance_variable_get(:@decorators)
       @members.map(&block)
     end

@@ -519,3 +519,22 @@ second.unlink
 b.unlink
 raise unless doc.xpath("//b").empty? && doc.root.children.to_a == [a]
 puts "foreign detach preserves the query index and same-key attributes"
+
+doc = Nokogiri.XML("<r><item>skip<a>文<b>!</b></a><!--note--><b><![CDATA[茶]]></b><c/></item></r>")
+item = doc.at_xpath("//item")
+fields = item.element_children
+raise unless fields.map(&:text) == ["文!", "茶", ""] && wrappers(doc) == 2
+known = doc.xpath("//b").last
+def known.text = "custom"
+raise unless fields.map(&:text) == ["文!", "custom", ""] && fields[1].equal?(known)
+puts "nested text projection skips fresh wrappers and dispatches to existing ones"
+
+item = Nokogiri.XML("<r><item><a>A</a></item></r>").at_xpath("//item")
+fields = item.element_children
+begin
+  Nokogiri::XML::Element.define_method(:text) { "override" }
+  raise unless fields.map(&:text) == ["override"]
+ensure
+  Nokogiri::XML::Element.send(:remove_method, :text)
+end
+puts "deferred snapshots honor a replacement element text method"
