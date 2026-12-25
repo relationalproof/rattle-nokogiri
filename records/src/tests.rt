@@ -252,3 +252,20 @@ fn close_suffix() {
     assert_eq!(super::select_owner(&mut bytes, &mut path, None), None);
     assert_eq!(path.len(), 1);
 }
+
+#[test]
+fn frame_order() {
+    let mut stack = Vec::new();
+    assert!(!super::open_element(&mut stack, 0, 0, 20));
+    assert!(!super::open_element(&mut stack, 0, 1, 14));
+    assert!(!super::open_element(&mut stack, 0, 1, 4294967296));
+    assert!(super::open_element(&mut stack, 0, 1, 17));
+    assert!(!super::open_element(&mut stack, 0, 17, 33));
+    assert!(!super::open_element(&mut stack, 1, 16, 33));
+    assert_eq!(stack.len(), 1);
+    for i in 1..128 {
+        assert!(super::open_element(&mut stack, i, 16 * i + 1, 16 * i + 17));
+    }
+    assert!(!super::open_element(&mut stack, 128, 2049, 2065));
+    assert_eq!(stack.len(), 128);
+}

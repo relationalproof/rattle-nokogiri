@@ -63,6 +63,9 @@ check("html", "htmlscan", [
     ("byte >= 65", "byte > 65", "ascii_lower"),
 ])
 check("records", "records", [
+    ("prior >= row", "prior > row", "open_element", "returns"),
+    ("first > start", "first >= start", "open_element", "returns"),
+    ("path.len() >= 128", "path.len() > 128", "open_element", "returns"),
     ("if !close { return Some(start);", "if !close { return Some(child);", "select_owner", "returns"),
     ("if let Some(_) = parent", "if let None = parent", "select_owner", "returns"),
     ("row == wanted", "row != wanted", "parent_step", "returns"),
@@ -86,7 +89,7 @@ check("records", "records", [
     ("previous < stop", "previous > stop", "extend_cut", "returns"),
     ("next - start > 9", "next - start >= 9", "text_step", "returns"),
     ("depth == count", "depth != count", "path_step", "returns"),
-    ("child - start <= 13", "child - start < 13", "path_step", "returns"),
+    ("child - start <= 13 || child > end", "child - start < 13 || child > end", "path_step", "returns"),
     ("kind == 1 { 13", "kind == 1 { 12", "header_width", "returns"),
     ("bytes[2], bytes[3], 0, 0, 0, 0, 0", "bytes[1], bytes[3], 0, 0, 0, 0, 0", "append_header", "returns"),
     ("child - start > 13", "child - start >= 13", "seal", "returns"),

@@ -25,11 +25,11 @@ pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u
             NodeKind::CommentNode => 8,
             NodeKind::ProcessingInstruction(_) => return None,
         };
-        if tag == 1 && (path.len() >= 128 || attrs.len() >= remaining) { return None; }
+        if tag == 1 && attrs.len() >= remaining { return None; }
         records::append_record(&mut bytes, tag, owner as u32, &data, &attrs);
         if tag == 1 {
             remaining -= attrs.len() + 1;
-            path.push((i, start, bytes.len()));
+            if !records::open_element(&mut path, i, start, bytes.len()) { return None; }
         } else {
             let end = bytes.len();
             if !records::seal_record(&mut bytes, start, end, false) { return None; }

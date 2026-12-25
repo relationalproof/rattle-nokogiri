@@ -546,3 +546,20 @@ pub fn select_owner(bytes: &mut [u8], path: &mut Vec<(usize, usize, usize)>, par
     if let Some(_) = parent { return None; }
     Some(0)
 }
+
+/// Only push a representable frame following its enclosing header.
+#[total]
+pub fn open_element(path: &mut Vec<(usize, usize, usize)>, row: usize, start: usize, child: usize) -> bool
+    ensures { result ≡ specs.can_open path.old row start child }
+    ensures stack { path.new ≡ cond result (path.old ++ [ (row, start, child) ]) path.old }
+{
+    if path.len() >= 128 || start == 0 || child > 4294967295 || child <= start || child - start <= 13 {
+        return false;
+    }
+    if path.len() > 0 {
+        let (prior, _, first) = path[path.len() - 1];
+        if prior >= row || first > start { return false; }
+    }
+    path.push((row, start, child));
+    true
+}

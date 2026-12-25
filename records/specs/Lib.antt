@@ -258,3 +258,12 @@ pub data Closed (parent : Option ℕ) (original : List ℕ) (frames : Frames) :
     Closed parent original frames
       (take (start + 5) before ++ offsets 8 child (length before) ++ drop 8 (drop (start + 5) before))
       (take (length stack - 1) stack)
+
+abbrev pub follows : Option (ℕ × ℕ × ℕ) → ℕ → ℕ → Bool
+follows None _ _ = true
+follows (Some (prior, _, child)) row start = ltb prior row && leb child start
+
+abbrev pub can_open : Frames → ℕ → ℕ → ℕ → Bool
+can_open stack row start child =
+  ltb (length stack) 128 && ltb 0 start && valid 8 start child child &&
+    follows (current_frame stack) row start
