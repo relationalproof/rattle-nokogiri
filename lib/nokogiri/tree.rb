@@ -91,8 +91,8 @@ module Nokogiri
       end
 
       def unlink
-        if @parent
-          @parent.send(:detach, self)
+        if (owner = parent)
+          owner.send(:detach, self)
           @parent = nil
         end
         self
@@ -261,8 +261,8 @@ module Nokogiri
       end
 
       def sibling(offset)
-        return unless @parent
-        list = @parent.send(:child_list)
+        return unless (owner = parent)
+        list = owner.send(:child_list)
         index = list.index(self) + offset
         list[index] if index >= 0
       end
@@ -278,11 +278,11 @@ module Nokogiri
       end
 
       def add_next_sibling_node(node)
-        @parent.send(:insert_relative, node, self, 1)
+        parent.send(:insert_relative, node, self, 1)
       end
 
       def add_previous_sibling_node(node)
-        @parent.send(:insert_relative, node, self, 0)
+        parent.send(:insert_relative, node, self, 0)
       end
 
       def insert_relative(node, pivot, offset)
@@ -309,6 +309,9 @@ module Nokogiri
     end
 
     class Element < Node
+      def parent
+        Integer === @parent ? @storage.send(:node, @parent) : @parent
+      end
     end
 
     class Document < Node

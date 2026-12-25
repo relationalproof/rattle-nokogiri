@@ -22,11 +22,16 @@ module RattleNokogiri
     attr_reader :shared_scope, :shared_namespace
 
     def located(index, query, positions)
+      # Shared bindings need no ancestor walk. Retain a parent offset for
+      # hits until navigation or an edit needs the actual owner.
+      defer = @shared_scope && !@document.instance_variable_get(:@decorators)
       Native.located_ns(index, query, positions, @bytes).map! do |pair|
         offset = pair & 0xffff_ffff
         @nodes[offset] ||= begin
           bounds = @bytes.unpack1("Q<", offset: offset + 5)
-          element(offset, node(pair >> 32), bounds >> 32, bounds & 0xffff_ffff)
+          parent = pair >> 32
+          owner = defer ? (@nodes[parent] || parent) : node(parent)
+          element(offset, owner, bounds >> 32, bounds & 0xffff_ffff)
         end
       end
     end

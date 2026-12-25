@@ -102,7 +102,9 @@ without predicates follow checked record boundaries in Rattle. For tapes from 16
 paths visit one level at a time. For qualified descendant searches with at
 most one presence or equality filter, a namespaced document reuses expanded
 names. The native lookup returns each matching element offset and its parent
-offset together. Ruby reuses cached nodes at both offsets. If the index exceeds the
+offset together. With shared root bindings and no decorators, a selected
+element can keep its parent offset until navigation or editing needs the
+parent. Both offsets use the same wrapper cache. If the index exceeds the
 existing output buffer, uncached searches reparse a frozen source snapshot.
 
 On an unchanged, undecorated XML document without namespaces, NodeSet text

@@ -192,7 +192,8 @@ drawing = Nokogiri.XML("<svg xmlns='urn:s' xmlns:x='urn:x'>" +
 nodes = drawing.instance_variable_get(:@namespace_arena).instance_variable_get(:@nodes)
 raise unless nodes.size == 2
 use = drawing.at_xpath("//s:use[@x:k='77']", ns)
-raise unless nodes.size == 4 && use.parent.namespace.equal?(drawing.root.namespace)
+raise unless nodes.size == 3 && use.attribute_with_ns("k", "urn:x").value == "77"
+raise unless use.parent.namespace.equal?(drawing.root.namespace) && nodes.size == 4
 raise unless use.equal?(drawing.root.element_children[77].element_children.last)
 use.parent.unlink
 raise unless drawing.xpath("//s:use", ns).size == 99

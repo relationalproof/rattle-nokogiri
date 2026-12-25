@@ -110,3 +110,16 @@ doc.root.element_children.each do |n|
 end
 doc = Nokogiri.XML("<r xmlns:x='u'><a x:k='1'/><a xmlns:x='v' x:k='2'/><a x:k='3'/></r>")
 puts doc.root.element_children.map { |n| %w[u v].map { |uri| n.attribute_with_ns("k", uri)&.value } }.inspect
+
+# First navigation may happen after the namespace index was invalidated.
+ns = {"s" => "urn:s"}
+doc = Nokogiri.XML("<svg xmlns='urn:s'><g><a/><use/><b/></g><g><use/></g><g><use/></g></svg>")
+one, two, three = doc.xpath("//s:use", ns).to_a
+puts [one.previous_sibling.name, one.next_sibling.name, one.parent.equal?(doc.root.element_children.first)].inspect
+two.unlink
+puts [two.parent, doc.root.element_children[1].children.size].inspect
+three.add_previous_sibling(Nokogiri::XML::Node.new("prev", doc))
+three.add_next_sibling(Nokogiri::XML::Node.new("next", doc))
+puts three.parent.children.map(&:name).inspect
+one.parent.add_child(three)
+puts [one.parent.equal?(three.parent), three.previous_sibling.equal?(one.next_sibling)].inspect
