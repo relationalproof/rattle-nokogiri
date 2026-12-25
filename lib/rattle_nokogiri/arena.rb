@@ -404,7 +404,7 @@ module RattleNokogiri
       kind = @bytes.getbyte(offset)
       klass, name = TYPES.fetch(kind)
       child = klass.allocate
-      child.send(:setup_parsed, owner, name, kind, string(offset + 9, limit - 1), nil)
+      child.send(:setup_parsed, owner, @document, name, kind, string(offset + 9, limit - 1), nil)
       child
     end
   end

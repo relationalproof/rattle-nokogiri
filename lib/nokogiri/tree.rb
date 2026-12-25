@@ -223,7 +223,7 @@ module Nokogiri
       # Only used while unpacking a fresh, validated preorder tree.
       # No sibling search, detach or reparenting is required.
       def append_parsed(node, name, type, value, attrs)
-        node.send(:setup_parsed, self, name, type, value, attrs)
+        node.send(:setup_parsed, self, @document, name, type, value, attrs)
         # The first child replaces the shared empty list. Later appends
         # still detach any snapshot captured by a decorator.
         if @nodes.equal?(NO_CHILDREN)
@@ -234,9 +234,9 @@ module Nokogiri
         node
       end
 
-      def setup_parsed(parent, name, type, value, attrs)
+      def setup_parsed(parent, document, name, type, value, attrs)
         @parent = parent
-        @document = parent.document
+        @document = document
         @node_name = name
         @node_type = type
         @nodes = NO_CHILDREN if type == ELEMENT_NODE
