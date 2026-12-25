@@ -54,8 +54,8 @@ module Nokogiri
       private_constant :NO_CHILDREN
 
       def children
-        return NodeSet.from_snapshot(document, NO_CHILDREN) if @value && !@nodes
-        NodeSet.from_snapshot(document, (@nodes || child_list).freeze)
+        return NodeSet.from_snapshot(@document, NO_CHILDREN) if @value && !@nodes
+        NodeSet.from_snapshot(@document, (@nodes || child_list).freeze)
       end
 
       def element_children
