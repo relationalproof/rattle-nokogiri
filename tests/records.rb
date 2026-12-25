@@ -280,3 +280,16 @@ begin
 rescue ArgumentError
 end
 puts "packed path rows match direct sibling words and reject truncation"
+
+# Make the encoder close every possible number of descendant frames in
+# one step, both before a sibling and before EOF. Parent ordinals count
+# non-elements too, and cannot be used as byte offsets.
+(1..127).each do |depth|
+  branch = [1, "leaf", {}, []]
+  (depth - 1).times { branch = [1, "n", {}, [branch]] }
+  root = [1, "r", {}, [[8, "note", {}, []], branch, [3, "茶", {}, []],
+                        [1, "sibling", {}, []], branch]]
+  bytes = Native.tape(markup(root), document: true)
+  raise "unwind at depth #{depth}" unless check(bytes, 1, 0, root, {}) == bytes.bytesize
+end
+puts "127 ancestor depths checked before mixed siblings and at EOF"
