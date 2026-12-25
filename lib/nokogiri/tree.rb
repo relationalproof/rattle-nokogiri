@@ -91,7 +91,7 @@ module Nokogiri
       end
 
       def unlink
-        if (owner = parent)
+        if (owner = Integer === @parent ? parent : @parent)
           owner.send(:detach, self)
           @parent = nil
         end
