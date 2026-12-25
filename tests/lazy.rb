@@ -177,6 +177,9 @@ items = doc.xpath("//i")
 expected = [["", "字A<B>", ""], [], [""]]
 raise unless items.element_text_rows == expected && wrappers(doc) == 4
 raise unless items.element_text_rows.flatten.all? { |s| s.encoding == Encoding::UTF_8 }
+fields = items.element_text_rows
+fields.last.first << "changed"
+raise unless items.element_text_rows == expected
 raise unless doc.xpath("//missing").element_text_rows == []
 reverse = Nokogiri::XML::NodeSet.new(doc, items.to_a.reverse)
 raise unless reverse.element_text_rows == expected.reverse

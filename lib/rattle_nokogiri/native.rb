@@ -104,13 +104,21 @@ module RattleNokogiri
       output = NUL * capacity
       size = TEXT_ROWS.call(bytes, bytes.bytesize, ranges, ranges.bytesize, output, capacity)
       raise ArgumentError, "invalid field ranges" unless size.between?(1, capacity + 1)
-      rows = output.byteslice(0, size - 1).split("\xff".b, -1)
-      rows.pop
-      rows.map! do |row|
-        fields = row.force_encoding(Encoding::UTF_8).split("\0", -1)
-        fields.pop
-        fields
+      # Each row ends with FF, outside UTF-8. Read fields directly from
+      # the binary buffer so we never allocate an intermediate row string.
+      cursor = 0
+      rows = []
+      while cursor < size - 1
+        fields = []
+        until output.getbyte(cursor) == 255
+          field = output.unpack1("Z*", offset: cursor)
+          fields << field.force_encoding(Encoding::UTF_8)
+          cursor += field.bytesize + 1
+        end
+        rows << fields
+        cursor += 1
       end
+      rows
     end
 
     PATH_FIND = extern("size_t rn_path(void*, size_t, void*, size_t, void*, size_t)")
