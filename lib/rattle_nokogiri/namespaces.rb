@@ -5,12 +5,12 @@ module Nokogiri
       def attribute_with_ns(local, uri)
         if @storage && !@attrs
           @attrs = @storage.attributes(@record, @start) do |key, offset, name, ns|
-            next({key => offset}) unless name == local && ns&.href == uri
+            next nil unless name == local && ns&.href == uri
             attr = Attr.allocate
             attr.send(:setup_attribute, self, key, offset, name, ns, @storage)
             attr
           end
-          return @attrs if @attrs.is_a?(Attr)
+          return @attrs unless Hash === @attrs
         elsif @attrs.is_a?(Attr)
           return @attrs if @attrs.name == local && @attrs.namespace&.href == uri
           return nil

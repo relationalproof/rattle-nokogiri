@@ -366,7 +366,7 @@ puts "first-field id lookup respects length, case, empty values and edits"
 svg = Nokogiri.XML("<svg xmlns:x='urn:x'><use x:href='茶&amp;水'/><use x:href=''/></svg>")
 first, last = svg.root.element_children.to_a
 raise if first.attribute_with_ns("missing", "urn:x")
-raise unless first.instance_variable_get(:@attrs)["x:href"].is_a?(Integer)
+raise if first.attribute_with_ns("href", "urn:other") || first.instance_variable_get(:@attrs)
 raise unless first["x:href"] == "茶&水"
 attr = first.attribute_with_ns("href", "urn:x")
 raise unless attr.instance_variable_get(:@value).is_a?(Integer)
@@ -635,3 +635,9 @@ saved.each do |i, set|
   raise unless set.text == "v#{i}" && set.first.parent.nil?
 end
 puts "live text snapshots retain detached values through repeated moves and GC"
+
+entry = Nokogiri.XML("<entry id='茶'/>").root
+raise if entry.attribute("missing")
+raise unless entry.instance_variable_get(:@attrs)["id"].is_a?(Integer)
+raise unless entry["id"] == "茶"
+puts "ordinary lexical misses retain the encoded value for subsequent reads"

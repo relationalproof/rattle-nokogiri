@@ -132,3 +132,10 @@ doc.root.element_children.each do |element|
   attr.value = "edited"
   puts [attr.value, element.attribute_with_ns("k", "urn:x").value].inspect
 end
+
+svg = Nokogiri.XML("<svg xmlns:x='urn:x'><use x:href='茶'/><use x:href=''/></svg>")
+svg.root.element_children.each do |n|
+  wrong = n.attribute_with_ns("href", "urn:y")
+  right = n.attribute_with_ns("href", "urn:x")
+  puts [wrong, right.value, right.equal?(n.attribute_nodes.first)].inspect
+end
