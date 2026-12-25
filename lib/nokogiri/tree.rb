@@ -60,9 +60,9 @@ module Nokogiri
 
       def element_children
         elements = if @storage && !@nodes
-          # Short nested records are often read only via map(&:text).
+          # A range can supply a text projection without child wrappers.
           # The original range remains a snapshot even after tree edits.
-          if !@element_nodes && @limit - @start < 4096 && !@parent.equal?(@document) &&
+          if !@element_nodes &&
               @document.send(:arena) && !@document.instance_variable_get(:@decorators)
             return NodeSet.from_range(@document, self)
           end

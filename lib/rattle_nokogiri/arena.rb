@@ -124,6 +124,11 @@ module RattleNokogiri
     # Existing wrappers may have custom text methods. Let ordinary
     # iteration dispatch to them before invoking any user code.
     def child_texts(start, limit)
+      # With just the document and its root cached, no child can have
+      # a singleton override. Use one checked native walk for a wide row.
+      if limit - start >= 4096 && @nodes.size == 2
+        return Native.text_rows(@bytes, [start, limit].pack("V2"), limit - start + 1).first
+      end
       values = []
       while start < limit
         if @bytes.getbyte(start) == 1

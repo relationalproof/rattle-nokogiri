@@ -273,7 +273,7 @@ puts "bounded lexical cache still resolves uncached names"
 feed = Nokogiri.XML("<item><title>茶</title><body><![CDATA[<p>文</p>]]></body><empty/></item>")
 fields = feed.root.element_children
 values = fields.map(&:text)
-raise unless values == ["茶", "<p>文</p>", ""] && wrappers(feed) == 4
+raise unless values == ["茶", "<p>文</p>", ""] && wrappers(feed) == 1
 values.each { |value| value.replace("changed") }
 raise unless fields.map(&:text) == ["茶", "<p>文</p>", ""]
 raise unless fields[1].equal?(feed.at_xpath("//body"))
@@ -406,7 +406,7 @@ titles = feed.root.element_children
   raise unless values == ["a", "茶", "bc"] && values.all?(&:valid_encoding?)
   values.each(&:clear)
 end
-raise unless wrappers(feed) == 4
+raise unless wrappers(feed) == 1
 titles[1].children.first.content = "revised"
 raise unless titles.map(&:text) == ["a", "revised", "bc"]
 puts "warm RSS text reads share encoding metadata and still observe edited CDATA"
@@ -488,6 +488,7 @@ puts "packed path, direct scan and lazy children share wrappers across edits"
   rows = "<i/>" * count
   root = Nokogiri.XML("<r>#{rows}</r>").root
   elements = root.element_children
+  raise unless elements.length == count
   all = root.children
   raise unless all.instance_variable_get(:@members).equal?(elements.instance_variable_get(:@members))
   elements.first.unlink
@@ -540,3 +541,19 @@ ensure
   Nokogiri::XML::Element.send(:remove_method, :text)
 end
 puts "deferred snapshots honor a replacement element text method"
+
+doc = Nokogiri.XML("<r>#{"<a>茶<b>!</b></a>skip<!--x--><b/>" * 300}</r>")
+set = doc.root.element_children
+expected = ["茶!", ""] * 300
+raise unless set.map(&:content) == expected && set.map(&:inner_text) == expected
+raise unless wrappers(doc) == 1
+last = doc.xpath("//b").last
+def last.content = "changed"
+raise unless set.map(&:content).last == "changed" && set.last.equal?(last)
+puts "wide root text reads avoid wrappers until a custom reader is present"
+
+source = "<r><i id='a'><v>茶</v></i><i><v>B</v></i></r>"
+raise unless Nokogiri.XML(source).root.element_children.element_text_rows == [["茶"], ["B"]]
+raise unless Nokogiri.XML(source).root.element_children.attribute_text_rows("id") == [["a", "茶"], [nil, "B"]]
+raise unless Nokogiri.XML(source).root.element_children.inner_text == "茶B"
+puts "deferred root snapshots retain joined and tabular text APIs"

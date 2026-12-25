@@ -51,8 +51,15 @@ module RattleNokogiri
     # detaches the receiver, preserving the gem's initial iteration length.
     def map(&block)
       if @pending
-        if block.equal?(:text.to_proc) && @document.send(:arena) && !@document.instance_variable_get(:@decorators) &&
-            Nokogiri::XML::Element.instance_method(:text) == ORIGINAL_TEXT
+        reader = if block.equal?(:text.to_proc)
+          :text
+        elsif block.equal?(:content.to_proc)
+          :content
+        elsif block.equal?(:inner_text.to_proc)
+          :inner_text
+        end
+        if reader && @document.send(:arena) && !@document.instance_variable_get(:@decorators) &&
+            Nokogiri::XML::Element.instance_method(reader) == ORIGINAL_TEXT
           values = @pending.send(:original_texts)
           return values if values
         end
@@ -65,12 +72,14 @@ module RattleNokogiri
     # Frozen membership gives Array#sum the same snapshot as #each.
     # Mutable sets and decorators still control iteration through Enumerable.
     def sum(initial = 0, &)
+      materialize if @pending
       return super unless @members&.frozen? && !@document.instance_variable_get(:@decorators)
       @members.sum(initial, &)
     end
 
     # Adapter extension equivalent to map { |n| n.element_children.map(&:text) }.
     def element_text_rows
+      materialize if @pending
       if @members && (arena = document.send(:arena)) && !document.instance_variable_get(:@decorators)
         result = arena.joined_text(@members, rows: true)
         return result if result
@@ -79,6 +88,7 @@ module RattleNokogiri
     end
 
     def attribute_text_rows(key)
+      materialize if @pending
       if @members && key.is_a?(String) && (arena = document.send(:search_arena)) &&
           !document.instance_variable_get(:@decorators)
         result = arena.attribute_text(@members, key)
@@ -88,6 +98,7 @@ module RattleNokogiri
     end
 
     def inner_text
+      materialize if @pending
       if @members && @members.length > 1 && (arena = document.send(:arena)) &&
           !document.instance_variable_get(:@decorators)
         joined = arena.joined_text(@members)
