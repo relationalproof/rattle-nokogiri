@@ -22,7 +22,11 @@ module RattleNokogiri
     attr_reader :shared_scope, :shared_namespace
 
     def resolve_rows(indices, positions)
-      indices.map! { |i| node(positions.fetch(i)) }
+      indices.map! do |i|
+        offset = positions.unpack1("V", offset: i * 4)
+        raise IndexError, "missing namespace row" unless offset
+        node(offset)
+      end
     end
 
     MODES = {nil => 0, present: 1, equal: 2, word: 3}.freeze
@@ -287,7 +291,7 @@ module RattleNokogiri
         owner = @nodes[parent] || node(parent)
         limit = header >> 32
         if @bytes.getbyte(offset) == 1
-          element(offset, owner, word(offset + 9), limit)
+          element(offset, owner, @bytes.unpack1("V", offset: offset + 9), limit)
         else
           character(offset, owner, limit)
         end
@@ -297,13 +301,14 @@ module RattleNokogiri
     def element(offset, owner, start, limit)
       child = Nokogiri::XML::Element.allocate
       child.send(:setup_record, owner, @document, self, offset + 13, start, limit)
-      if @scope && !@shared_scope
+      if @scope
         inherited = owner.equal?(@document) ? @scope : owner.instance_variable_get(:@attribute_scope)
         child.send(:resolve_record, inherited)
         if @root_scope
           # All descendants are unprefixed and have no local declarations.
           # The root itself can be prefixed, so use its default binding.
           @shared_scope = child.instance_variable_get(:@attribute_scope)
+          @scope = nil
           default = @shared_scope[nil]
           @shared_namespace = default unless default&.href == ""
         end

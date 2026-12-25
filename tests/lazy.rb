@@ -309,6 +309,12 @@ puts "wide mixed child scans preserve identity, order and pre-edit snapshots"
 doc = Nokogiri.XML("<r xmlns='urn:r'>茶<!--note--><![CDATA[&]]><a/></r>")
 arena = doc.instance_variable_get(:@namespace_arena)
 positions = doc.instance_variable_get(:@namespace_rows)
+raise unless positions.frozen? && positions.bytesize == 20
+begin
+  arena.resolve_rows([5], positions)
+  raise "accepted missing ordinal"
+rescue IndexError
+end
 by_row = arena.resolve_rows([1, 2, 3, 4], positions)
 raise unless by_row.map(&:node_type) == [3, 8, 4, 1]
 raise unless by_row.map(&:content) == ["茶", "note", "&", ""]

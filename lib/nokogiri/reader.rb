@@ -30,7 +30,8 @@ module Nokogiri
 
       private def install_qualified(tape, source, index)
         base = tape.unpack1("V", offset: tape.bytesize - 5)
-        @namespace_rows = tape.unpack("V#{(tape.bytesize - base - 5) / 4}", offset: base)
+        # Keep ordinals packed until a query selects them.
+        @namespace_rows = tape.byteslice(base, tape.bytesize - base - 5).freeze
         @namespace_index = index
         @namespace_source = source unless index
         scope = {"xml" => Namespace.new(self, "xml", "http://www.w3.org/XML/1998/namespace")}
