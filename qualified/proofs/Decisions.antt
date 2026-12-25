@@ -7,7 +7,7 @@ from native.List use get_elem?
 from Rattle.core.specs.Traits.Cmp use list_eq
 from Rattle.xml.types use AttrOp, Present, Equal, Word, Element
 from Rattle.xml.specs use Fields, Filters, QueryStep, matches_row, matches_filters, matches_field, compare_value
-from Rattle.records.specs use Prefix, opened, pair, Step, closed, leaf, Field, candidate, matches, width
+from Rattle.records.specs use Exact, begin, visited, Prefix, opened, pair, Step, closed, leaf, Field, candidate, matches, width
 use Rattle.records.specs as recs
 use Rattle.xml.specs as xml
 
@@ -84,3 +84,60 @@ prefix_agrees input name key expected op _ _ _ (pair rest k more v next eligible
   let ih = prefix_agrees input name key expected op rest eligible hit prior in
   (ih.0, ih.1 ++ [ (k, v) ], attr _ _ _ _ _ _ _ ih.2 a b c, ih.3,
     grind (ih.4, extend op ih.1 k v key expected))
+
+-- Parent links and non-element payload types are irrelevant to a direct
+-- element predicate. Expose only the decoded tag and ordered attributes.
+abbrev pub View : Type 0
+View = Option (List ℕ × Fields)
+
+pub data Decoded (input : List ℕ) : ℕ → View → Type 0 where
+  ignored : (kind : ℕ) (payload tail : List ℕ) → get_elem? input 0 ≡ Some kind →
+    kind ≢ 1 → Field (drop (width kind) input) payload tail →
+    Decoded input (length input - length tail) None
+  element : (tag : List ℕ) (attrs : Fields) (rest key more : List ℕ) →
+    Read input tag attrs rest → Field rest key more → length key ≡ 0 →
+    Decoded input (length input - length more) (Some (tag, attrs))
+
+abbrev pub accepts_view : View → QueryStep → Bool
+accepts_view None _ = false
+accepts_view (Some (tag, attrs)) test = matches_row (Element, None, tag, attrs) test
+
+pub step_agrees : (input name key expected : List ℕ) (op : Option AttrOp)
+  (used : ℕ) (hit : Bool) → length name ≢ 0 →
+  Step input name key expected (code op) used hit →
+  (view : View) × Decoded input used view × (hit ≡ accepts_view view (query name op key expected))
+step_agrees _ _ _ _ _ _ _ _ (leaf kind payload tail k n f) = (None, ignored kind payload tail k n f, refl)
+step_agrees input name key expected op _ _ valid (closed rest end more eligible hit prior f empty) =
+  let h = prefix_agrees input name key expected op rest eligible hit prior in
+  (Some (h.0, h.1), element _ _ _ _ _ h.2 f empty, grind (h.3, h.4))
+
+-- Independently accumulate the byte offsets selected by the XML predicate
+-- in stream order. The decoded stream itself has no query parameters.
+pub data Stream (bytes : List ℕ) : ℕ → List (ℕ × View) → Type 0 where
+  sentinel : Stream bytes 1 []
+  advance : (rows : List (ℕ × View)) (at used : ℕ) (view : View) →
+    Stream bytes at rows → Decoded (drop at bytes) used view →
+    Stream bytes (at + used) (rows ++ [ (at, view) ])
+
+abbrev pub selected : QueryStep → List (ℕ × View) → List ℕ
+selected _ [] = []
+selected test (item ∷ rest) =
+  cond (accepts_view item.1 test) [ item.0 ] [] ++ selected test rest
+
+append_view : (test : QueryStep) (rows : List (ℕ × View)) (at : ℕ) (view : View) →
+  selected test (rows ++ [ (at, view) ]) ≡
+    cond (accepts_view view test) (selected test rows ++ [ at ]) (selected test rows)
+append_view test [] at view = grind
+append_view test (item ∷ rest) at view = grind (append_view test rest at view)
+
+pub scan_agrees : (bytes name key expected : List ℕ) (op : Option AttrOp)
+  (hits : List ℕ) (cursor : ℕ) → length name ≢ 0 →
+  Exact bytes name key expected (code op) hits cursor →
+  (rows : List (ℕ × View)) × Stream bytes cursor rows ×
+    (hits ≡ selected (query name op key expected) rows)
+scan_agrees _ _ _ _ _ _ _ _ begin = ([], sentinel, refl)
+scan_agrees bytes name key expected op _ _ valid (visited xs at used hit prior step) =
+  let ih = scan_agrees bytes name key expected op xs at valid prior in
+  let decision = step_agrees (drop at bytes) name key expected op used hit valid step in
+  (ih.0 ++ [ (at, decision.0) ], advance _ _ _ _ ih.1 decision.1,
+    grind (ih.2, decision.2, append_view (query name op key expected) ih.0 at decision.0))
