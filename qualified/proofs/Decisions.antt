@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Decisions ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, ◌++◌, length, drop, cond, eqb,
+  Option, Some, None, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌, ◌-◌, ◌+◌, refl
+from native.List use get_elem?
+from Rattle.core.specs.Traits.Cmp use list_eq
+from Rattle.xml.types use AttrOp, Present, Equal, Word, Element
+from Rattle.xml.specs use Fields, Filters, QueryStep, matches_row, matches_filters, matches_field, compare_value
+from Rattle.records.specs use Prefix, opened, pair, Step, closed, leaf, Field, candidate, matches, width
+use Rattle.records.specs as recs
+use Rattle.xml.specs as xml
+
+-- Relate the two independently defined whitespace and whole-word scans.
+spaces : (xs : List ℕ) → recs.no_space xs ≡ xml.no_space xs
+spaces [] = refl
+spaces (x ∷ xs) = rw (spaces xs) (grind)
+
+boundary : (xs : List ℕ) → recs.word_end xs ≡ xml.word_end xs
+boundary [] = refl
+boundary (_ ∷ _) = refl
+
+search_word : (word : List ℕ) (b : Bool) (xs : List ℕ) →
+  recs.find_word word b xs ≡ xml.find_word word b xs
+search_word _ _ [] = refl
+search_word word b (x ∷ xs) =
+  grind (boundary (drop (length word) (x ∷ xs)), search_word word (recs.query_space x) xs)
+
+pub whole_word : (word xs : List ℕ) → recs.contains_word word xs ≡ xml.contains_word word xs
+whole_word word xs = grind (spaces word, search_word word true xs)
+
+abbrev pub code : Option AttrOp → ℕ
+code None = 0
+code (Some Present) = 1
+code (Some Equal) = 2
+code (Some Word) = 3
+
+abbrev pub filters : Option AttrOp → List ℕ → List ℕ → Filters
+filters None _ _ = []
+filters (Some op) key value = [ (key, op, value) ]
+
+abbrev pub query : List ℕ → Option AttrOp → List ℕ → List ℕ → QueryStep
+query name op key value = (true, cond (list_eq eqb name [ 42 ]) [] name, filters op key value)
+
+pub one_field : (op : AttrOp) (key value attr expected : List ℕ) →
+  matches (code (Some op)) key attr value expected ≡
+    (list_eq eqb key attr && compare_value value op expected)
+one_field Present _ _ _ _ = grind
+one_field Equal _ _ _ _ = grind
+one_field Word _ value _ expected = grind (whole_word expected value)
+
+pub extend : (op : Option AttrOp) (attrs : Fields) (key value attr expected : List ℕ) →
+  matches_filters (attrs ++ [ (key, value) ]) (filters op attr expected) ≡
+    (matches_filters attrs (filters op attr expected) || matches (code op) key attr value expected)
+extend None _ _ _ _ _ = grind
+extend (Some op) [] key value attr expected = grind (one_field op key value attr expected)
+extend (Some op) (a ∷ rest) key value attr expected =
+  grind (extend (Some op) rest key value attr expected)
+
+-- These witnesses retain the source slices but have no query or hit flags.
+pub data Read (input : List ℕ) : List ℕ → Fields → List ℕ → Type 0 where
+  named : (tag tail : List ℕ) → get_elem? input 0 ≡ Some 1 →
+    Field (drop (width 1) input) tag tail → Read input tag [] tail
+  attr : (tag : List ℕ) (attrs : Fields) (rest key more value next : List ℕ) →
+    Read input tag attrs rest → Field rest key more → length key ≢ 0 → Field more value next →
+    Read input tag (attrs ++ [ (key, value) ]) next
+
+initial_hit : (op : Option AttrOp) (attr expected : List ℕ) →
+  eqb (code op) 0 ≡ matches_filters [] (filters op attr expected)
+initial_hit None _ _ = refl
+initial_hit (Some Present) _ _ = refl
+initial_hit (Some Equal) _ _ = refl
+initial_hit (Some Word) _ _ = refl
+
+pub prefix_agrees : (input name attr expected : List ℕ) (op : Option AttrOp)
+  (rest : List ℕ) (eligible hit : Bool) →
+  Prefix input name attr expected (code op) rest eligible hit →
+  (tag : List ℕ) × (attrs : Fields) × Read input tag attrs rest ×
+  (eligible ≡ candidate tag name) ×
+  ((eligible && hit) ≡ (eligible && matches_filters attrs (filters op attr expected)))
+prefix_agrees input name key expected op _ _ _ (opened tag tail kind field) =
+  (tag, [], named tag tail kind field, refl, grind (initial_hit op key expected))
+prefix_agrees input name key expected op _ _ _ (pair rest k more v next eligible hit prior a b c) =
+  let ih = prefix_agrees input name key expected op rest eligible hit prior in
+  (ih.0, ih.1 ++ [ (k, v) ], attr _ _ _ _ _ _ _ ih.2 a b c, ih.3,
+    grind (ih.4, extend op ih.1 k v key expected))

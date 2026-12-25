@@ -8,6 +8,7 @@ from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs, Fields
 from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
 from Rattle.qualified.specs use assembled, document_bytes, has_table, empty_tape, next_row, complete, word, accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry, start_table, add_row
 use Rattle.qualified.crate.needs as needs
+pub mod Decisions
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
 -- The index uses '*' for the empty-name wildcard of the XML core.
