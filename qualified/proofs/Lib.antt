@@ -6,7 +6,7 @@ from std.List use append-nil, append_assoc
 from RattleGenerated.Prelude use length, cond, ◌++◌, Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
 from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs, Fields
 from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
-from Rattle.qualified.specs use empty_tape, next_row, complete, word, accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry, start_table, add_row
+from Rattle.qualified.specs use assembled, document_bytes, has_table, empty_tape, next_row, complete, word, accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry, start_table, add_row
 use Rattle.qualified.crate.needs as needs
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
@@ -129,3 +129,11 @@ encode_rows-returns known =
   rw (known.as_mut_slice-2.ensures.after, known.end-value)
     (complete _ _ _ _ _ (rw (rows, count) at known.loop-row.invariant.1)
       (rw (known.as_mut_slice-2.ensures.before, empty) at known.select_owner.ensures.closed))
+
+pub encode_document-returns {𝓁} : needs.encode_document-returns-goal {𝓁}
+encode_document-returns known =
+  let mode : known.is_some.result ≡ has_table known.args.scope = grind (auto) in
+  let tape = rw (known.in_ok-bytes.is, mode) at known.encode_rows-bytes.ensures.value in
+  let bytes : known.after-match-scope.bytes ≡
+    document_bytes known.args.scope known.in_ok-bytes.field-0.0 known.in_ok-bytes.field-0.1 = grind (auto) in
+  rw bytes (assembled _ _ tape)

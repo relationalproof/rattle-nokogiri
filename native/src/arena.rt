@@ -5,14 +5,7 @@
 use xml::Nodes;
 
 pub fn encode(rows: Nodes, capacity: usize, scope: Option<bool>) -> Option<Vec<u8>> {
-    let (mut bytes, positions) = qualified::encode_rows(rows.as_slice(), capacity, scope.is_some())?;
-    if let Some(root_scope) = scope {
-        let base = bytes.len();
-        bytes.extend_from_slice(&positions);
-        qualified::append_word(&mut bytes, base as u32);
-        bytes.push(if root_scope { 253 } else { 254 });
-    }
-    Some(bytes)
+    qualified::encode_document(rows.as_slice(), capacity, scope)
 }
 
 /// The checked scanner returns byte positions in document order.

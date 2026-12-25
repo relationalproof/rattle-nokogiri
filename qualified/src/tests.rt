@@ -203,3 +203,17 @@ fn encoded_rows() {
     orphan.push((xml::NodeKind::Element, Some(1), Vec::new(), Vec::new()));
     assert!(super::encode_rows(orphan.as_slice(), 0, false).is_none());
 }
+
+#[test]
+fn document_trailer() {
+    let rows = xml::parse_dom(b"<r/>").unwrap();
+    let bare = super::encode_document(rows.as_slice(), 0, None).unwrap();
+    assert_eq!(bare.len(), 17);
+    let shared = super::encode_document(rows.as_slice(), 0, Some(true)).unwrap();
+    let local = super::encode_document(rows.as_slice(), 0, Some(false)).unwrap();
+    assert_eq!(shared.len(), 26);
+    assert_eq!(local.len(), 26);
+    assert_eq!(shared.as_slice().split_at(17).0, bare.as_slice());
+    assert_eq!(shared.as_slice().split_at(17).1, &[1,0,0,0, 17,0,0,0, 253]);
+    assert_eq!(local.as_slice().split_at(17).1, &[1,0,0,0, 17,0,0,0, 254]);
+}

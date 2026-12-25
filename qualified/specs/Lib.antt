@@ -224,3 +224,16 @@ pub data Tape (source : Nodes) (wide : Bool) : List ℕ → List ℕ → Type 0 
     Encoded source wide [] (length source) before stack positions left →
     Closed None before stack after [] →
     Tape source wide after positions
+
+abbrev pub has_table : Option Bool → Bool
+has_table None = false
+has_table (Some _) = true
+
+abbrev pub document_bytes : Option Bool → List ℕ → List ℕ → List ℕ
+document_bytes None bytes _ = bytes
+document_bytes (Some shared) bytes positions =
+  bytes ++ positions ++ word (length bytes) ++ [ cond shared 253 254 ]
+
+pub data Document (rows : Nodes) (scope : Option Bool) : List ℕ → Type 0 where
+  assembled : (bytes positions : List ℕ) → Tape rows (has_table scope) bytes positions →
+    Document rows scope (document_bytes scope bytes positions)

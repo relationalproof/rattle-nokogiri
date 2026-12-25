@@ -440,3 +440,20 @@ pub fn encode_rows(rows: &[xml::NodeRow], capacity: usize, wide: bool) -> Option
     if path.len() != 0 { return None; }
     Some((bytes, positions))
 }
+
+/// The ordinal table starts at the original tape length. The byte after
+/// the little-endian table offset identifies the namespace scope mode.
+#[total]
+pub fn encode_document(rows: &[xml::NodeRow], capacity: usize, scope: Option<bool>) -> Option<Vec<u8>>
+    ensures { elim result [ None ↦ ⊤ | Some out ↦ specs.Document rows.now scope out ] }
+{
+    let (mut bytes, positions) = encode_rows(rows, capacity, scope.is_some())?;
+    if let Some(shared_scope) = scope {
+        let base = bytes.len();
+        if base > 4294967295 { return None; }
+        bytes.extend_from_slice(positions.as_slice());
+        append_word(&mut bytes, base as u32);
+        bytes.push(if shared_scope { 253 } else { 254 });
+    }
+    Some(bytes)
+}

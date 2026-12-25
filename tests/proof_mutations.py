@@ -37,6 +37,11 @@ def check(pkg, crate, mutations):
                             and "known.if-enter.limits ≡ cond" in result.stdout
                             and "known.loop-limits.limits ++ [ known.end.result ]" in result.stdout
                             and "proofs/Lib.antt:" in result.stdout)
+            elif goal == "trailer":
+                rejected = ("grind` found no proof" in result.stdout
+                            and "known.after-match-scope.bytes ≡" in result.stdout
+                            and "document_bytes known.args.scope" in result.stdout
+                            and "proofs/Lib.antt:" in result.stdout)
             elif goal == "row-parent":
                 rejected = ("expected type `Closed known.in-Some.field-0.now.1 known.loop-row.bytes" in result.stdout
                             and "but this has type `Closed (option-Option-make-None" in result.stdout
@@ -109,6 +114,7 @@ check("records", "records", [
     ("if boundary &&", "if !boundary &&", "contains_word"),
 ])
 check("qualified", "qualified", [
+    ("if shared_scope { 253 } else { 254 }", "if shared_scope { 254 } else { 253 }", "encode_document", "trailer"),
     ("xml::NodeKind::CDataNode => Some(4)", "xml::NodeKind::CDataNode => Some(3)", "encode_kind", "returns"),
     ("append_record(bytes, tag, owner,", "append_record(bytes, tag, 0,", "encode_body", "returns"),
     ("Some(budget - (count + 1))", "Some(budget - count)", "encode_body", "returns"),
