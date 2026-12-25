@@ -258,11 +258,18 @@ module Nokogiri
           @attrs.delete(key)
         else
           # A missing child must not leave a cut in the immutable query index.
-          list = writable_children
+          list = @nodes || child_list
+          # A scrubber often moves the only child out of a frozen
+          # snapshot. The empty replacement can be shared immediately.
+          if list.length == 1 && list.first.equal?(node)
+            document.send(:invalidate_queries, node)
+            @nodes = NO_CHILDREN
+            return
+          end
           index = list.index { |child| child.equal?(node) }
           return unless index
           document.send(:invalidate_queries, node)
-          list.delete_at(index)
+          writable_children.delete_at(index)
         end
       end
 

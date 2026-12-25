@@ -76,6 +76,7 @@ For root and nested ranges in an unedited XML document, an undecorated
 `inner_text` projections. Wide root ranges use a single native walk while
 no child wrappers exist. Accessing nodes or
 editing the tree preserves the original membership and canonical wrappers.
+When a text node moves, an existing children snapshot still returns the moved Ruby object. Nokogiri with libxml2 can return a detached copy when the snapshot is read again.
 For child ranges of at least 4 KiB ending below 1 MiB, the native sibling walker packs the record, first child and subtree end into three 20-bit offsets. Smaller ranges and larger offsets use full-width Ruby reads. Character payloads share a lazy UTF-8 view while header reads use binary offsets.
 For namespaced XML, Rattle resolves names before returning the document.
 Ruby creates top-level wrappers immediately and materializes descendants

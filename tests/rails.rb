@@ -195,3 +195,13 @@ attrs = link.attributes
 attrs.delete("href")
 title.value = "new"
 puts [link.attributes.keys, link.attributes["title"].equal?(title), link["title"], link.to_html].inspect
+
+frag = Loofah.html4_fragment("<div><span>only</span></div>")
+div = frag.children.first
+span = div.children.first
+snapshot = span.children
+moved = snapshot.first
+div.add_child(moved)
+empty = span.children
+span.add_child(Nokogiri::XML::Text.new("new", span.document))
+puts [snapshot.text, moved.parent.equal?(div), empty.length, span.text, frag.to_html].inspect
