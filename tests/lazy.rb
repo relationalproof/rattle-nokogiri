@@ -692,3 +692,12 @@ a, b = doc.root.element_children, doc.root.element_children
 known = a[123]
 raise unless a.to_a[123].equal?(known) && b[123].equal?(known)
 puts "concurrent element snapshots reuse materialized siblings"
+
+html_doc = Nokogiri::HTML4::Document.new
+html_doc.decorators(Nokogiri::XML::Element) << Module.new do
+  def parent = raise("construction must follow the parsed nesting")
+end
+frag = Nokogiri::HTML4::DocumentFragment.new(html_doc, "<div><p>a<b>b</b>c</p><i>d</i></div><p>e</p>")
+raise unless frag.children.map(&:text) == %w[abcd e]
+raise unless frag.children.first.element_children.map(&:name) == %w[p i]
+puts "HTML close events honor input nesting without decorator navigation"

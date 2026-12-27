@@ -50,12 +50,14 @@ module Nokogiri
       # Skip end events and empty attribute sentinels without allocating
       # a separate Ruby string for each delimiter in a scrubber tree.
       private def unpack_html(tape)
+        # Close events follow parsed nesting even if a decorator overrides parent.
+        ancestors = []
         parent = self
         i = 0
         while i < tape.bytesize
           kind = tape.getbyte(i)
           if kind == 15
-            parent = parent.parent
+            parent = ancestors.pop
             i += 2
             next
           end
@@ -76,6 +78,7 @@ module Nokogiri
               (attrs ||= {})[name.freeze] ||= RattleNokogiri::HTML.decode_owned(raw)
             end
             i += 1
+            ancestors << parent
             parent = parent.send(:append_parsed, Element.allocate, value, 1, nil, attrs)
           when 3
             value = RattleNokogiri::HTML.decode_owned(value)
