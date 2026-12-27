@@ -139,3 +139,22 @@ svg.root.element_children.each do |n|
   right = n.attribute_with_ns("href", "urn:x")
   puts [wrong, right.value, right.equal?(n.attribute_nodes.first)].inspect
 end
+
+def parent_rows(set, key, local, uri)
+  return set.parent_attribute_rows(key, local, uri) if set.respond_to?(:parent_attribute_rows)
+  set.map do |node|
+    owner = node.parent
+    [owner&.element? ? owner[key] : nil, node.attribute_with_ns(local, uri)&.value]
+  end
+end
+
+["", " xmlns:y='u'", " xmlns:y='v'"].each do |binding|
+  doc = Nokogiri.XML("<r xmlns='s' xmlns:x='u'#{binding}><g id='茶'><a x:k=''/><a/><a id='1' x:k='水'/></g><g><a x:k='尾'/></g></r>")
+  items = doc.xpath("//p:a", "p" => "s")
+  puts parent_rows(items, "id", "k", "u").inspect
+  puts parent_rows(items, "id", "k", "other").inspect
+  puts parent_rows(items, "id", "x:k", "u").inspect
+  items.first.parent["id"] = "new"
+  items.last.unlink
+  puts parent_rows(items, "id", "k", "u").inspect
+end

@@ -257,6 +257,26 @@ module RattleNokogiri
       Native.attribute_text(@bytes, ranges.pack("V*"), key, capacity)
     end
 
+    # The indexed parent is an element unless its offset is the document
+    # sentinel. Root declarations and already wrapped owners use public reads.
+    def parent_attributes(nodes, key, local, uri)
+      return unless @shared_scope && !local.include?(":")
+      prefix = nil
+      @shared_scope.each do |name, ns|
+        next unless name && ns.href == uri
+        return if prefix
+        prefix = name
+      end
+      return unless prefix
+      qualified = "#{prefix}:#{local}"
+      nodes.map do |node|
+        owner = node.instance_variable_get(:@parent)
+        return unless Integer === owner && !@nodes[owner] &&
+          node.instance_variable_get(:@storage).equal?(self)
+        [get(owner + 13, key), get(node.instance_variable_get(:@record), qualified)]
+      end
+    end
+
     def field(record)
       @bytes.unpack1("Z*", offset: record).force_encoding(Encoding::UTF_8)
     end

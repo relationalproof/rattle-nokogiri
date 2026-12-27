@@ -114,6 +114,8 @@ reads can join ordered, disjoint element ranges in one native call. Overlapping
 or reordered sets use the gem's iteration order and preserve repeated text.
 Individual mixed-content reads also use the native walker for ranges of at least 4 KiB when there are no decorators or edits inside the range.
 
+`NodeSet#parent_attribute_rows("id", "href", uri)` pairs each element parent’s lexical ID with its child’s namespace-qualified link. Missing values yield nil. With shared root namespaces and a single prefix for the URI, indexed hits can read both fields without wrapping parents. Edits, decorators and ambiguous bindings use ordinary navigation.
+
 The adapter also provides `NodeSet#element_text_rows` for feeds and tables.
 For an unedited `element_children` snapshot below the 20-bit offset limit,
 both batch methods and joined text for multiple elements can read sibling ranges without creating Ruby nodes.

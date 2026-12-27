@@ -110,6 +110,20 @@ module RattleNokogiri
       map { |node| [node[key], node.text] }
     end
 
+    # Pair a lexical parent attribute with a namespaced attribute on
+    # each selected child. Preserve order, duplicates and missing values.
+    def parent_attribute_rows(key, local, uri)
+      if @members && (arena = @document.instance_variable_get(:@namespace_arena)) &&
+          !@document.instance_variable_get(:@decorators) && String === key && String === local
+        rows = arena.parent_attributes(@members, key, local, uri)
+        return rows if rows
+      end
+      map do |node|
+        owner = node.parent
+        [owner&.element? ? owner[key] : nil, node.attribute_with_ns(local, uri)&.value]
+      end
+    end
+
     def inner_text
       if @pending
         unless @document.instance_variable_get(:@decorators)

@@ -659,3 +659,17 @@ set = doc.root.element_children
 doc.decorators(Nokogiri::XML::Node) << Module.new
 raise unless set.size == 400 && wrappers(doc) == 401
 puts "element counts preserve old snapshots, zero matches and late decorators"
+
+doc = Nokogiri.XML("<r xmlns='urn:s' xmlns:x='urn:x'><g id='茶'><a x:k='here'/></g></r>")
+items = doc.xpath("//s:a", "s" => "urn:s")
+nodes = doc.instance_variable_get(:@namespace_arena).instance_variable_get(:@nodes)
+size = nodes.size
+rows = items.parent_attribute_rows("id", "k", "urn:x")
+raise unless rows == [["茶", "here"]] && nodes.size == size
+rows.first.first.clear
+raise unless items.first.parent["id"] == "茶"
+raise unless items.parent_attribute_rows("id", "k", "urn:x") == [["茶", "here"]]
+doc.decorators(Nokogiri::XML::Node) << Module.new
+raise unless items.parent_attribute_rows("id", "k", "urn:x") == [["茶", "here"]]
+raise unless doc.xpath("//s:z", "s" => "urn:s").parent_attribute_rows("id", "k", "urn:x").empty?
+puts "batched parent fields avoid ancestor wrappers and preserve independent reads"
