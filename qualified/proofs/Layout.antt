@@ -6,10 +6,11 @@ from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, �
 from native.List use get_elem?, length-append
 from std.List use append_assoc, append-nil
 from Rattle.xml.types use NodeKind, Element, TextNode, CDataNode, CommentNode, ProcessingInstruction, AttrOp
-from Rattle.xml.specs use Row, Nodes, Fields
+from Rattle.xml.specs use Row, Nodes, Fields, element_kind
 from Rattle.records.specs use Frames, unsealed, offsets, parent_step, current_frame, Closed, unchanged, close_top
 from Rattle.qualified.specs use record_tag, Written, Encoded, empty_tape, next_row, Tape, complete
 from Rattle.qualified.crate.proofs.Decisions use sealed, seal_prefix
+from Rattle.qualified.crate.proofs.Decisions use View, Clean, CleanFields, Decoded, ignored, encoded_field, decode_element, Stream, sentinel, advance, stream_exact, selected, code, query
 use Rattle.records.specs as recs
 
 -- A chunk contains one complete record, without its descendants.
@@ -168,3 +169,48 @@ pub tape_layout : (source : Nodes) (wide : Bool) (bytes positions : List ℕ) �
 tape_layout source wide _ _ (complete before stack positions left after written popped) =
   let state = encoded_layout source wide [] (length source) before stack positions left written in
   finish source after [] (closed_layout source [] None before stack after [] state popped) refl
+
+-- Explicit lexical preconditions on the source, independent of the tape.
+pub data CleanRows : Nodes → Type 0 where
+  clean_end : CleanRows []
+  clean_row : (row : Row) (rows : Nodes) → Clean row.2 → CleanFields row.3 →
+    CleanRows rows → CleanRows (row ∷ rows)
+
+abbrev pub view_of : Row → View
+view_of row = cond (element_kind row.0) (Some (row.2, row.3)) None
+
+is_element : (kind : NodeKind) (tag : ℕ) → record_tag kind ≡ Some tag →
+  element_kind kind ≡ eqb tag 1
+is_element Element _ h = grind
+is_element TextNode _ h = grind
+is_element CDataNode _ h = grind
+is_element CommentNode _ h = grind
+is_element (ProcessingInstruction _) _ h = absurd (grind)
+
+pub read_chunk : (row : Row) (tag owner child end : ℕ) (tail : List ℕ) →
+  record_tag row.0 ≡ Some tag → Clean row.2 → CleanFields row.3 →
+  let xs = chunk row tag owner child end in
+  Decoded (xs ++ tail) (length xs) (view_of row)
+read_chunk row tag owner child end tail kind clean fields =
+  read_case (eqb tag 1) refl
+  where
+  read_case : (b : Bool) → eqb tag 1 ≡ b →
+    let xs = chunk row tag owner child end in
+    Decoded (xs ++ tail) (length xs) (view_of row)
+  read_case true hit =
+    let xs = chunk row tag owner child end in
+    let input = xs ++ tail in
+    let start : get_elem? input 0 ≡ Some 1 = grind in
+    let payload : drop (recs.width 1) input ≡ row.2 ++ 0 ∷ (recs.lexical row.3 ++ tail) =
+          grind (append_assoc) in
+    let size : length xs ≡ length input - length tail = grind (length-append xs tail) in
+    let view : view_of row ≡ Some (row.2, row.3) = grind (is_element row.0 tag kind) in
+    rw (view, size) (decode_element input row.2 tail row.3 start payload clean fields)
+  read_case false miss =
+    let xs = chunk row tag owner child end in
+    let input = xs ++ tail in
+    let start : get_elem? input 0 ≡ Some tag = grind in
+    let payload : drop (recs.width tag) input ≡ row.2 ++ 0 ∷ tail = grind (append_assoc) in
+    let size : length xs ≡ length input - length tail = grind (length-append xs tail) in
+    let view : view_of row ≡ None = grind (is_element row.0 tag kind) in
+    rw (view, size) (ignored tag row.2 tail start (grind) (rw payload (encoded_field row.2 tail clean)))
