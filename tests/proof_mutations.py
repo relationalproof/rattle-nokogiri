@@ -46,10 +46,14 @@ def check(pkg, crate, mutations, source_file="src/lib.rt"):
                 rejected = ("expected type `Closed known.in-Some.field-0.now.1 known.loop-row.bytes" in result.stdout
                             and "but this has type `Closed (option-Option-make-None" in result.stdout
                             and "proofs/Lib.antt:" in result.stdout)
-            elif goal == "decision":
-                rejected = ("proofs/Decisions.antt:" in result.stdout
+            elif goal in ("decision", "layout"):
+                rejected = (f"{source_file}:" in result.stdout
                             and f"| {function} " in result.stdout
                             and "the goal fails" in result.stdout)
+            elif goal == "sentinel":
+                rejected = (f"{source_file}:" in result.stdout
+                            and "this `base` lands at index" in result.stdout
+                            and "Built source source (0 ∷ []) []" in result.stdout)
             elif goal in constructor_types:
                 # A hand-written proof fails at the corresponding constructor.
                 rejected = (f"error: this `{goal}` lands at index" in result.stdout
@@ -159,3 +163,9 @@ check("qualified", "qualified", [
     ("Some (i + length xs)", "Some (i + length xs + 1)", "delimited _ _ _ empty", "decision"),
     ("drop 8 (drop 5 xs)", "drop 7 (drop 5 xs)", "seal_prefix []", "decision"),
 ], source_file="proofs/Decisions.antt")
+
+check("qualified", "qualified", [
+    ("cond (eqb tag 1) 8 4", "cond (eqb tag 1) 7 4", "seal_chunk row", "layout"),
+    ("view_of row ∷ source_views rows", "source_views rows ++ [ view_of row ]", "  (ih.0, rw total", "layout"),
+    ("Built source rest (0 ∷ body)", "Built source rest (1 ∷ body)", "encoded_layout", "sentinel"),
+], source_file="proofs/Layout.antt")
