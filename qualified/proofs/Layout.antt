@@ -3,6 +3,7 @@ mod Layout ⦃this_target : ThisTarget⦄ where
 
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, ◌++◌, length, drop, take, cond, eqb,
   ◌<◌, Option, Some, None, ◌≡◌, ◌≢◌, ◌-◌, ◌+◌, refl
+from Prim.Native.Nat use suc, zero
 from native.List use get_elem?, length-append
 from std.List use append_assoc, append-nil
 from Rattle.xml.types use NodeKind, Element, TextNode, CDataNode, CommentNode, ProcessingInstruction, AttrOp
@@ -214,3 +215,73 @@ read_chunk row tag owner child end tail kind clean fields =
     let size : length xs ≡ length input - length tail = grind (length-append xs tail) in
     let view : view_of row ≡ None = grind (is_element row.0 tag kind) in
     rw (view, size) (ignored tag row.2 tail start (grind) (rw payload (encoded_field row.2 tail clean)))
+
+abbrev pub source_views : Nodes → List View
+source_views [] = []
+source_views (row ∷ rows) = view_of row ∷ source_views rows
+
+abbrev pub views : List (ℕ × View) → List View
+views [] = []
+views (pair ∷ more) = pair.1 ∷ views more
+
+views_append : (rows : List (ℕ × View)) (at : ℕ) (v : View) →
+  views (rows ++ [ (at, v) ]) ≡ views rows ++ [ v ]
+views_append [] _ _ = refl
+views_append (_ ∷ rows) at v = grind (views_append rows at v)
+
+drop_more : (bytes : List ℕ) (at n : ℕ) →
+  drop (at + n) bytes ≡ drop n (drop at bytes)
+drop_more [] _ _ = grind
+drop_more (x ∷ rest) zero n = grind
+drop_more (_ ∷ rest) (suc at) n =
+  let shift : suc at + n ≡ suc (at + n) = grind in
+  rw shift (drop_more rest at n)
+
+drop_chunk : (xs tail : List ℕ) → drop (length xs) (xs ++ tail) ≡ tail
+drop_chunk [] _ = refl
+drop_chunk (_ ∷ xs) tail = drop_chunk xs tail
+
+read_segment : (source : Nodes) (xs bytes : List ℕ) (at : ℕ) (prior : List (ℕ × View)) →
+  Segment source [] xs → CleanRows source → drop at bytes ≡ xs → Stream bytes at prior →
+  (rows : List (ℕ × View)) × Stream bytes (at + length xs) rows ×
+    (views rows ≡ views prior ++ source_views source)
+read_segment _ _ bytes at prior (stop _) _ _ stream =
+  let same : at + 0 ≡ at = grind in
+  (prior, rw same stream, grind (append-nil (views prior)))
+read_segment _ _ bytes at prior (cons row rest _ tag owner child end tail kind seg)
+    (clean_row _ _ clean fields safe) suffix stream =
+  let block = chunk row tag owner child end in
+  let used = length block in
+  let v = view_of row in
+  let decoded : Decoded (drop at bytes) used v =
+        rw suffix (read_chunk row tag owner child end tail kind clean fields) in
+  let next = advance prior at used v stream decoded in
+  let skip : drop (at + used) bytes ≡ tail =
+        grind (drop_more bytes at used, drop_chunk block tail) in
+  let ih = read_segment rest tail bytes (at + used) (prior ++ [ (at, v) ]) seg safe skip next in
+  let total : at + length (block ++ tail) ≡ at + used + length tail = grind (length-append block tail) in
+  (ih.0, rw total ih.1, grind (ih.2, views_append prior at v, append_assoc))
+
+-- One stream serves every supported direct query. Its element names and
+-- ordered fields, and the positions of ignored leaves, come from the
+-- source rows. The cursor reaches the end of the entire sealed tape.
+pub tape_stream : (source : Nodes) (wide : Bool) (bytes positions : List ℕ) →
+  Tape source wide bytes positions → CleanRows source →
+  (rows : List (ℕ × View)) × Stream bytes (length bytes) rows ×
+    (views rows ≡ source_views source)
+tape_stream source wide bytes positions tape clean =
+  let layout = tape_layout source wide bytes positions tape in
+  let suffix : drop 1 bytes ≡ layout.0 = grind (layout.1) in
+  let all = read_segment source layout.0 bytes 1 [] layout.2 clean suffix sentinel in
+  let size : length bytes ≡ 1 + length layout.0 = grind (layout.1) in
+  (all.0, rw size all.1, all.2)
+
+pub tape_scan : (source : Nodes) (wide : Bool) (bytes positions name key expected : List ℕ)
+  (op : Option AttrOp) → Tape source wide bytes positions → CleanRows source → length name ≢ 0 →
+  (rows : List (ℕ × View)) × (views rows ≡ source_views source) ×
+    Stream bytes (length bytes) rows ×
+    recs.Exact bytes name key expected (code op) (selected (query name op key expected) rows) (length bytes)
+tape_scan source wide bytes positions name key expected op tape clean valid =
+  let decoded = tape_stream source wide bytes positions tape clean in
+  (decoded.0, decoded.2, decoded.1,
+    stream_exact bytes name key expected op (length bytes) decoded.0 valid decoded.1)
