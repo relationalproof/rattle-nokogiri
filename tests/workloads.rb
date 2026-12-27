@@ -4,7 +4,7 @@ require "nokogiri"
 require "rails-html-sanitizer"
 
 module Workloads
-  CASES = %i[catalog catalog_batch feed feed_batch headlines joined_headlines headline_count item_rows drawing_links drawing_probe drawing article].freeze
+  CASES = %i[catalog catalog_batch feed feed_batch headlines joined_headlines headline_count item_rows drawing_links drawing_probe drawing drawing_batch article].freeze
 
   module_function
 
@@ -58,6 +58,10 @@ module Workloads
     drawing
   end
 
+  def drawing_batch
+    drawing
+  end
+
   def drawing
     groups = Array.new(128) do |i|
       "<g id='g#{i}'><path id='p#{i}' d='M0 0 L#{i} 1'/><use xlink:href='#p#{i}'/></g>"
@@ -97,10 +101,11 @@ module Workloads
       items = Nokogiri.XML(input).root.element_children
       return items.attribute_text_rows("id") if items.respond_to?(:attribute_text_rows)
       items.map { |n| [n["id"], n.text] }
-    when :drawing, :drawing_links, :drawing_probe
+    when :drawing, :drawing_links, :drawing_probe, :drawing_batch
       ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
       uses = Nokogiri.XML(input).xpath("//s:use[@x:href]", ns)
       raise unless uses.size == 128
+      return uses.parent_attribute_rows("id", "href", ns["x"]) if kind == :drawing_batch && uses.respond_to?(:parent_attribute_rows)
       if kind == :drawing_probe
         return uses.map do |node|
           raise if node.attribute_with_ns("href", "urn:other")
