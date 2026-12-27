@@ -1,0 +1,53 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Layout ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, ◌++◌, length, drop, take, cond, eqb,
+  Option, Some, None, ◌≡◌, ◌≢◌, ◌-◌, ◌+◌, refl
+from native.List use get_elem?, length-append
+from std.List use append_assoc, append-nil
+from Rattle.xml.types use NodeKind, Element, TextNode, CDataNode, CommentNode, ProcessingInstruction, AttrOp
+from Rattle.xml.specs use Row, Nodes, Fields
+from Rattle.records.specs use Frames, unsealed, offsets, parent_step, current_frame, Closed, unchanged, close_top
+from Rattle.qualified.specs use record_tag, Written, Encoded, empty_tape, next_row, Tape, complete
+from Rattle.qualified.crate.proofs.Decisions use sealed, seal_prefix
+use Rattle.records.specs as recs
+
+-- A chunk contains one complete record, without its descendants.
+abbrev pub chunk : Row → ℕ → ℕ → ℕ → ℕ → List ℕ
+chunk row tag owner child end =
+  let raw = unsealed tag owner row.2 row.3 in
+  let n = cond (eqb tag 1) 8 4 in
+  take 5 raw ++ offsets n child end ++ drop n (drop 5 raw)
+
+-- A segment consumes exactly the source rows up to the indicated suffix.
+pub data Segment : Nodes → Nodes → List ℕ → Type 0 where
+  stop : (rest : Nodes) → Segment rest rest []
+  cons : (row : Row) (rows rest : Nodes) (tag owner child end : ℕ) (tail : List ℕ) →
+    record_tag row.0 ≡ Some tag → Segment rows rest tail →
+    Segment (row ∷ rows) rest (chunk row tag owner child end ++ tail)
+
+join : (a b c : Nodes) (xs ys : List ℕ) →
+  Segment a b xs → Segment b c ys → Segment a c (xs ++ ys)
+join _ _ _ _ _ (stop _) right = right
+join _ _ c _ ys (cons row rows rest tag owner child end tail kind left) right =
+  rw (append_assoc (chunk row tag owner child end) tail ys)
+    (cons row rows c tag owner child end (tail ++ ys) kind (join rows rest c tail ys left right))
+
+-- At each still-open frame the record is unsealed. All completed
+-- children after the most recent opening form a contiguous segment.
+pub data Built (source : Nodes) : Nodes → List ℕ → Frames → Type 0 where
+  base : (rest : Nodes) (body : List ℕ) → Segment source rest body →
+    Built source rest (0 ∷ body) []
+  frame : (row : Row) (rows rest : Nodes) (prior tail : List ℕ)
+    (stack : Frames) (i owner child : ℕ) → record_tag row.0 ≡ Some 1 →
+    Built source (row ∷ rows) prior stack → Segment rows rest tail →
+    Built source rest (prior ++ (unsealed 1 owner row.2 row.3 ++ tail))
+      (stack ++ [ (i, length prior, child) ])
+
+attach : (source a b : Nodes) (before xs : List ℕ) (frames : Frames) →
+  Built source a before frames → Segment a b xs → Built source b (before ++ xs) frames
+attach source a b _ xs _ (base _ body seg) next = base b (body ++ xs) (join source a b body xs seg next)
+attach source a b _ xs _ (frame row rows _ prior tail stack i owner child kind prefix seg) next =
+  rw (append_assoc prior (unsealed 1 owner row.2 row.3 ++ tail) xs,
+      append_assoc (unsealed 1 owner row.2 row.3) tail xs)
+    (frame row rows b prior (tail ++ xs) stack i owner child kind prefix (join rows a b tail xs seg next))
