@@ -224,12 +224,12 @@ abbrev pub views : List (ℕ × View) → List View
 views [] = []
 views (pair ∷ more) = pair.1 ∷ views more
 
-views_append : (rows : List (ℕ × View)) (at : ℕ) (v : View) →
+pub views_append : (rows : List (ℕ × View)) (at : ℕ) (v : View) →
   views (rows ++ [ (at, v) ]) ≡ views rows ++ [ v ]
 views_append [] _ _ = refl
 views_append (_ ∷ rows) at v = grind (views_append rows at v)
 
-drop_more : (bytes : List ℕ) (at n : ℕ) →
+pub drop_more : (bytes : List ℕ) (at n : ℕ) →
   drop (at + n) bytes ≡ drop n (drop at bytes)
 drop_more [] _ _ = grind
 drop_more (x ∷ rest) zero n = grind
@@ -237,7 +237,7 @@ drop_more (_ ∷ rest) (suc at) n =
   let shift : suc at + n ≡ suc (at + n) = grind in
   rw shift (drop_more rest at n)
 
-drop_chunk : (xs tail : List ℕ) → drop (length xs) (xs ++ tail) ≡ tail
+pub drop_chunk : (xs tail : List ℕ) → drop (length xs) (xs ++ tail) ≡ tail
 drop_chunk [] _ = refl
 drop_chunk (_ ∷ xs) tail = drop_chunk xs tail
 

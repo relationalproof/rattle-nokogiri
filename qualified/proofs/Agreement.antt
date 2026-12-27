@@ -12,7 +12,7 @@ from Rattle.qualified.specs use Tape
 from Rattle.qualified.crate.proofs.Decisions use View, Read, named, attr, Decoded, ignored, element,
   Stream, sentinel, advance, scan_agrees, code, query, selected
 from Rattle.qualified.crate.proofs.Layout use Segment, stop, cons, CleanRows, clean_row, clean_end,
-  chunk, view_of, source_views, views, tape_layout, read_chunk
+  chunk, view_of, source_views, views, tape_layout, read_chunk, views_append, drop_more, drop_chunk
 
 -- Compare two reads at their first field, even though the scanner
 -- records its consumed pairs by appending at the other end.
@@ -74,3 +74,66 @@ decoded_unique input _ _ _ _ (element a left r k xs p f z) (element b right s l 
   let tag = field_unique (drop (width 1) input) a b x.1 y.1 x.2 y.2 in
   let fields = unique x.1 left right xs ys x.3 (rw tag.1 y.3) in
   (grind (fields.1), grind (tag.0, fields.0))
+
+nonempty : (input : List ℕ) (n : ℕ) (v : View) → Decoded input n v → input ≢ []
+nonempty input _ _ (ignored _ _ _ kind _ _) = grind
+nonempty input _ _ (element tag attrs rest k tail prev f z) =
+  grind ((complete_read input tag attrs rest k tail prev f z).0)
+
+-- The unconsumed byte suffix is the encoding of the unconsumed source
+-- rows. This invariant follows an arbitrary scanner witness.
+abbrev Remaining : Nodes → List ℕ → ℕ → List (ℕ × View) → Type 0
+Remaining source bytes at prior =
+  (rest : Nodes) × CleanRows rest × Segment rest [] (drop at bytes) ×
+    (source_views source ≡ views prior ++ source_views rest)
+
+consume : (source rest : Nodes) (xs bytes : List ℕ) (at used : ℕ) (v : View)
+  (prior : List (ℕ × View)) → CleanRows rest → Segment rest [] xs →
+  drop at bytes ≡ xs → source_views source ≡ views prior ++ source_views rest →
+  Decoded (drop at bytes) used v → Remaining source bytes (at + used) (prior ++ [ (at, v) ])
+consume _ _ _ bytes at used v _ _ (stop _) suffix _ step =
+  absurd (grind (nonempty (drop at bytes) used v step))
+consume source _ _ bytes at used v prior (clean_row row rest clean fields safe)
+    (cons _ _ _ tag owner child end tail kind seg) suffix aligned step =
+  let block = chunk row tag owner child end in
+  let target = read_chunk row tag owner child end tail kind clean fields in
+  let h = decoded_unique (block ++ tail) used (length block) v (view_of row) (rw (← suffix) step) target in
+  let skip : drop (at + used) bytes ≡ tail =
+        grind (h.0, drop_more bytes at used, drop_chunk block tail) in
+  (rest, safe, rw skip seg, grind (h.1, views_append prior at v, append_assoc))
+
+remaining : (source : Nodes) (bytes : List ℕ) (at : ℕ) (rows : List (ℕ × View)) →
+  CleanRows source → Segment source [] (drop 1 bytes) → Stream bytes at rows →
+  Remaining source bytes at rows
+remaining source _ _ _ clean seg sentinel = (source, clean, seg, refl)
+remaining source bytes _ _ clean seg (advance prior at used v prev step) =
+  let ih = remaining source bytes at prior clean seg prev in
+  consume source ih.0 (drop at bytes) bytes at used v prior ih.1 ih.2 refl ih.3 step
+
+exhausted : (rest : Nodes) (xs : List ℕ) → CleanRows rest → Segment rest [] xs → xs ≡ [] → rest ≡ []
+exhausted _ _ _ (stop _) _ = refl
+exhausted _ _ (clean_row row rest clean fields safe)
+    (cons _ _ _ tag owner child end tail kind seg) empty =
+  let block = chunk row tag owner child end in
+  let head = read_chunk row tag owner child end tail kind clean fields in
+  absurd (grind (nonempty (block ++ tail) (length block) (view_of row) head))
+
+at_end : (bytes : List ℕ) → drop (length bytes) bytes ≡ []
+at_end [] = refl
+at_end (_ ∷ rest) = at_end rest
+
+-- An actual successful full scan, not merely a constructed Exact
+-- witness, has precisely the source views in order and their hits.
+pub scan_source : (source : Nodes) (wide : Bool) (bytes positions name key expected : List ℕ)
+  (op : Option AttrOp) (hits : List ℕ) →
+  Tape source wide bytes positions → CleanRows source → length name ≢ 0 →
+  Exact bytes name key expected (code op) hits (length bytes) →
+  (rows : List (ℕ × View)) × Stream bytes (length bytes) rows ×
+    (views rows ≡ source_views source) × (hits ≡ selected (query name op key expected) rows)
+scan_source source wide bytes positions name key expected op hits tape clean valid exact =
+  let layout = tape_layout source wide bytes positions tape in
+  let suffix : drop 1 bytes ≡ layout.0 = grind (layout.1) in
+  let found = scan_agrees bytes name key expected op hits (length bytes) valid exact in
+  let ih = remaining source bytes (length bytes) found.0 clean (rw suffix layout.2) found.1 in
+  let done_rows = exhausted ih.0 (drop (length bytes) bytes) ih.1 ih.2 (at_end bytes) in
+  (found.0, found.1, grind (done_rows, ih.3, append-nil (views found.0)), found.2)
