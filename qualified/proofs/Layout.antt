@@ -51,3 +51,56 @@ attach source a b _ xs _ (frame row rows _ prior tail stack i owner child kind p
   rw (append_assoc prior (unsealed 1 owner row.2 row.3 ++ tail) xs,
       append_assoc (unsealed 1 owner row.2 row.3) tail xs)
     (frame row rows b prior (tail ++ xs) stack i owner child kind prefix (join rows a b tail xs seg next))
+
+last_frame : (stack : Frames) (i at child : ℕ) →
+  get_elem? (stack ++ [ (i, at, child) ]) (length stack) ≡ Some (i, at, child)
+last_frame [] _ _ _ = refl
+last_frame (_ ∷ stack) i at child = last_frame stack i at child
+
+current : (stack : Frames) (i at child : ℕ) →
+  current_frame (stack ++ [ (i, at, child) ]) ≡ Some (i, at, child)
+current stack i at child =
+  grind (length-append stack [ (i, at, child) ], last_frame stack i at child)
+
+pop : (stack : Frames) (i at child : ℕ) →
+  take (length (stack ++ [ (i, at, child) ]) - 1) (stack ++ [ (i, at, child) ]) ≡ stack
+pop [] _ _ _ = refl
+pop (x ∷ stack) i at child =
+  grind (length-append stack [ (i, at, child) ], pop stack i at child)
+
+closing : (parent : Option ℕ) (stack : Frames) (i at child start first : ℕ) →
+  parent_step parent (current_frame (stack ++ [ (i, at, child) ])) ≡ Some (true, start, first) →
+  (start ≡ at) × (first ≡ child)
+closing None stack i at child _ _ h = (grind (current stack i at child), grind (current stack i at child))
+closing (Some p) stack i at child _ _ h = (grind (current stack i at child), grind (current stack i at child))
+
+seal_chunk : (row : Row) (owner child end : ℕ) (tail : List ℕ) →
+  sealed child end (unsealed 1 owner row.2 row.3 ++ tail) ≡ chunk row 1 owner child end ++ tail
+seal_chunk row owner child end tail = grind (append_assoc)
+
+close_one : (source rest : Nodes) (before : List ℕ) (frames : Frames)
+  (parent : Option ℕ) (start first : ℕ) → Built source rest before frames →
+  parent_step parent (current_frame frames) ≡ Some (true, start, first) →
+  Built source rest (take (start + 5) before ++ offsets 8 first (length before) ++ drop 8 (drop (start + 5) before))
+    (take (length frames - 1) frames)
+close_one _ _ _ _ None _ _ (base _ _ _) h = absurd (grind)
+close_one _ _ _ _ (Some _) _ _ (base _ _ _) h = absurd (grind)
+close_one source rest before _ parent start first
+    (frame row rows _ prior tail stack i owner child kind prefix seg) h =
+  let parts = closing parent stack i (length prior) child start first h in
+  let end = length before in
+  let block_bytes = chunk row 1 owner child end ++ tail in
+  let done = cons row rows rest 1 owner child end tail kind seg in
+  rw (parts.0, parts.1, pop stack i (length prior) child,
+      seal_prefix prior (unsealed 1 owner row.2 row.3 ++ tail) child end,
+      seal_chunk row owner child end tail)
+    (attach source (row ∷ rows) rest prior block_bytes stack prefix done)
+
+pub closed_layout : (source rest : Nodes) (parent : Option ℕ) (before : List ℕ) (frames : Frames)
+  (after : List ℕ) (remaining : Frames) →
+  Built source rest before frames → Closed parent before frames after remaining →
+  Built source rest after remaining
+closed_layout _ _ _ _ _ _ _ state unchanged = state
+closed_layout source rest parent before frames _ _ state (close_top now stack at child prior step valid) =
+  close_one source rest now stack parent at child
+    (closed_layout source rest parent before frames now stack state prior) step
