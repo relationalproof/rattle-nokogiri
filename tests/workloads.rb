@@ -4,7 +4,7 @@ require "nokogiri"
 require "rails-html-sanitizer"
 
 module Workloads
-  CASES = %i[catalog catalog_batch feed feed_batch headlines joined_headlines headline_count item_rows drawing_links drawing_probe drawing drawing_batch article].freeze
+  CASES = %i[catalog catalog_batch feed feed_batch headlines joined_headlines headline_count headline_edges item_rows drawing_links drawing_probe drawing drawing_batch article].freeze
 
   module_function
 
@@ -42,6 +42,10 @@ module Workloads
   end
 
   def headline_count
+    headlines
+  end
+
+  def headline_edges
     headlines
   end
 
@@ -97,6 +101,9 @@ module Workloads
       Nokogiri.XML(input).root.element_children.text
     when :headline_count
       Nokogiri.XML(input).root.element_children.size
+    when :headline_edges
+      elements = Nokogiri.XML(input).root.element_children
+      [elements.first.text, elements[-2].text, elements.last.text]
     when :item_rows
       items = Nokogiri.XML(input).root.element_children
       return items.attribute_text_rows("id") if items.respond_to?(:attribute_text_rows)

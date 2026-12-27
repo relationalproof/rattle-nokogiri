@@ -58,7 +58,7 @@ went from 20,380 to 20,580 KiB, peak RSS was 20,580 KiB, and live slots went
 from 34,198 to 34,064. This short run does not establish long-term leak freedom
 or predict memory use on larger workloads.
 
-Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all twelve application
+Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all fourteen application
 cases below. Each cycle reparses each input and compares all outputs with
 the warmup results. Three warmup cycles precede the first memory reading.
 The same memory ceilings apply. CI runs each mode in a fresh process for
@@ -66,7 +66,7 @@ at least 60 seconds and the large mode completes at least ten cycles.
 
 ## Application workloads
 
-Run `ruby bench/workloads.rb` for twelve cases on six generated documents. The runner
+Run `ruby bench/workloads.rb` for fourteen cases on six generated documents. The runner
 compares complete results from separate processes and reports the median
 of five runs per backend after warmup. GC runs before each sample. Input
 generation is excluded. CI requires matching output and checks Ruby allocation budgets. It reports
@@ -81,10 +81,12 @@ times without a speed threshold for these larger workloads.
 | 600 XML headlines | Map text over root elements with nested tags, empty fields, comments and interleaved text |
 | Same headlines, joined | Concatenate element text while excluding interleaved text and comments |
 | Same headlines, count | Count direct elements without materializing all wrappers |
+| Same headlines, indexed | Read the first, penultimate and last element text |
 | 500 direct XML children | Read IDs and descendant text across inline elements and comments |
 | SVG links | Read XLink values without requesting any ancestors |
 | SVG namespace probe | Look up the wrong URI before reading the correct XLink attribute |
 | 128-group SVG document | Resolve namespaces, select use elements and read XLink attributes |
+| Same SVG, batched | Pair parent IDs and XLink values with `parent_attribute_rows` |
 | 120-paragraph HTML article | Run Rails HTML4 safe-list sanitization with tag and attribute restrictions |
 
 These synthetic examples include costs that the small benchmarks omit.
@@ -106,11 +108,13 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Headlines | — | 629 | 700 |
 | Joined headlines | — | 35 | 60 |
 | Headline count | — | 24 | 40 |
+| Indexed headlines | — | 38 | 60 |
 | Direct child rows | — | 1,540 | 1,600 |
 | SVG links | — | 386 | 440 |
 | SVG namespace probe | — | 901 | 1,100 |
 | Drawing | 2,163 | 1,157 | 1,250 |
-| Article | 43,256 | 37,016 | 37,800 |
+| Batched drawing | — | 644 | 700 |
+| Article | 43,256 | 36,657 | 37,000 |
 
 These counts exclude native allocations. The baseline comes from the
 [previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51533615576).
