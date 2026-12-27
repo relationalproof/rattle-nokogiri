@@ -110,10 +110,21 @@ module RattleNokogiri
       Native.siblings(@bytes, start, limit, count_only: true)
     end
 
+    def sibling_rows(start, limit)
+      Native.siblings(@bytes, start, limit)
+    end
+
+    def indexed_element(owner, packed)
+      offset = packed & 0xfffff
+      @nodes[offset] ||= element(offset, owner, (packed >> 20) & 0xfffff, packed >> 40)
+    end
+
     def children(start, limit, owner, elements_only = false)
       mixed = false
       if elements_only && limit < (1 << 20) && limit - start >= 4096
-        list = Native.siblings(@bytes, start, limit).map! do |packed|
+        packed_rows = owner.instance_variable_get(:@sibling_rows) || Native.siblings(@bytes, start, limit)
+        owner.instance_variable_set(:@sibling_rows, nil)
+        list = packed_rows.map! do |packed|
           offset = packed & 0xfffff
           mixed = true if offset != start
           start = packed >> 40

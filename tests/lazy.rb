@@ -9,7 +9,7 @@ doc = Nokogiri.XML(source)
 raise unless doc.root.name == "r" && wrappers(doc) == 1
 items = doc.root.element_children
 raise unless items.length == 200 && wrappers(doc) == 1
-raise unless items.last.text == "199" && wrappers(doc) == 201
+raise unless items.last.text == "199" && wrappers(doc) == 2
 text = items.first.children.first
 text.content = "changed"
 raise unless items.first.text == "changed"
@@ -301,7 +301,7 @@ rows = Array.new(512) { |i| "字<a id='#{i}'><b/></a><!--skip--><![CDATA[&]]>" }
 doc = Nokogiri.XML("<r>#{rows.join}</r>")
 known = doc.at_xpath("//a[@id='4']")
 elements = doc.root.element_children
-raise unless elements.size == 512 && elements[4].equal?(known) && wrappers(doc) == 513
+raise unless elements.size == 512 && elements[4].equal?(known) && wrappers(doc) == 2
 raise unless elements.map { |node| node["id"].to_i } == (0...512).to_a
 known.unlink
 raise unless elements.size == 512 && doc.root.element_children.size == 511
@@ -490,7 +490,7 @@ puts "packed path, direct scan and lazy children share wrappers across edits"
   root = Nokogiri.XML("<r>#{rows}</r>").root
   elements = root.element_children
   raise unless elements.length == count
-  raise unless elements.first.name == "i" # Materialize before testing shared storage.
+  raise unless elements.to_a.first.name == "i" # Materialize before testing shared storage.
   all = root.children
   raise unless all.instance_variable_get(:@members).equal?(elements.instance_variable_get(:@members))
   elements.first.unlink
@@ -673,3 +673,22 @@ doc.decorators(Nokogiri::XML::Node) << Module.new
 raise unless items.parent_attribute_rows("id", "k", "urn:x") == [["茶", "here"]]
 raise unless doc.xpath("//s:z", "s" => "urn:s").parent_attribute_rows("id", "k", "urn:x").empty?
 puts "batched parent fields avoid ancestor wrappers and preserve independent reads"
+
+doc = Nokogiri.XML("<r>#{"skip<!--c--><i/>" * 500}</r>")
+rows = doc.root.element_children
+first, last = rows.first, rows[-1]
+raise unless rows[499].equal?(last) && first.equal?(rows[-500]) && wrappers(doc) == 3
+raise if rows[-501] || rows[500]
+raise unless rows.length == 500 && rows[0, 1].first.equal?(first)
+raise unless rows.last.equal?(last) && wrappers(doc) == 501
+doc = Nokogiri.XML("<r>#{"<i/>" * 300}</r>")
+rows = doc.root.element_children
+doc.decorators(Nokogiri::XML::Node) << Module.new
+raise unless rows.first && wrappers(doc) == 301
+raise unless doc.root.element_children[1].equal?(rows[1])
+puts "wide random access preserves negative indices, slices, identity and decorator order"
+doc = Nokogiri.XML("<r>#{"<i/>" * 300}</r>")
+a, b = doc.root.element_children, doc.root.element_children
+known = a[123]
+raise unless a.to_a[123].equal?(known) && b[123].equal?(known)
+puts "concurrent element snapshots reuse materialized siblings"

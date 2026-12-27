@@ -85,6 +85,18 @@ module Nokogiri
         @original_count ||= @storage.child_count(@start, @limit)
       end
 
+      # Indexing a wide lazy snapshot needs only the selected wrapper.
+      # Store the ordered bounds once for subsequent positive or negative
+      # indexes. Full iteration consumes the same packed rows.
+      private def indexed_child(index)
+        return @element_nodes[index] if @element_nodes
+        return false unless @limit < (1 << 20) && @limit - @start >= 4096
+        @sibling_rows ||= @storage.sibling_rows(@start, @limit)
+        @original_count = @sibling_rows.length
+        packed = @sibling_rows[index]
+        @storage.indexed_element(self, packed) if packed
+      end
+
       private def original_texts
         @storage.child_texts(@start, @limit)
       end
@@ -576,7 +588,13 @@ module Nokogiri
       end
 
       def [](index, length = NO_LENGTH)
-        materialize if @pending
+        if @pending
+          if length.equal?(NO_LENGTH) && Integer === index && !@document.instance_variable_get(:@decorators)
+            child = @pending.send(:indexed_child, index)
+            return child unless child.equal?(false)
+          end
+          materialize
+        end
         list = @members || EMPTY_MEMBERS
         # Decorated traversal calls [] once per member. An integer index
         # can never produce a slice. Keep range and two-argument handling below.
