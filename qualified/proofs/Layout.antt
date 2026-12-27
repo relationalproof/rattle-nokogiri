@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Layout ⦃this_target : ThisTarget⦄ where
 
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, ◌++◌, length, drop, take, cond, eqb,
-  Option, Some, None, ◌≡◌, ◌≢◌, ◌-◌, ◌+◌, refl
+  ◌<◌, Option, Some, None, ◌≡◌, ◌≢◌, ◌-◌, ◌+◌, refl
 from native.List use get_elem?, length-append
 from std.List use append_assoc, append-nil
 from Rattle.xml.types use NodeKind, Element, TextNode, CDataNode, CommentNode, ProcessingInstruction, AttrOp
@@ -104,3 +104,67 @@ closed_layout _ _ _ _ _ _ _ state unchanged = state
 closed_layout source rest parent before frames _ _ state (close_top now stack at child prior step valid) =
   close_one source rest now stack parent at child
     (closed_layout source rest parent before frames now stack state prior) step
+
+leaf_write : (prior raw : List ℕ) (end : ℕ) →
+  let xs = prior ++ raw in
+  take (length prior + 5) xs ++ offsets 4 end end ++ drop 4 (drop (length prior + 5) xs) ≡
+    prior ++ (take 5 raw ++ offsets 4 end end ++ drop 4 (drop 5 raw))
+leaf_write [] _ _ = refl
+leaf_write (_ ∷ prior) raw end = grind (leaf_write prior raw end)
+
+write_row : (source rest : Nodes) (row : Row) (before : List ℕ) (stack : Frames)
+  (i tag owner budget : ℕ) (after : List ℕ) (frames : Frames) (left : ℕ) →
+  Built source (row ∷ rest) before stack → record_tag row.0 ≡ Some tag →
+  Written before stack row i tag owner budget after frames left →
+  Built source rest after frames
+write_row source rest row before stack i tag owner budget after frames left state kind written =
+  write_case (eqb tag 1) refl
+  where
+  write_case : (b : Bool) → eqb tag 1 ≡ b → Built source rest after frames
+  write_case true is_tag =
+    let same : tag ≡ 1 = grind in
+    let raw = unsealed 1 owner row.2 row.3 in
+    let end = length (before ++ raw) in
+    let h : (length row.3 < budget) × (left ≡ budget - (length row.3 + 1)) ×
+          (recs.can_open stack i (length before) end ≡ true) × (after ≡ before ++ raw) ×
+          (frames ≡ stack ++ [ (i, length before, end) ]) =
+          grind (written) in
+    let bytes : after ≡ before ++ (raw ++ []) = grind (h.3, same, append-nil raw) in
+    let ends : frames ≡ stack ++ [ (i, length before, end) ] = grind (h.4, h.3) in
+    rw (ends, bytes) (frame row rest rest before [] stack i owner end (grind) state (stop rest))
+  write_case false is_leaf =
+    let raw = unsealed tag owner row.2 row.3 in
+    let end = length (before ++ raw) in
+    let h : (left ≡ budget) × (recs.valid 4 (length before) end end ≡ true) ×
+          (after ≡ take (length before + 5) (before ++ raw) ++ offsets 4 end end ++
+             drop 4 (drop (length before + 5) (before ++ raw))) × (frames ≡ stack) =
+          grind (written) in
+    let bytes : after ≡ before ++ (chunk row tag owner end end ++ []) =
+          grind (h.2, leaf_write before raw end, append-nil (chunk row tag owner end end)) in
+    rw (bytes, h.3)
+      (attach source (row ∷ rest) rest before _ stack state (cons row rest rest tag owner end end [] kind (stop rest)))
+
+pub encoded_layout : (source : Nodes) (wide : Bool) (rest : Nodes) (i : ℕ)
+  (bytes : List ℕ) (frames : Frames) (positions : List ℕ) (left : ℕ) →
+  Encoded source wide rest i bytes frames positions left → Built source rest bytes frames
+encoded_layout source _ _ _ _ _ _ _ empty_tape = base source [] (stop source)
+encoded_layout source wide _ _ _ _ _ _
+    (next_row row rest i before stack positions budget closed remaining owner tag after frames left
+      prev popped parent kind written) =
+  let prior = encoded_layout source wide (row ∷ rest) i before stack positions budget prev in
+  let state = closed_layout source (row ∷ rest) row.1 before stack closed remaining prior popped in
+  write_row source rest row closed remaining i tag owner budget after frames left state kind written
+
+finish : (source : Nodes) (bytes : List ℕ) (frames : Frames) →
+  Built source [] bytes frames → frames ≡ [] →
+  (body : List ℕ) × (bytes ≡ 0 ∷ body) × Segment source [] body
+finish source _ _ (base _ body seg) _ = (body, refl, seg)
+finish _ _ _ (frame row rows _ prior tail stack i owner child kind prefix seg) empty =
+  absurd (grind (length-append stack [ (i, length prior, child) ]))
+
+pub tape_layout : (source : Nodes) (wide : Bool) (bytes positions : List ℕ) →
+  Tape source wide bytes positions →
+  (body : List ℕ) × (bytes ≡ 0 ∷ body) × Segment source [] body
+tape_layout source wide _ _ (complete before stack positions left after written popped) =
+  let state = encoded_layout source wide [] (length source) before stack positions left written in
+  finish source after [] (closed_layout source [] None before stack after [] state popped) refl
