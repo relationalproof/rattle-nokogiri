@@ -1,0 +1,76 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Agreement ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ℕ, List, Bool, [], ◌∷◌, ◌++◌, length, drop,
+  Option, Some, None, ◌≡◌, ◌≢◌, ◌-◌, ◌+◌, refl
+from native.List use get_elem?, length-append
+from std.List use append_assoc, append-nil
+from Rattle.xml.types use AttrOp
+from Rattle.xml.specs use Nodes, Fields
+from Rattle.records.specs use Field, width, Exact
+from Rattle.qualified.specs use Tape
+from Rattle.qualified.crate.proofs.Decisions use View, Read, named, attr, Decoded, ignored, element,
+  Stream, sentinel, advance, scan_agrees, code, query, selected
+from Rattle.qualified.crate.proofs.Layout use Segment, stop, cons, CleanRows, clean_row, clean_end,
+  chunk, view_of, source_views, views, tape_layout, read_chunk
+
+-- Compare two reads at their first field, even though the scanner
+-- records its consumed pairs by appending at the other end.
+field_unique : (input a b xs ys : List ℕ) → Field input a xs → Field input b ys →
+  (a ≡ b) × (xs ≡ ys)
+field_unique input a b xs ys x y =
+  (grind (x.0, x.1, y.0, y.1), grind (x.0, x.2, y.0, y.2))
+
+data Suffix : List ℕ → Fields → List ℕ → Type 0 where
+  done : (input k tail : List ℕ) → Field input k tail → length k ≡ 0 → Suffix input [] tail
+  pair : (input k more v next : List ℕ) (xs : Fields) (tail : List ℕ) →
+    Field input k more → length k ≢ 0 → Field more v next → Suffix next xs tail →
+    Suffix input ((k, v) ∷ xs) tail
+
+unique : (input : List ℕ) (a b : Fields) (xs ys : List ℕ) →
+  Suffix input a xs → Suffix input b ys → (a ≡ b) × (xs ≡ ys)
+unique input _ _ xs ys (done _ k _ f _) (done _ l _ g _) =
+  (refl, (field_unique input k l xs ys f g).1)
+unique input _ _ xs _ (done _ k _ f z) (pair _ l more _ _ _ _ g n _ _) =
+  absurd (grind ((field_unique input k l xs more f g).0))
+unique input _ _ _ ys (pair _ k more _ _ _ _ f n _ _) (done _ l _ g z) =
+  absurd (grind ((field_unique input k l more ys f g).0))
+unique input _ _ xs ys (pair _ k more v next rest _ f _ p left)
+    (pair _ l other w later remaining _ g _ q right) =
+  let key = field_unique input k l more other f g in
+  let value = field_unique more v w next later p (rw key.1 q) in
+  let ih = unique next rest remaining xs ys left (rw value.1 right) in
+  (grind (key.0, value.0, ih.0), ih.1)
+
+rewind : (input tag : List ℕ) (prior : Fields) (rest : List ℕ) (after : Fields) (tail : List ℕ) →
+  Read input tag prior rest → Suffix rest after tail →
+  (get_elem? input 0 ≡ Some 1) × (start : List ℕ) × Field (drop (width 1) input) tag start ×
+    Suffix start (prior ++ after) tail
+rewind _ _ _ rest _ _ (named _ _ kind f) suffix = (kind, rest, f, suffix)
+rewind input tag _ _ after tail (attr _ prior rest k more v next prev f n g) suffix =
+  rw (append_assoc prior [ (k, v) ] after)
+    (rewind input tag prior rest ((k, v) ∷ after) tail prev (pair rest k more v next after tail f n g suffix))
+
+complete_read : (input tag : List ℕ) (attrs : Fields) (rest k tail : List ℕ) →
+  Read input tag attrs rest → Field rest k tail → length k ≡ 0 →
+  (get_elem? input 0 ≡ Some 1) × (start : List ℕ) × Field (drop (width 1) input) tag start ×
+    Suffix start attrs tail
+complete_read input tag attrs rest k tail prev f z =
+  rw (← append-nil attrs) (rewind input tag attrs rest [] tail prev (done rest k tail f z))
+
+pub decoded_unique : (input : List ℕ) (m n : ℕ) (x y : View) →
+  Decoded input m x → Decoded input n y → (m ≡ n) × (x ≡ y)
+decoded_unique input _ _ _ _ (ignored k a xs t _ f) (ignored l b ys u _ g) =
+  let same : k ≡ l = grind in
+  let h = field_unique (drop (width k) input) a b xs ys f (rw same g) in
+  (grind (h.1), refl)
+decoded_unique input _ _ _ _ (ignored _ _ _ k n _) (element tag attrs rest key tail prev f z) =
+  absurd (grind ((complete_read input tag attrs rest key tail prev f z).0))
+decoded_unique input _ _ _ _ (element tag attrs rest key tail prev f z) (ignored _ _ _ k n _) =
+  absurd (grind ((complete_read input tag attrs rest key tail prev f z).0))
+decoded_unique input _ _ _ _ (element a left r k xs p f z) (element b right s l ys q g w) =
+  let x = complete_read input a left r k xs p f z in
+  let y = complete_read input b right s l ys q g w in
+  let tag = field_unique (drop (width 1) input) a b x.1 y.1 x.2 y.2 in
+  let fields = unique x.1 left right xs ys x.3 (rw tag.1 y.3) in
+  (grind (fields.1), grind (tag.0, fields.0))

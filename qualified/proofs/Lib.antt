@@ -10,6 +10,7 @@ from Rattle.qualified.specs use assembled, document_bytes, has_table, empty_tape
 use Rattle.qualified.crate.needs as needs
 pub mod Decisions
 pub mod Layout
+pub mod Agreement
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
 -- The index uses '*' for the empty-name wildcard of the XML core.
