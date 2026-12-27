@@ -701,3 +701,14 @@ frag = Nokogiri::HTML4::DocumentFragment.new(html_doc, "<div><p>a<b>b</b>c</p><i
 raise unless frag.children.map(&:text) == %w[abcd e]
 raise unless frag.children.first.element_children.map(&:name) == %w[p i]
 puts "HTML close events honor input nesting without decorator navigation"
+
+doc = Nokogiri.XML("<r><a>A</a><b>B</b><c/></r>")
+a, b, c = doc.root.element_children.to_a
+source, tail = a.children.first, b.children.first
+b.add_child(source)
+source.add_previous_sibling(tail)
+raise unless b.children.length == 1 && b.text == "BA"
+c.add_child(source)
+source.add_next_sibling(Nokogiri::XML::Node.new("end", doc))
+raise unless c.children.map(&:name) == %w[text end]
+puts "self insertion by merged identity is inert and detached handles remain usable pivots"

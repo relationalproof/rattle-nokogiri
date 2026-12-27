@@ -320,25 +320,87 @@ module Nokogiri
       def insert_relative(node, pivot, offset)
         raise ArgumentError, "cross-document move" unless node.document.equal?(@document)
         return node if node.equal?(pivot)
+        return node if pivot && (MergedText === pivot || MergedText === node) && node == pivot
         ancestor = self
         while ancestor
           raise ArgumentError, "cyclic tree" if node.equal?(ancestor)
           break if ancestor.equal?(@document)
           ancestor = ancestor.parent
         end
-        @document.send(:moving_text, node) if Text === node && node.node_type == TEXT_NODE
+        text = Text === node && node.node_type == TEXT_NODE
+        if text
+          node.send(:separate_merge) if MergedText === node
+          @document.send(:moving_text, node)
+        end
         node.unlink
         @document.send(:invalidate_queries)
         if pivot
           list = writable_children
+          pivot = pivot.send(:merged_target) if MergedText === pivot
           index = list.index { |child| child.equal?(pivot) }
           list.insert(index + offset, node)
         else
-          writable_children << node
+          list = writable_children
+          if text && Text === list.last && list.last.node_type == TEXT_NODE
+            node.extend(MergedText) unless MergedText === node
+            node.send(:merge_into, list.last)
+            return node
+          end
+          list << node
         end
         node.send(:attach_to, self)
         node
       end
+    end
+
+    # Appending to a text tail keeps the existing tree wrapper. The
+    # caller's moved wrapper refers to that record until either moves
+    # again. Sibling insertion and CDATA do not use this rule.
+    module MergedText
+      private def merge_into(target)
+        target.content = target.content + @value
+        @merged = target
+        @merge_view = @document.send(:capture_text)
+      end
+
+      private def merged_target
+        @merged ? @merged.send(:at_snapshot, @merge_view) : self
+      end
+
+      private def separate_merge
+        return unless @merged
+        target = merged_target
+        @value = target.content
+        target.unlink
+        @merged = @merge_view = nil
+      end
+
+      def parent
+        @merged ? merged_target.parent : super
+      end
+
+      def pointer_id
+        @merged ? merged_target.pointer_id : super
+      end
+
+      def content
+        @merged ? merged_target.content : super
+      end
+      alias_method :text, :content
+      alias_method :inner_text, :content
+      alias_method :to_str, :content
+
+      private def native_content=(value)
+        return super unless @merged
+        merged_target.content = value
+      end
+
+      def unlink
+        return super unless @merged
+        merged_target.unlink
+        self
+      end
+      alias_method :remove, :unlink
     end
 
     class Element < Node

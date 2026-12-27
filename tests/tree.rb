@@ -200,3 +200,37 @@ end
 puts [old.first.equal?(text), old.first.equal?(copy.first), text.parent.name].inspect
 copy << text
 puts copy.map(&:text).inspect
+
+# Appending adjacent ordinary text coalesces the destination. Existing
+# references, prior snapshots and later moves have different lifetimes.
+[:source, :destination].each do |which|
+  doc = Nokogiri.XML("<r><a>茶</a><b><i/>B</b><c/><d/><e>!</e></r>")
+  a, b, c, d, e = doc.root.element_children.to_a
+  before = a.children
+  incoming = before.first
+  tail = b.children.last
+  result = b.add_child(incoming)
+  puts [result.equal?(incoming), tail == incoming, incoming.parent.name,
+        b.children.length, incoming.previous_sibling.name, tail.text, before.text].inspect
+  incoming.content = "x&字"
+  puts [incoming.to_str, incoming.inner_text, tail.text, b.text, before.first.parent].inspect
+  c.add_child(which == :source ? incoming : tail)
+  puts [b.text, c.text, tail.parent&.name, incoming.parent&.name, tail == incoming].inspect
+  incoming.content = "next"
+  puts [tail.text, c.text, incoming.content].inspect
+  d.add_child(incoming)
+  puts [d.text, incoming.parent.name, incoming.text, incoming == d.children.first].inspect
+  e.add_child(incoming)
+  incoming.remove
+  puts [incoming.parent, e.text, incoming.text].inspect
+end
+
+doc = Nokogiri.XML("<r><a>A</a><b>B</b></r>")
+a, b = doc.root.element_children.to_a
+source = a.children.first
+b.add_child(source)
+source.add_previous_sibling(Nokogiri::XML::Node.new("first", doc))
+source.add_next_sibling(Nokogiri::XML::Text.new("C", doc))
+b.add_child(Nokogiri::XML::CDATA.new(doc, "D"))
+b.add_child(Nokogiri::XML::Text.new("E", doc))
+puts b.children.map { |n| [n.type, n.text] }.inspect
