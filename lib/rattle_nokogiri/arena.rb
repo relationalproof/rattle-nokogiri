@@ -21,27 +21,29 @@ module RattleNokogiri
 
     attr_reader :shared_scope, :shared_namespace
 
-    # Query cache entries hold the original packed (parent, element)
+    # Query cache entries hold the original packed namespace or path
     # offsets. Independent NodeSets can index them or detach on mutation.
-    class Locations
-      attr_reader :pairs
+    class PackedResults
+      attr_reader :rows
 
-      def initialize(arena, pairs)
+      def initialize(arena, rows)
         @arena = arena
-        @pairs = pairs.freeze
+        @rows = rows.freeze
       end
 
       def original_count
-        @pairs.length
+        @rows.length
       end
+    end
 
+    class Locations < PackedResults
       def indexed_child(index)
-        pair = @pairs[index]
+        pair = @rows[index]
         @arena.located_element(pair, true) if pair
       end
 
       def original_elements
-        @expanded ||= @arena.expand_locations(@pairs.dup).freeze
+        @expanded ||= @arena.expand_locations(@rows.dup).freeze
       end
     end
 
@@ -122,6 +124,19 @@ module RattleNokogiri
       offsets.map! { |offset| node(offset) }
     end
 
+    # Child-only paths select disjoint subtrees at the same depth. A hit
+    # packs its record, first child and end in three 20-bit fields.
+    class PathRows < PackedResults
+      def indexed_child(index)
+        word = @rows[index]
+        @arena.send(:node, word & 0xfffff) if word
+      end
+
+      def original_elements
+        @expanded ||= @arena.expand_path(@rows.dup).freeze
+      end
+    end
+
     def path(steps)
       names = steps.map { |_, name, _| name }
       return [] unless names.all? { |name| name.is_a?(String) }
@@ -129,10 +144,16 @@ module RattleNokogiri
       unless @bytes.bytesize.between?(16_384, (1 << 20) - 1)
         return Native.path_find(@bytes, path).map! { |offset| node(offset) }
       end
+      rows = Native.path_rows(@bytes, path)
+      return PathRows.new(self, rows) if rows.length >= 16 && !@document.instance_variable_get(:@decorators)
+      expand_path(rows)
+    end
+
+    def expand_path(rows)
       # Equal-depth hits with no intervening record share a parent. A gap
       # can contain an unmatched sibling or the header of another parent.
       previous = owner = nil
-      Native.path_rows(@bytes, path).map! do |packed|
+      rows.map! do |packed|
         offset = packed & 0xfffff
         owner = node(word(offset + 1)) unless previous == offset
         previous = packed >> 40
@@ -242,15 +263,21 @@ module RattleNokogiri
       buffer.force_encoding(Encoding::UTF_8)
     end
 
-    # A pending element_children snapshot already describes an ordered
+    # A pending child or path snapshot already describes an ordered
     # sequence of disjoint subtrees. Reuse the checked sibling walker
     # until an edit or a full-width offset requires the wrapper path.
     def child_rows(owner, key = nil, join: false)
-      start = owner.instance_variable_get(:@start)
-      limit = owner.instance_variable_get(:@limit)
-      return if limit >= (1 << 20)
+      if PathRows === owner
+        rows = owner.rows
+        capacity = (rows.last >> 40) - (rows.first & 0xfffff)
+      else
+        start = owner.instance_variable_get(:@start)
+        limit = owner.instance_variable_get(:@limit)
+        return if limit >= (1 << 20)
+        rows = owner.instance_variable_get(:@sibling_rows) || Native.siblings(@bytes, start, limit)
+        capacity = limit - start
+      end
       ranges = []
-      rows = owner.instance_variable_get(:@sibling_rows) || Native.siblings(@bytes, start, limit)
       rows.each do |word|
         ranges << ((word & 0xfffff) + 13) if key
         ranges << ((word >> 20) & 0xfffff) << (word >> 40)
@@ -259,9 +286,9 @@ module RattleNokogiri
       # even when the wrapper already has a singleton method.
       return if join && ranges.length <= 2
       packed = ranges.pack("V*")
-      return Native.texts(@bytes, packed, limit - start) if join
-      return Native.attribute_text(@bytes, packed, key, limit - start) if key
-      Native.text_rows(@bytes, packed, limit - start)
+      return Native.texts(@bytes, packed, capacity) if join
+      return Native.attribute_text(@bytes, packed, key, capacity) if key
+      Native.text_rows(@bytes, packed, capacity)
     end
 
     def joined_text(nodes, rows: false)
@@ -316,7 +343,7 @@ module RattleNokogiri
       return unless prefix
       qualified = "#{prefix}:#{local}"
       if Locations === nodes
-        return nodes.pairs.map do |pair|
+        return nodes.rows.map do |pair|
           owner = pair >> 32
           return if @nodes[owner]
           [get(owner + 13, key), get((pair & 0xffff_ffff) + 13, qualified)]

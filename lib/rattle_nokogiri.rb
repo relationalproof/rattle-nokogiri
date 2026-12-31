@@ -58,7 +58,7 @@ module RattleNokogiri
         elsif block.equal?(:inner_text.to_proc)
           :inner_text
         end
-        if reader && @document.send(:arena) && !@document.instance_variable_get(:@decorators) &&
+        if reader && Nokogiri::XML::Node === @pending && @document.send(:arena) && !@document.instance_variable_get(:@decorators) &&
             Nokogiri::XML::Element.instance_method(reader) == ORIGINAL_TEXT
           values = @pending.send(:original_texts)
           return values if values

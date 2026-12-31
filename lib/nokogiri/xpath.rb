@@ -69,7 +69,7 @@ module Nokogiri
             cache[key] = result
           end
         end
-        return NodeSet.from_range(doc, result) if RattleNokogiri::Arena::Locations === result
+        return NodeSet.from_range(doc, result) if RattleNokogiri::Arena::PackedResults === result
         NodeSet.from_snapshot(doc, result.freeze)
       end
 

@@ -477,7 +477,7 @@ source = "<rss><channel>" + ("<item><title>字</title><id>1</id></item>" * 500) 
 doc = Nokogiri.XML(source)
 items = doc.xpath("/rss/channel/item")
 last_title = items.last.element_children.first
-raise unless items.length == 500 && wrappers(doc) == 504
+raise unless items.length == 500 && wrappers(doc) == 5
 raise unless doc.xpath("//title").last.equal?(last_title)
 raise unless items.last.children.first.equal?(last_title)
 last_title.content = "edited"
@@ -749,3 +749,29 @@ last["id"] = "updated"
 raise unless items.attribute_text_rows("id").last == ["updated", "B"]
 raise unless items.to_a.last.equal?(last)
 puts "indexed mixed siblings share one traversal with joined text and attribute batches"
+
+source = "<r>" + Array.new(300) { |i| "<g><i k='#{i}'><a>字</a>!<b>#{i}</b></i><gap/></g>" }.join + "</r>"
+doc = Nokogiri.XML(source)
+hits = doc.xpath("/r/g/i")
+other = doc.xpath("/r/g/i")
+raise unless hits.length == 300 && hits[300].nil? && wrappers(doc) == 1
+raise unless hits.element_text_rows == Array.new(300) { |i| ["字", i.to_s] }
+raise unless hits.attribute_text_rows("k") == Array.new(300) { |i| [i.to_s, "字!#{i}"] }
+raise unless hits.inner_text == (0...300).map { |i| "字!#{i}" }.join && wrappers(doc) == 1
+last = hits.last
+raise unless last.equal?(other[-1]) && wrappers(doc) == 3
+last.define_singleton_method(:text) { "last" }
+raise unless hits.map(&:text).last == "last"
+hits << doc.root
+raise unless other.length == 300 && hits.length == 301
+doc = Nokogiri.XML(source)
+hits = doc.xpath("/r/g/i")
+last = hits.last
+last.unlink
+raise unless hits.last.equal?(last) && hits.last.parent.nil? && doc.xpath("/r/g/i").size == 299
+doc = Nokogiri.XML(source)
+hits = doc.xpath("/r/g/i")
+doc.decorators(Nokogiri::XML::Element) << Module.new { def marker = :decorated }
+raise unless hits.first.marker == :decorated && hits.last.parent.marker == :decorated
+raise unless Nokogiri.XML(source).xpath("/r/g/i").first.parent.name == "g"
+puts "packed absolute paths span parents without eager wrappers and retain snapshots after edits"
