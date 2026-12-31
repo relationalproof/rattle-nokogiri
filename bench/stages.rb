@@ -20,6 +20,12 @@ ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"
 measure("SVG native tape") { RattleNokogiri::Native.tape(svg, document: true) }
 measure("SVG parse") { Nokogiri.XML(svg) }
 measure("SVG parse and select") { Nokogiri.XML(svg).xpath("//s:use[@x:href]", ns) }
+measure("SVG wrap hits") { Nokogiri.XML(svg).xpath("//s:use[@x:href]", ns).to_a }
+measure("SVG with parents") { Nokogiri.XML(svg).xpath("//s:use[@x:href]", ns).map(&:parent) }
+measure("SVG parent IDs") { Nokogiri.XML(svg).xpath("//s:use[@x:href]", ns).map { |n| n.parent["id"] } }
+measure("SVG XLink values") do
+  Nokogiri.XML(svg).xpath("//s:use[@x:href]", ns).map { |n| n.attribute_with_ns("href", ns["x"]).value }
+end
 measure("SVG full") { Workloads.process(:drawing, svg) }
 
 feed = Workloads.feed.freeze
