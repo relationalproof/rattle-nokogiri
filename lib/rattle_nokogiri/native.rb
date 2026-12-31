@@ -144,6 +144,19 @@ module RattleNokogiri
       output.unpack("Q<#{size - 1}")
     end
 
+    PARENT_FIELDS = extern("size_t rn_parent_fields(void*, size_t, void*, size_t, void*, size_t, void*, size_t, void*, size_t)")
+    private_constant :PARENT_FIELDS
+    private_class_method :rn_parent_fields
+
+    def self.parent_fields(bytes, rows, key, link)
+      hits = rows.pack("Q<*")
+      out = NUL * hits.bytesize
+      count = PARENT_FIELDS.call(bytes, bytes.bytesize, hits, hits.bytesize, key, key.bytesize,
+                                 link, link.bytesize, out, out.bytesize)
+      raise ArgumentError, "invalid parent field locations" unless count == rows.length + 1
+      out.unpack("Q<*")
+    end
+
     LOCATED_NS = extern("size_t rn_location_spans(void*, size_t, void*, size_t, void*, size_t, void*, size_t, void*, size_t)")
     private_constant :LOCATED_NS
     private_class_method :rn_location_spans

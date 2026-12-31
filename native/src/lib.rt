@@ -178,3 +178,11 @@ pub extern "C" fn rn_location_spans(data: &[u8], query: &[u8], positions: &[u8],
         None => 0,
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_parent_fields(tape: &[u8], hits: &[u8], key: &[u8], link: &[u8], out: &mut [u8]) -> usize {
+    match query::parent_fields(tape, hits, key, link, out) {
+        Some(count) => count + 1,
+        None => 0,
+    }
+}

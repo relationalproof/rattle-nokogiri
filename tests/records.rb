@@ -163,6 +163,21 @@ query = ["urn:a", "*", "", "", "", ""].join("\0")
 end
 puts "#{cases.size} indexed queries agree with namespace resolution"
 
+# An indexed location must agree with the owner in the selected header.
+query = ["urn:a", "i", "", "", "", ""].join("\0")
+hits = Native.located_ns(index, query, positions, body)
+raise unless hits.size == 2
+result = Native.parent_fields(body, hits, "id", "id")
+raise unless result.first & 0xffff_ffff == 0 && body.unpack1("Z*", offset: result.first >> 32).b == "文".b
+[ [body, [0]], [body, [hits.first ^ (1 << 32)]], [body.byteslice(0, 10), hits] ].each do |bytes, invalid|
+  begin
+    Native.parent_fields(bytes, invalid, "id", "id")
+    raise "accepted inconsistent parent locations"
+  rescue ArgumentError
+  end
+end
+puts "native parent field offsets agree with XML locations and reject inconsistent owners"
+
 [[1, one.bytesize], [1, one.bytesize + 1], [2, 1]].each do |pair|
   begin
     Native.text_rows(one, pair.pack("V*"), 1)

@@ -828,3 +828,17 @@ raise unless hit.parent.equal?(group) && group.parent.nil? && outer.children.emp
 doc.root.add_child(group)
 raise unless group.parent.equal?(doc.root) && hit.parent.parent.equal?(doc.root)
 puts "deferred ancestor words survive indexed reuse, batch reads, unlink and reparenting"
+
+body = "<g extra='t' id='茶'><i/><i x:k=''/><i k='other' x:k='字'/></g>" \
+       "<g><i x:k='&amp;'/></g><g id=''><i/></g>"
+doc = Nokogiri.XML("<r xmlns='urn:s' xmlns:x='urn:x'>#{body * 20}</r>")
+hits = doc.xpath("//s:i", "s" => "urn:s")
+expected = [["茶", nil], ["茶", ""], ["茶", "字"], [nil, "&"], ["", nil]] * 20
+rows = hits.parent_attribute_rows("id", "k", "urn:x")
+raise unless rows == expected
+rows.first.first.replace("local")
+raise unless rows[1].first == "茶" && hits.parent_attribute_rows("id", "k", "urn:x") == expected
+raise unless doc.instance_variable_get(:@namespace_arena).instance_variable_get(:@nodes).size == 2
+hits.first.parent["id"] = "edited"
+raise unless hits.parent_attribute_rows("id", "k", "urn:x").take(3) == [["edited", nil], ["edited", ""], ["edited", "字"]]
+puts "native parent fields preserve order, repeated values, missing keys, empty UTF-8 strings and edits"

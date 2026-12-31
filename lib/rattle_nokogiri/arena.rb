@@ -373,10 +373,11 @@ module RattleNokogiri
       return unless prefix
       qualified = "#{prefix}:#{local}"
       if Locations === nodes
-        return nodes.rows.map do |pair|
-          owner = pair >> 32
-          return if @nodes[owner]
-          [get(owner + 13, key), get((pair & 0xff_ffff) + 13, qualified)]
+        return if nodes.rows.any? { |pair| @nodes[pair >> 32] }
+        return Native.parent_fields(@bytes, nodes.rows, key, qualified).map! do |pair|
+          parent = pair & 0xffff_ffff
+          child = pair >> 32
+          [parent.zero? ? nil : field(parent), child.zero? ? nil : field(child)]
         end
       end
       nodes.map do |node|
