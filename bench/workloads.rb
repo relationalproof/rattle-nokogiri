@@ -26,7 +26,7 @@ if ARGV.first == "worker"
   exit
 end
 
-budgets = {"catalog" => 30_000, "catalog_batch" => 18_000, "feed" => 3_800, "feed_batch" => 2_800, "headlines" => 700,
+budgets = {"catalog" => 30_000, "catalog_batch" => 18_000, "feed" => 3_800, "feed_batch" => 2_200, "feed_edges" => 120, "headlines" => 700,
            "joined_headlines" => 60, "headline_count" => 40, "headline_edges" => 60, "item_rows" => 1_600, "drawing_links" => 440, "drawing_probe" => 1_100, "drawing" => 1_250, "drawing_batch" => 560, "drawing_edges" => 165, "article" => 37_000}
 runs = %w[original rattle].map do |backend|
   out, err, status = Open3.capture3(RbConfig.ruby, __FILE__, "worker", backend)

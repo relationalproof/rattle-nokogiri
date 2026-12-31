@@ -4,7 +4,7 @@ require "nokogiri"
 require "rails-html-sanitizer"
 
 module Workloads
-  CASES = %i[catalog catalog_batch feed feed_batch headlines joined_headlines headline_count headline_edges item_rows drawing_links drawing_probe drawing drawing_batch drawing_edges article].freeze
+  CASES = %i[catalog catalog_batch feed feed_batch feed_edges headlines joined_headlines headline_count headline_edges item_rows drawing_links drawing_probe drawing drawing_batch drawing_edges article].freeze
 
   module_function
 
@@ -26,6 +26,10 @@ module Workloads
     end
     "<rss version='2.0'><channel><title>News</title><link>https://example.org/</link>" \
       "<description>Updates</description>#{items.join}</channel></rss>"
+  end
+
+  def feed_edges
+    feed
   end
 
   def feed_batch
@@ -94,9 +98,10 @@ module Workloads
       raise unless doc.css("product.local").size == 2999
       return local.attribute_text_rows("sku") if kind == :catalog_batch && local.respond_to?(:attribute_text_rows)
       local.map { |node| [node["sku"], node.text] }
-    when :feed, :feed_batch
+    when :feed, :feed_batch, :feed_edges
       items = Nokogiri.XML(input).xpath("/rss/channel/item")
       raise unless items.size == 500
+      return [items.first.text, items.last.text] if kind == :feed_edges
       return items.element_text_rows if kind == :feed_batch && items.respond_to?(:element_text_rows)
       items.map { |item| item.element_children.map(&:text) }
     when :headlines

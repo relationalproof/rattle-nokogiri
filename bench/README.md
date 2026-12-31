@@ -58,7 +58,7 @@ went from 20,380 to 20,580 KiB, peak RSS was 20,580 KiB, and live slots went
 from 34,198 to 34,064. This short run does not establish long-term leak freedom
 or predict memory use on larger workloads.
 
-Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all fifteen application
+Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all sixteen application
 cases below. Each cycle reparses each input and compares all outputs with
 the warmup results. Three warmup cycles precede the first memory reading.
 The same memory ceilings apply. CI runs each mode in a fresh process for
@@ -66,7 +66,7 @@ at least 60 seconds and the large mode completes at least ten cycles.
 
 ## Application workloads
 
-Run `ruby bench/workloads.rb` for fifteen cases on six generated documents. The runner
+Run `ruby bench/workloads.rb` for sixteen cases on six generated documents. The runner
 compares complete results from separate processes and reports the median
 of five runs per backend after warmup. GC runs before each sample. Input
 generation is excluded. CI requires matching output and checks Ruby allocation budgets. It reports
@@ -78,6 +78,7 @@ times without a speed threshold for these larger workloads.
 | Same catalog, batched | Use `attribute_text_rows("sku")` on the original selection after the unlink |
 | 500-item RSS feed | Follow a child path and read titles, GUIDs and CDATA descriptions |
 | Same feed, batched | Read the same fields with the adapter extension and compare to ordinary Nokogiri iteration |
+| Same feed, indexed | Count items and read the first and last item text |
 | 600 XML headlines | Map text over root elements with nested tags, empty fields, comments and interleaved text |
 | Same headlines, joined | Concatenate element text while excluding interleaved text and comments |
 | Same headlines, count | Count direct elements without materializing all wrappers |
@@ -104,8 +105,9 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | --- | ---: | ---: | ---: |
 | Catalog | 24,154 | 24,154 | 30,000 |
 | Batched catalog | 15,166 | 15,166 | 18,000 |
-| Feed | 5,079 | 3,580 | 3,800 |
-| Batched feed | 3,589 | 2,586 | 2,800 |
+| Feed | 5,079 | 3,584 | 3,800 |
+| Batched feed | 3,589 | 2,086 | 2,200 |
+| Indexed feed | — | 88 | 120 |
 | Headlines | — | 629 | 700 |
 | Joined headlines | — | 35 | 60 |
 | Headline count | — | 24 | 40 |
