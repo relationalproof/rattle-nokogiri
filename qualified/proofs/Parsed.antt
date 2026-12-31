@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Parsed ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, ◌++◌, length, cond, eqb,
+  Option, Some, None, ◌≡◌, ◌≢◌, refl, inl, inr, drop
+from Rattle.qualified.crate.proofs.Decisions use Clean, CleanFields, no_fields, more_fields
+from Rattle.qualified.crate.proofs.Layout use CleanRows, clean_end, clean_row
+from Rattle.qualified.crate.proofs.Lexical use scanned_name, normalized
+from Rattle.xml.types use TagKind, Start, End, Empty, ContentKind, Element, ProcessingInstruction
+from Rattle.xml.specs use Row, Nodes, Fields, Stack, RawValue, Value, Attribute, ReadFields, done, more,
+  assignment, skip_space, normalize, DetailedScan, OpenBody, OpenFinish, TagBody, tag_end, finish_start,
+  with_fields, ContentValue, content_parts, expand_refs, InstructionValue, instruction_data, pi_prefix,
+  parent, content_kind, tag_nodes, emit, Built, initial, emitted, outside_space, tag_prefix, document_body
+use Rattle.xml.specs as xml
+
+value : (name k v rest : List ℕ) (raw : RawValue) → Value name raw (Some (k, v, rest)) →
+  (name ≡ k) × Clean v
+value name k v rest None h = grind
+value name k v rest (Some t) (inr bad) = grind (bad.1)
+value name k v rest (Some t) (inl ok) =
+  (grind (ok.1), normalized t.0 v true true ok.0 (grind (ok.1)))
+
+attr : (input k v rest : List ℕ) → Attribute input (Some (k, v, rest)) →
+  Clean k × (length k ≢ 0) × Clean v
+attr input k v rest h =
+  let raw = cond (eqb (length h.0) 0) None (assignment (skip_space h.1)) in
+  let pair = value h.0 k v rest raw h.3 in
+  let valid : raw ≢ None = present raw h.3 in
+  (grind (pair.0, scanned_name input h.0 h.1 h.2), grind (pair.0), pair.1)
+  where
+  present : (r : RawValue) → Value h.0 r (Some (k, v, rest)) → r ≢ None
+  present None bad = grind
+  present (Some _) _ = grind
+
+snoc : (xs : Fields) (k v : List ℕ) → CleanFields xs → Clean k → length k ≢ 0 → Clean v →
+  CleanFields (xs ++ [ (k, v) ])
+snoc _ k v no_fields a b c = more_fields k v [] a b c no_fields
+snoc _ k v (more_fields x y xs i j l tail) a b c =
+  more_fields x y (xs ++ [ (k, v) ]) i j l (snoc xs k v tail a b c)
+
+fields : (input : List ℕ) (seen out : Fields) (rest : List ℕ) →
+  ReadFields input seen (Some (out, rest)) → CleanFields seen → CleanFields out
+fields _ _ _ _ (done xs seen _) h = h
+fields _ _ out rest (more xs seen k v left _ _ found _ next) h =
+  let ok = attr (skip_space xs) k v left found in
+  fields left (seen ++ [ (k, v) ]) out rest next (snoc seen k v h ok.0 ok.1 ok.2)

@@ -12,6 +12,7 @@ pub mod Decisions
 pub mod Layout
 pub mod Agreement
 pub mod Lexical
+pub mod Parsed
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
 -- The index uses '*' for the empty-name wildcard of the XML core.
