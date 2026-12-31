@@ -6,7 +6,8 @@ from RattleGenerated.Prelude use ℕ, List, Bool, [], ◌∷◌, ◌++◌, lengt
 from native.List use get_elem?, length-append
 from std.List use append_assoc, append-nil
 from Rattle.xml.types use AttrOp
-from Rattle.xml.specs use Nodes, Fields
+from Rattle.xml.specs use Nodes, Fields, Parsed
+from Rattle.qualified.crate.proofs.Parsed use parsed_rows
 from Rattle.records.specs use Field, width, Exact
 from Rattle.qualified.specs use Tape
 from Rattle.qualified.crate.proofs.Decisions use View, Read, named, attr, Decoded, ignored, element,
@@ -137,3 +138,13 @@ scan_source source wide bytes positions name key expected op hits tape clean val
   let ih = remaining source bytes (length bytes) found.0 clean (rw suffix layout.2) found.1 in
   let done_rows = exhausted ih.0 (drop (length bytes) bytes) ih.1 ih.2 (at_end bytes) in
   (found.0, found.1, grind (done_rows, ih.3, append-nil (views found.0)), found.2)
+
+-- Parsing supplies both delimiter exclusion and nonempty attribute names.
+pub scan_parsed : (input : List ℕ) (source : Nodes) (wide : Bool) (bytes positions name key expected : List ℕ)
+  (op : Option AttrOp) (hits : List ℕ) →
+  Parsed input (Some source) → Tape source wide bytes positions → length name ≢ 0 →
+  Exact bytes name key expected (code op) hits (length bytes) →
+  (rows : List (ℕ × View)) × Stream bytes (length bytes) rows ×
+    (views rows ≡ source_views source) × (hits ≡ selected (query name op key expected) rows)
+scan_parsed input source wide bytes positions name key expected op hits parsed tape valid exact =
+  scan_source source wide bytes positions name key expected op hits tape (parsed_rows input source parsed) valid exact

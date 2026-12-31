@@ -81,3 +81,56 @@ tag : (xs : List ℕ) (t : Tag) → DetailedScan xs (Some t) → Clean t.1 × Cl
 tag [] _ h = grind
 tag (_ ∷ []) _ h = grind
 tag (a ∷ b ∷ rest) t h = branch (eqb a 60) (eqb b 47) b rest t h
+
+content : (kind result : ContentKind) (v rest : List ℕ) (raw : RawValue) →
+  ContentValue kind raw (Some (result, v, rest)) → Clean v
+content kind result v rest None bad = grind
+content kind result v rest (Some t) (inr bad) = grind (bad.1)
+content kind result v rest (Some t) (inl ok) =
+  normalized t.0 v false (expand_refs kind) ok.0 (grind (ok.1))
+
+instruction : (name k v rest : List ℕ) (raw : RawValue) →
+  InstructionValue name raw (Some (k, v, rest)) → Clean v
+instruction name k v rest None bad = grind
+instruction name k v rest (Some t) (inr bad) = grind (bad.1)
+instruction name k v rest (Some t) (inl ok) = normalized t.0 v false false ok.0 (grind (ok.1))
+
+append : (nodes : Nodes) (row : Row) → CleanRows nodes → Clean row.2 → CleanFields row.3 →
+  CleanRows (nodes ++ [ row ])
+append _ row clean_end a b = clean_row row [] a b clean_end
+append _ row (clean_row x xs i j tail) a b =
+  clean_row x (xs ++ [ row ]) i j (append xs row tail a b)
+
+push : (kind : TagKind) (name path : List ℕ) (attrs : Fields) (nodes : Nodes) →
+  CleanRows nodes → Clean name → CleanFields attrs → CleanRows (tag_nodes kind name attrs path nodes).1
+push End _ _ _ _ clean _ _ = clean
+push Start name path attrs nodes clean a b = append nodes (Element, parent path, name, attrs) clean a b
+push Empty name path attrs nodes clean a b = append nodes (Element, parent path, name, attrs) clean a b
+
+step : (spaces pi markup : Bool) (xs path : List ℕ) (nodes : Nodes) (after : List ℕ) (out : Nodes) →
+  emit spaces pi markup xs path nodes after out → CleanRows nodes → CleanRows out
+step true _ _ xs path nodes after out h clean = grind
+step false true _ xs path nodes after out h clean =
+  let i = h.0 in
+  let body : xml.InstructionBody (drop 2 xs) (Some i) = grind (h.1) in
+  let ok = instruction body.0 i.0 i.1 i.2 (instruction_data body.0 body.1) body.3 in
+  grind (h.2, append nodes (ProcessingInstruction i.0, parent path, i.1, []) clean ok no_fields)
+step false false true xs path nodes after out h clean =
+  let t = h.0 in
+  let ok = tag xs t h.1 in
+  grind (h.2, push t.0 t.1 path t.2 nodes clean ok.0 ok.1)
+step false false false xs path nodes after out h clean =
+  let c = h.0 in
+  let parts = content_parts xs in
+  let ok = content parts.0 c.0 c.1 c.2 parts.1 h.1 in
+  grind (h.2, append nodes (content_kind c.0, parent path, c.1, []) clean ok no_fields)
+
+built : (input xs : List ℕ) (stack : Stack) (seen : Bool) (path : List ℕ) (nodes : Nodes) →
+  Built input xs stack seen path nodes → CleanRows nodes
+built _ _ _ _ _ _ (initial _) = clean_end
+built _ _ _ _ _ _ (emitted input xs stack seen path nodes rest next started after out prev _ _ h) =
+  step (outside_space xs stack) (pi_prefix xs) (tag_prefix xs) xs path nodes after out h
+    (built input xs stack seen path nodes prev)
+
+pub parsed_rows : (input : List ℕ) (nodes : Nodes) → xml.Parsed input (Some nodes) → CleanRows nodes
+parsed_rows input nodes h = built (document_body input) [] [] true h.1.0 nodes h.1.1
