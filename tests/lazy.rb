@@ -733,3 +733,19 @@ items = doc.xpath("//s:a", binding)
 doc.decorators(Nokogiri::XML::Element) << Module.new { def marker = :decorated }
 raise unless items.first.marker == :decorated && items.first.parent.marker == :decorated
 puts "large namespace snapshots keep packed offsets through counts, indexing, edits and late decoration"
+
+doc = Nokogiri.XML("<r>#{"gap<i id='a'>茶<b>!</b></i><!--x--><i>B</i>" * 300}</r>")
+items = doc.root.element_children
+last = items.last
+raise unless wrappers(doc) == 2
+walks = 0
+trace = TracePoint.new(:call) { |event| walks += 1 if event.method_id == :siblings }
+trace.enable do
+  raise unless items.text == "茶!B" * 300
+  raise unless items.attribute_text_rows("id") == [["a", "茶!"], [nil, "B"]] * 300
+end
+raise unless walks.zero? && wrappers(doc) == 2
+last["id"] = "updated"
+raise unless items.attribute_text_rows("id").last == ["updated", "B"]
+raise unless items.to_a.last.equal?(last)
+puts "indexed mixed siblings share one traversal with joined text and attribute batches"

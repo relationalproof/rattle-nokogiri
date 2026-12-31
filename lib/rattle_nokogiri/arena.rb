@@ -250,7 +250,8 @@ module RattleNokogiri
       limit = owner.instance_variable_get(:@limit)
       return if limit >= (1 << 20)
       ranges = []
-      Native.siblings(@bytes, start, limit).each do |word|
+      rows = owner.instance_variable_get(:@sibling_rows) || Native.siblings(@bytes, start, limit)
+      rows.each do |word|
         ranges << ((word & 0xfffff) + 13) if key
         ranges << ((word >> 20) & 0xfffff) << (word >> 40)
       end
