@@ -113,9 +113,9 @@ module RattleNokogiri
     # Pair a lexical parent attribute with a namespaced attribute on
     # each selected child. Preserve order, duplicates and missing values.
     def parent_attribute_rows(key, local, uri)
-      if @members && (arena = @document.instance_variable_get(:@namespace_arena)) &&
+      if (@members || @pending) && (arena = @document.instance_variable_get(:@namespace_arena)) &&
           !@document.instance_variable_get(:@decorators) && String === key && String === local
-        rows = arena.parent_attributes(@members, key, local, uri)
+        rows = arena.parent_attributes(@members || @pending, key, local, uri)
         return rows if rows
       end
       map do |node|

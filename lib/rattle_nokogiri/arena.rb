@@ -21,18 +21,52 @@ module RattleNokogiri
 
     attr_reader :shared_scope, :shared_namespace
 
+    # Query cache entries hold the original packed (parent, element)
+    # offsets. Independent NodeSets can index them or detach on mutation.
+    class Locations
+      attr_reader :pairs
+
+      def initialize(arena, pairs)
+        @arena = arena
+        @pairs = pairs.freeze
+      end
+
+      def original_count
+        @pairs.length
+      end
+
+      def indexed_child(index)
+        pair = @pairs[index]
+        @arena.located_element(pair, true) if pair
+      end
+
+      def original_elements
+        @expanded ||= @arena.expand_locations(@pairs.dup).freeze
+      end
+    end
+
     def located(index, query, positions)
+      pairs = Native.located_ns(index, query, positions, @bytes)
+      if pairs.size >= 16 && @shared_scope && !@document.instance_variable_get(:@decorators)
+        return Locations.new(self, pairs)
+      end
+      expand_locations(pairs)
+    end
+
+    def expand_locations(pairs)
       # Shared bindings need no ancestor walk. Retain a parent offset for
       # hits until navigation or an edit needs the actual owner.
       defer = @shared_scope && !@document.instance_variable_get(:@decorators)
-      Native.located_ns(index, query, positions, @bytes).map! do |pair|
-        offset = pair & 0xffff_ffff
-        @nodes[offset] ||= begin
-          bounds = @bytes.unpack1("Q<", offset: offset + 5)
-          parent = pair >> 32
-          owner = defer ? parent : node(parent)
-          element(offset, owner, bounds >> 32, bounds & 0xffff_ffff)
-        end
+      pairs.map! { |pair| located_element(pair, defer) }
+    end
+
+    def located_element(pair, defer)
+      offset = pair & 0xffff_ffff
+      @nodes[offset] ||= begin
+        bounds = @bytes.unpack1("Q<", offset: offset + 5)
+        parent = pair >> 32
+        owner = defer ? parent : node(parent)
+        element(offset, owner, bounds >> 32, bounds & 0xffff_ffff)
       end
     end
 
@@ -280,6 +314,13 @@ module RattleNokogiri
       end
       return unless prefix
       qualified = "#{prefix}:#{local}"
+      if Locations === nodes
+        return nodes.pairs.map do |pair|
+          owner = pair >> 32
+          return if @nodes[owner]
+          [get(owner + 13, key), get((pair & 0xffff_ffff) + 13, qualified)]
+        end
+      end
       nodes.map do |node|
         owner = node.instance_variable_get(:@parent)
         return unless Integer === owner && !@nodes[owner] &&

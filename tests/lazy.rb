@@ -712,3 +712,24 @@ c.add_child(source)
 source.add_next_sibling(Nokogiri::XML::Node.new("end", doc))
 raise unless c.children.map(&:name) == %w[text end]
 puts "self insertion by merged identity is inert and detached handles remain usable pivots"
+
+source = "<svg xmlns='urn:s' xmlns:x='urn:x'>" + Array.new(64) { |i| "<g id='#{i}'><a x:k='茶#{i}'/></g>" }.join + "</svg>"
+doc = Nokogiri.XML(source)
+binding = {"s" => "urn:s"}
+items = doc.xpath("//s:a", binding)
+again = doc.xpath("//s:a", binding)
+nodes = doc.instance_variable_get(:@namespace_arena).instance_variable_get(:@nodes)
+raise unless items.size == 64 && nodes.size == 2 && items[64].nil?
+raise unless items.parent_attribute_rows("id", "k", "urn:x").last == ["63", "茶63"] && nodes.size == 2
+last = items[-1]
+raise unless nodes.size == 3 && last.equal?(again.last) && last.parent["id"] == "63"
+raise unless again.parent_attribute_rows("id", "k", "urn:x").last == ["63", "茶63"]
+items << doc.root
+raise unless items.size == 65 && again.size == 64 && again.to_a.last.equal?(last)
+last.unlink
+raise unless again.last.parent.nil? && doc.xpath("//s:a", binding).size == 63
+doc = Nokogiri.XML(source)
+items = doc.xpath("//s:a", binding)
+doc.decorators(Nokogiri::XML::Element) << Module.new { def marker = :decorated }
+raise unless items.first.marker == :decorated && items.first.parent.marker == :decorated
+puts "large namespace snapshots keep packed offsets through counts, indexing, edits and late decoration"
