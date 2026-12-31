@@ -457,3 +457,15 @@ pub fn encode_document(rows: &[xml::NodeRow], capacity: usize, scope: Option<boo
     }
     Some(bytes)
 }
+
+/// Pack an element offset, optional empty-element span and parent offset.
+/// Reject overlapping fields rather than narrowing an oversized position.
+#[total]
+pub fn location(at: usize, parent: usize, child: usize, end: usize) -> Option<usize>
+    ensures { result ≡ specs.location at parent child end }
+{
+    if parent >= at || at >= 16777216 { return None; }
+    if child <= at + 13 || child > end { return None; }
+    let span = if child == end && end - at < 256 { end - at } else { 0 };
+    Some(at + span * 16777216 + parent * 4294967296)
+}

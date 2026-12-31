@@ -217,3 +217,15 @@ fn document_trailer() {
     assert_eq!(shared.as_slice().split_at(17).1, &[1,0,0,0, 17,0,0,0, 253]);
     assert_eq!(local.as_slice().split_at(17).1, &[1,0,0,0, 17,0,0,0, 254]);
 }
+
+#[test]
+fn packed_location() {
+    assert_eq!(super::location(2, 1, 257, 257), Some(8573157378));
+    assert_eq!(super::location(2, 1, 258, 258), Some(4294967298));
+    assert_eq!(super::location(2, 1, 18, 19), Some(4294967298));
+    assert_eq!(super::location(16777215, 0, 16777231, 16777231), Some(285212671));
+    assert!(super::location(16777216, 0, 16777232, 16777232).is_none());
+    assert!(super::location(2, 2, 18, 18).is_none());
+    assert!(super::location(2, 1, 15, 18).is_none());
+    assert!(super::location(2, 1, 19, 18).is_none());
+}

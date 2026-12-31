@@ -1,5 +1,5 @@
 from Rattle.records.specs use Frames, can_open, valid, offsets, unsealed, Closed, parent_step, current_frame
-from RattleGenerated.Prelude use ◌<◌, ◌-◌
+from RattleGenerated.Prelude use ◌<◌, ◌-◌, ◌*◌
 from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.xml.specs use xmlns_prefix, xmlns_colon
 from native.List use get_elem?
@@ -237,3 +237,13 @@ document_bytes (Some shared) bytes positions =
 pub data Document (rows : Nodes) (scope : Option Bool) : List ℕ → Type 0 where
   assembled : (bytes positions : List ℕ) → Tape rows (has_table scope) bytes positions →
     Document rows scope (document_bytes scope bytes positions)
+
+-- An empty element can reconstruct both child and end from a single byte.
+-- Zero always indicates that the reader must fetch the original bounds.
+abbrev pub span : ℕ → ℕ → ℕ → ℕ
+span at child end = cond (eqb child end && ltb (end - at) 256) (end - at) 0
+
+abbrev pub location : ℕ → ℕ → ℕ → ℕ → Option ℕ
+location at parent child end =
+  cond (ltb parent at && ltb at 16777216 && ltb (at + 13) child && ltb child (end + 1))
+    (Some (at + span at child end * 16777216 + parent * 4294967296)) None

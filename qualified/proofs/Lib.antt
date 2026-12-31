@@ -3,10 +3,10 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
-from RattleGenerated.Prelude use length, cond, ◌++◌, Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use length, cond, ◌++◌, Bool, List, ℕ, Option, Some, None, true, false, [], ◌∷◌, ◌≡◌, ◌≢◌, ◌&&◌, ◌||◌, ◌%◌, ◌/◌, ◌+◌, ◌<◌
 from Rattle.xml.specs use matches_ns_row, matches_ns_field, NsAttrs, Fields
 from Rattle.xml.types use Uri, Element, Present, Equal, NoNs
-from Rattle.qualified.specs use assembled, document_bytes, has_table, empty_tape, next_row, complete, word, accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry, start_table, add_row
+from Rattle.qualified.specs use location, span, assembled, document_bytes, has_table, empty_tape, next_row, complete, word, accepts, attribute, header, attr, done, begin, visit, Aligned, rebound, entry, start_table, add_row
 use Rattle.qualified.crate.needs as needs
 pub mod Decisions
 pub mod Layout
@@ -142,3 +142,12 @@ encode_document-returns known =
   let bytes : known.after-match-scope.bytes ≡
     document_bytes known.args.scope known.in_ok-bytes.field-0.0 known.in_ok-bytes.field-0.1 = grind (auto) in
   rw bytes (assembled _ _ tape)
+
+-- The Ruby reader masks the low 24 bits, tests the next byte and
+-- shifts by 32 for the owner. A nonzero span reconstructs both bounds.
+pub unpack_location : (at parent child end packed : ℕ) →
+  location at parent child end ≡ Some packed →
+  (packed < 4611686018427387904) × (packed % 16777216 ≡ at) ×
+  (packed / 4294967296 ≡ parent) × (packed / 16777216 % 256 ≡ span at child end) ×
+  (span at child end ≢ 0 → (at + span at child end ≡ child) × (child ≡ end))
+unpack_location at parent child end packed h = (grind, grind, grind, grind, λ nz. (grind, grind))
