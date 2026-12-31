@@ -169,3 +169,12 @@ check("qualified", "qualified", [
     ("view_of row ∷ source_views rows", "source_views rows ++ [ view_of row ]", "  (ih.0, rw total", "layout"),
     ("Built source rest (0 ∷ body)", "Built source rest (1 ∷ body)", "encoded_layout", "sentinel"),
 ], source_file="proofs/Layout.antt")
+
+# XML lexical guarantees must follow from the parser, including references.
+check("qualified", "qualified", [
+    ("→ c ≢ 0 → nonzero", "→ c ≡ 0 → nonzero", "encoded", "layout"),
+    ("reference bs ≢ Some 0", "reference bs ≢ Some 38", "expansion", "layout"),
+], source_file="proofs/Lexical.antt")
+check("qualified", "qualified", [
+    ("(name ≡ t.1) × (attrs ≡ t.2)", "(name ≡ t.3) × (attrs ≡ t.2)", "ending", "layout"),
+], source_file="proofs/Parsed.antt")
