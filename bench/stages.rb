@@ -15,6 +15,11 @@ def measure(label, &operation)
   printf "%-25s %9.2f us %6d objects\n", label, *samples.sort[3]
 end
 
+article = Workloads.article.freeze
+upper = article.upcase.freeze
+measure("HTML native lowercase") { RattleNokogiri::Native.tape(article) }
+measure("HTML native uppercase") { RattleNokogiri::Native.tape(upper) }
+
 svg = Workloads.drawing.freeze
 ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
 measure("SVG native tape") { RattleNokogiri::Native.tape(svg, document: true) }
