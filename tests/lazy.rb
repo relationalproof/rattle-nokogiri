@@ -784,3 +784,13 @@ raise unless left.content == " " && left.content.encoding == Encoding::UTF_8
 left.content = "edited"
 raise unless right.content == " " && tail.content == " 茶"
 puts "shared HTML separators retain independent public text values and edits"
+
+# 13-byte header, "i\0", "k\0", value, NUL and the final empty key.
+source = "<r xmlns='urn:s'>" + [235, 236, 237, 300].map { |n| "<i k='#{"a" * n}'/>" }.join + "<i>茶</i></r>"
+doc = Nokogiri.XML(source)
+rows = doc.xpath("//s:i", "s" => "urn:s")
+raise unless rows.map { |n| n["k"]&.bytesize } == [235, 236, 237, 300, nil]
+raise unless rows.map(&:text) == ["", "", "", "", "茶"]
+raise unless rows.map { |n| n.children.size } == [0, 0, 0, 0, 1]
+raise unless rows.all? { |n| n.parent.equal?(doc.root) }
+puts "namespace offsets decode empty spans at the one-byte boundary and preserve nonempty elements"

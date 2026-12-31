@@ -144,9 +144,9 @@ module RattleNokogiri
       output.unpack("Q<#{size - 1}")
     end
 
-    LOCATED_NS = extern("size_t rn_located_ns(void*, size_t, void*, size_t, void*, size_t, void*, size_t, void*, size_t)")
+    LOCATED_NS = extern("size_t rn_location_spans(void*, size_t, void*, size_t, void*, size_t, void*, size_t, void*, size_t)")
     private_constant :LOCATED_NS
-    private_class_method :rn_located_ns
+    private_class_method :rn_location_spans
 
     def self.located_ns(index, query, positions, tape)
       output = NUL * (positions.bytesize * 2)

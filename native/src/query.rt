@@ -79,7 +79,7 @@ fn indexed_hits(data: &[u8], query: &[u8]) -> Option<Vec<u8>> {
     qualified::search(data, wanted, name, attr_uri, key, expected, op == b"present")
 }
 
-/// Expand only matching ordinals into pairs of tape offsets. Cached Ruby
+/// Expand only matching ordinals into packed tape locations. Cached Ruby
 /// nodes remain authoritative, including already materialized ancestors.
 pub fn located(data: &[u8], query: &[u8], positions: &[u8], tape: &[u8], output: &mut [u8]) -> Option<usize> {
     let hits = indexed_hits(data, query)?;
@@ -90,8 +90,8 @@ pub fn located(data: &[u8], query: &[u8], positions: &[u8], tape: &[u8], output:
         let parent = word(tape, at + 1)?;
         let end = word(tape, at + 5)?;
         let child = word(tape, at + 9)?;
-        if parent >= at || child <= at + 13 || child > end || end > tape.len() { return None; }
-        let pair = (parent as u64) << 32 | at as u64;
+        if end > tape.len() { return None; }
+        let pair = qualified::location(at, parent, child, end)?;
         slot.copy_from_slice(&pair.to_le_bytes());
     }
     Some(hits.len() / 4)

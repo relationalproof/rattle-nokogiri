@@ -145,7 +145,9 @@ cases.each do |uri, local, filter|
   expected = Native.ns_find(source, query, 20, false)
   pairs = expected.map do |id|
     offset = positions.unpack1("V", offset: 4 * id)
-    offset | (body.unpack1("V", offset: offset + 1) << 32)
+    parent, finish, child = body.unpack("V3", offset: offset + 1)
+    span = finish == child && finish - offset < 256 ? finish - offset : 0
+    offset | (span << 24) | (parent << 32)
   end
   raise "wrong qualified offset or parent" unless Native.located_ns(index, query, positions, body) == pairs
   raise "index mismatch #{query.inspect}" unless Native.ns_find(index, query, 20, true) == expected

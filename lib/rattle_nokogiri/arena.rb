@@ -63,12 +63,18 @@ module RattleNokogiri
     end
 
     def located_element(pair, defer)
-      offset = pair & 0xffff_ffff
+      offset = pair & 0xff_ffff
       @nodes[offset] ||= begin
-        bounds = @bytes.unpack1("Q<", offset: offset + 5)
         parent = pair >> 32
         owner = defer ? parent : node(parent)
-        element(offset, owner, bounds >> 32, bounds & 0xffff_ffff)
+        # A zero span covers both nonempty and oversized elements.
+        span = (pair >> 24) & 255
+        if span.zero?
+          bounds = @bytes.unpack1("Q<", offset: offset + 5)
+          element(offset, owner, bounds >> 32, bounds & 0xffff_ffff)
+        else
+          element(offset, owner, offset + span, offset + span)
+        end
       end
     end
 
@@ -346,7 +352,7 @@ module RattleNokogiri
         return nodes.rows.map do |pair|
           owner = pair >> 32
           return if @nodes[owner]
-          [get(owner + 13, key), get((pair & 0xffff_ffff) + 13, qualified)]
+          [get(owner + 13, key), get((pair & 0xff_ffff) + 13, qualified)]
         end
       end
       nodes.map do |node|
