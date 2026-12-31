@@ -104,20 +104,20 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 
 | Ruby objects per operation | Before (`968a838`) | Local measurement | CI maximum |
 | --- | ---: | ---: | ---: |
-| Catalog | 24,154 | 24,154 | 30,000 |
+| Catalog | 24,154 | 18,154 | 21,000 |
 | Batched catalog | 15,166 | 15,166 | 18,000 |
 | Feed | 5,079 | 3,584 | 3,800 |
 | Batched feed | 3,589 | 2,086 | 2,200 |
-| Indexed feed | — | 88 | 120 |
+| Indexed feed | — | 84 | 120 |
 | Headlines | — | 629 | 700 |
 | Joined headlines | — | 35 | 60 |
 | Headline count | — | 24 | 40 |
-| Indexed headlines | — | 38 | 60 |
+| Indexed headlines | — | 34 | 60 |
 | Direct child rows | — | 1,540 | 1,600 |
 | SVG links | — | 390 | 440 |
 | SVG namespace probe | — | 905 | 1,100 |
 | Drawing | 2,163 | 1,161 | 1,250 |
-| Batched drawing | — | 517 | 560 |
+| Batched drawing | — | 511 | 540 |
 | Indexed drawing | — | 151 | 165 |
 | SVG labels | — | 483 | 530 |
 | Article | 43,256 | 36,417 | 36,600 |
@@ -127,9 +127,9 @@ These counts exclude native allocations. The baseline comes from the
 
 ## Locating the cost of a query
 
-Run `ruby bench/stages.rb` for cumulative SVG and RSS costs on the Rattle
+Run `ruby bench/stages.rb` for native HTML parsing and cumulative SVG and RSS costs on the Rattle
 adapter. Each SVG or RSS stage starts from the same frozen input and parses a fresh
-document. The first SVG measurement stops after the native tape is built.
+document. The HTML controls measure an article and its uppercase variant before decoration. The SVG measurements separate tape creation, wrapping hits, visiting parents, reading parent IDs and resolving XLink values.
 The selection stages include parsing. The full cases also read fields.
 The mixed-subtree stage times repeated reads of a pre-parsed root with 256 groups of text, comments, elements and CDATA.
 The wide sibling stage parses 2,000 groups of mixed content and checks the number of direct elements on every iteration.
