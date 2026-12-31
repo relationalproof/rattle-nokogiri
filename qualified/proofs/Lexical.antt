@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Lexical ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, ◌++◌, length, cond, eqb, not, ◌&&◌,
+  Option, Some, None, ◌≡◌, ◌≢◌, ◌+◌, ◌*◌, refl
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Text.Utf8 use encode, encode_all
+from Rattle.qualified.crate.proofs.Decisions use Clean, empty, byte
+from Rattle.xml.specs use Valid, Allowed, NameChars, NameScan, xml_char, member, digit, number, numeric_body, char_ref, reference, literal, normalize
+
+abbrev nonzero : List ℕ → Bool
+nonzero [] = true
+nonzero (b ∷ bs) = not (eqb b 0) && nonzero bs
+
+join : (xs ys : List ℕ) → nonzero (xs ++ ys) ≡ (nonzero xs && nonzero ys)
+join [] ys = grind
+join (x ∷ xs) ys = grind (join xs ys)
+
+encoded : (c : ℕ) → c ≢ 0 → nonzero (encode c) ≡ true
+encoded c h = grind
+
+clean : (bs : List ℕ) → nonzero bs ≡ true → Clean bs
+clean [] _ = empty
+clean (zero ∷ bs) h = grind
+clean (suc b ∷ bs) h = byte b bs (clean bs (grind))
+
+allowed : (cs : List ℕ) → Allowed cs → nonzero (encode_all cs) ≡ true
+allowed [] _ = refl
+allowed (c ∷ cs) h = grind (encoded c (grind (h.0)), allowed cs h.1, join (encode c) (encode_all cs))
+
+names : (first : Bool) (cs : List ℕ) → NameChars first cs → nonzero (encode_all cs) ≡ true
+names _ [] _ = refl
+names first (c ∷ cs) h = grind (encoded c (grind (h.0)), names false cs h.1, join (encode c) (encode_all cs))
+
+pub scanned_name : (input name rest : List ℕ) → NameScan input name rest → Clean name
+scanned_name input name rest h = clean name (grind (h.2, names true h.0 h.1))
+
+digits : (radix n : ℕ) (bs : List ℕ) → number radix n bs ≢ Some 0
+digits _ _ [] = grind
+digits radix n (b ∷ bs) = grind (digits radix (n * radix + digit b) bs)
+
+numeric : (bs : List ℕ) → numeric_body bs ≢ Some 0
+numeric [] = grind
+numeric (b ∷ bs) = grind (digits 16 0 bs, digits 10 0 (b ∷ bs))
+
+character : (bs : List ℕ) → char_ref bs ≢ Some 0
+character [] = grind
+character (_ ∷ []) = grind
+character (a ∷ b ∷ bs) = grind (numeric bs)
+
+pub expansion : (bs : List ℕ) → reference bs ≢ Some 0
+expansion bs = grind (character bs)
