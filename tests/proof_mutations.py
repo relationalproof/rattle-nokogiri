@@ -81,6 +81,7 @@ check("html", "htmlscan", [
     ("byte <= b'Z'", "byte < b'Z'", "already_lower"),
 ])
 check("records", "records", [
+    ("key == wanted", "key != wanted", "value_offset", "returns"),
     ("prior >= row", "prior > row", "open_element", "returns"),
     ("first > start", "first >= start", "open_element", "returns"),
     ("path.len() >= 128", "path.len() > 128", "open_element", "returns"),
