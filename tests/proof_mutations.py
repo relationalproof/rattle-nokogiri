@@ -115,7 +115,7 @@ check("records", "records", [
     ("if byte == 0", "if byte == 1", "field_len"),
     ('name == b"*"', 'name == b"?"', "candidate", "returns"),
     ("mode == 2", "mode == 4", "matches_field", "returns"),
-    ("input.len() - more.len()", "0", "step", "returns"),
+    ("input.len() - more.len(), eligible", "0, eligible", "step", "returns"),
     ("mode == 0", "mode == 1", "step", "opened"),
     ("tail.len(), false", "tail.len(), true", "step", "leaf"),
     ("hits.push(cursor)", "hits.push(0)", "scan", "emit"),
