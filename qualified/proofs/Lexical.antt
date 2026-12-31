@@ -50,3 +50,35 @@ character (a ∷ b ∷ bs) = grind (numeric bs)
 
 pub expansion : (bs : List ℕ) → reference bs ≢ Some 0
 expansion bs = grind (character bs)
+
+abbrev safe : Option (List ℕ) → Bool
+safe None = true
+safe (Some v) = nonzero v
+
+-- Incomplete references produce no output. Once complete they append
+-- the encoded scalar, independently of literal whitespace handling.
+preserves : (bs : List ℕ) (a e : Bool) (out ref : List ℕ) (cr : Bool) →
+  nonzero bs ≡ true → nonzero out ≡ true → safe (normalize a e out ref cr bs) ≡ true
+preserves [] a e out ref cr h ok = grind
+preserves (b ∷ bs) a e out ref cr h ok =
+  let tail : nonzero bs ≡ true = grind in
+  let lit = literal a cr b in
+  let plain : nonzero lit ≡ true = grind in
+  grind (preserves bs a e out [ 38 ] false tail ok,
+    preserves bs a e out (ref ++ [ b ]) false tail ok,
+    preserves bs a e (out ++ lit) [] (eqb b 13) tail (grind (join out lit)),
+    expand (preserves bs a e) (reference (ref ++ [ 59 ])) (expansion (ref ++ [ 59 ])))
+  where
+  expand : ((o f : List ℕ) (x : Bool) → nonzero bs ≡ true → nonzero o ≡ true → safe (normalize a e o f x bs) ≡ true) → (r : Option ℕ) → r ≢ Some 0 →
+    safe (elim r [
+      None ↦ None
+    | Some c ↦ normalize a e (out ++ encode c) [] false bs ]) ≡ true
+  expand _ None _ = refl
+  expand ih (Some c) good = ih (out ++ encode c) [] false (grind)
+    (grind (join out (encode c), encoded c (grind)))
+
+pub normalized : (bs value : List ℕ) (attribute expand : Bool) → Valid bs →
+  normalize attribute expand [] [] false bs ≡ Some value → Clean value
+normalized bs value a e h result =
+  let valid : nonzero bs ≡ true = grind (h.2, allowed h.0 h.1) in
+  clean value (grind (preserves bs a e [] [] false valid refl))
