@@ -58,7 +58,7 @@ went from 20,380 to 20,580 KiB, peak RSS was 20,580 KiB, and live slots went
 from 34,198 to 34,064. This short run does not establish long-term leak freedom
 or predict memory use on larger workloads.
 
-Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all sixteen application
+Run `SOAK_SECONDS=300 ruby bench/soak.rb large` for all seventeen application
 cases below. Each cycle reparses each input and compares all outputs with
 the warmup results. Three warmup cycles precede the first memory reading.
 The same memory ceilings apply. CI runs each mode in a fresh process for
@@ -66,7 +66,7 @@ at least 60 seconds and the large mode completes at least ten cycles.
 
 ## Application workloads
 
-Run `ruby bench/workloads.rb` for sixteen cases on six generated documents. The runner
+Run `ruby bench/workloads.rb` for seventeen cases on seven generated documents. The runner
 compares complete results from separate processes and reports the median
 of five runs per backend after warmup. GC runs before each sample. Input
 generation is excluded. CI requires matching output and checks Ruby allocation budgets. It reports
@@ -89,6 +89,7 @@ times without a speed threshold for these larger workloads.
 | 128-group SVG document | Resolve namespaces, select use elements and read XLink attributes |
 | Same SVG, batched | Pair parent IDs and XLink values with `parent_attribute_rows` |
 | Same SVG, indexed | Check the count and read parent IDs and XLink values at both ends |
+| SVG labels | Read empty, UTF-8 and nested text via an ordinary XPath and `map(&:text)` |
 | 120-paragraph HTML article | Run Rails HTML4 safe-list sanitization with tag and attribute restrictions |
 
 These synthetic examples include costs that the small benchmarks omit.
@@ -118,6 +119,7 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Drawing | 2,163 | 1,161 | 1,250 |
 | Batched drawing | — | 517 | 560 |
 | Indexed drawing | — | 151 | 165 |
+| SVG labels | — | 483 | 530 |
 | Article | 43,256 | 36,417 | 36,600 |
 
 These counts exclude native allocations. The baseline comes from the

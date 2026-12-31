@@ -4,7 +4,7 @@ require "nokogiri"
 require "rails-html-sanitizer"
 
 module Workloads
-  CASES = %i[catalog catalog_batch feed feed_batch feed_edges headlines joined_headlines headline_count headline_edges item_rows drawing_links drawing_probe drawing drawing_batch drawing_edges article].freeze
+  CASES = %i[catalog catalog_batch feed feed_batch feed_edges headlines joined_headlines headline_count headline_edges item_rows drawing_links drawing_probe drawing drawing_batch drawing_edges drawing_labels article].freeze
 
   module_function
 
@@ -56,6 +56,13 @@ module Workloads
   def item_rows
     rows = Array.new(500) { |i| "<item id='#{i}'><a>茶</a>#{i}</item><!--note-->" }
     "<r>#{rows.join}</r>"
+  end
+
+  def drawing_labels
+    groups = Array.new(128) do |i|
+      "<g><text>茶 #{i}</text><text/><text>Label <tspan>#{i}</tspan></text></g>"
+    end
+    "<svg xmlns='http://www.w3.org/2000/svg'>#{groups.join}</svg>"
   end
 
   def drawing_links
@@ -117,6 +124,8 @@ module Workloads
       items = Nokogiri.XML(input).root.element_children
       return items.attribute_text_rows("id") if items.respond_to?(:attribute_text_rows)
       items.map { |n| [n["id"], n.text] }
+    when :drawing_labels
+      Nokogiri.XML(input).xpath("//s:text", "s" => "http://www.w3.org/2000/svg").map(&:text)
     when :drawing, :drawing_links, :drawing_probe, :drawing_batch, :drawing_edges
       ns = {"s" => "http://www.w3.org/2000/svg", "x" => "http://www.w3.org/1999/xlink"}
       uses = Nokogiri.XML(input).xpath("//s:use[@x:href]", ns)
