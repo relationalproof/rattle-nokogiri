@@ -2,10 +2,12 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from native.List use take-append-drop
+from Rattle.core.specs.Lemmas.Traits.CmpLists use list_eq_itself, same_if_list_eq
+from RattleGenerated.Prelude use eqb
 from std.List use append-nil, append_assoc
 
 from Rattle.records.specs use unchanged, close_top, empty_walk, advance, initial, emit, miss, begin, visited, empty_siblings, sibling, begin_walk, unwind, skip_text, visit_tag
-from Rattle.records.specs use leaf, opened, closed, pair, matches
+from Rattle.records.specs use named_start, skipped_pair, absent_key, found_key, leaf, opened, closed, pair, matches
 from RattleGenerated.Prelude use ◌≡◌, ◌&&◌, ◌||◌, cond, ◌++◌, [], ◌∷◌, ℕ, ◌+◌, ◌*◌, ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use inl, inr
 use Rattle.records.crate.needs as needs
@@ -135,3 +137,26 @@ select_owner-loop-path-preserved known =
   rw (known.pop.ensures.rest, known.seal_record.ensures.bytes, known.if-not-seal_record.is)
     (close_top _ _ known.in_ok-close.field-0.1 known.in_ok-close.field-0.2
       known.loop-path.invariant (grind (auto)) (grind (auto)))
+
+pub value_offset-fields-init {𝓁} : needs.value_offset-fields-init-goal {𝓁}
+value_offset-fields-init known =
+  let tag = rw known.in_ok-tag.is at known.field-tag.ensures.exact in
+  (grind (auto), named_start _ _ tag)
+
+pub value_offset-fields-preserved {𝓁} : needs.value_offset-fields-preserved-goal {𝓁}
+value_offset-fields-preserved known =
+  let key = rw known.in_ok-key.is at known.field-key.ensures.exact in
+  let value = rw known.in_ok-value.is at known.field-value.ensures.exact in
+  (grind (auto), skipped_pair _ _ _ _ _ known.fields.invariant.1 key (grind) (grind (auto, list_eq_itself eqb known.args.wanted.now (λ x. grind))) value)
+
+pub value_offset-returns-then-len-eq0-clause-lookup {𝓁} : needs.value_offset-returns-then-len-eq0-clause-lookup-goal {𝓁}
+value_offset-returns-then-len-eq0-clause-lookup known =
+  let key = rw known.in_ok-key.is at known.field-key.ensures.exact in
+  absent_key _ _ _ known.fields.invariant.1 key (grind) (grind)
+
+pub value_offset-returns-then-eq-clause-lookup {𝓁} : needs.value_offset-returns-then-eq-clause-lookup-goal {𝓁}
+value_offset-returns-then-eq-clause-lookup known =
+  let key = rw known.in_ok-key.is at known.field-key.ensures.exact in
+  let value = rw known.in_ok-value.is at known.field-value.ensures.exact in
+  rw (known.len-then-eq.ensures.value, known.len-then-eq-2.ensures.value)
+    (found_key _ _ _ _ _ known.fields.invariant.1 key (grind) (same_if_list_eq eqb _ _ (grind (auto)) (λ x y h. grind)) value (grind (auto)))

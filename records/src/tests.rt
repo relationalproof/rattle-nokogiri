@@ -269,3 +269,16 @@ fn frame_order() {
     assert!(!super::open_element(&mut stack, 128, 2049, 2065));
     assert_eq!(stack.len(), 128);
 }
+
+#[test]
+fn field_positions() {
+    let payload = b"g\0id\0\0k\0xyz\0\0";
+    assert_eq!(super::value_offset(payload, b"id"), Some(5));
+    assert_eq!(super::value_offset(payload, b"k"), Some(8));
+    assert_eq!(super::value_offset(payload, b"i"), Some(0));
+    assert_eq!(super::value_offset(payload, b""), Some(0));
+    assert_eq!(super::value_offset(b"g\0a\01\0a\02\0\0", b"a"), Some(4));
+    assert!(super::value_offset(b"g\0k\0x", b"k").is_none());
+    assert!(super::value_offset(b"g\0\0tail", b"k").is_none());
+    assert!(super::value_offset(b"", b"k").is_none());
+}

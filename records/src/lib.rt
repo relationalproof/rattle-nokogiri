@@ -563,3 +563,23 @@ pub fn open_element(path: &mut Vec<(usize, usize, usize)>, row: usize, start: us
     path.push((row, start, child));
     true
 }
+
+/// Relative value offset in an element payload bounded by its first child.
+#[total]
+pub fn value_offset(input: &[u8], wanted: &[u8]) -> Option<usize>
+    ensures { elim result [ None ↦ ⊤ | Some n ↦ n < length input.now ] }
+    ensures lookup { elim result [ None ↦ ⊤ | Some n ↦ specs.Lookup input.now wanted.now n ] }
+{
+    let (tag, tail) = field(input)?;
+    let mut rest = tail;
+    'fields: loop {
+        let (key, more) = field(rest)?;
+        if key.len() == 0 {
+            if more.len() != 0 { return None; }
+            return Some(0);
+        }
+        let (value, next) = field(more)?;
+        if key == wanted { return Some(input.len() - more.len()); }
+        rest = next;
+    }
+}

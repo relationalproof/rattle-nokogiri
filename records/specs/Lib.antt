@@ -267,3 +267,19 @@ abbrev pub can_open : Frames → ℕ → ℕ → ℕ → Bool
 can_open stack row start child =
   ltb (length stack) 128 && ltb 0 start && valid 8 start child child &&
     follows (current_frame stack) row start
+
+-- Starting at the element name, consume only complete, nonmatching pairs.
+pub data Skipped (input wanted : List ℕ) : List ℕ → Type 0 where
+  named_start : (name tail : List ℕ) → Field input name tail → Skipped input wanted tail
+  skipped_pair : (rest key more value tail : List ℕ) → Skipped input wanted rest →
+    Field rest key more → length key ≢ 0 → key ≢ wanted → Field more value tail →
+    Skipped input wanted tail
+
+-- Zero denotes absence. Every hit points immediately after the first matching
+-- key, including when that position contains the value's own NUL terminator.
+pub data Lookup (input wanted : List ℕ) : ℕ → Type 0 where
+  absent_key : (rest key more : List ℕ) → Skipped input wanted rest →
+    Field rest key more → length key ≡ 0 → length more ≡ 0 → Lookup input wanted 0
+  found_key : (rest key more value tail : List ℕ) → Skipped input wanted rest →
+    Field rest key more → length key ≢ 0 → key ≡ wanted → Field more value tail → length more < length input →
+    Lookup input wanted (length input - length more)
