@@ -118,7 +118,7 @@ though its input fits in 1 MiB. The limits suite checks its rejection.
 | Drawing | 2,163 | 1,161 | 1,250 |
 | Batched drawing | — | 517 | 560 |
 | Indexed drawing | — | 151 | 165 |
-| Article | 43,256 | 36,657 | 37,000 |
+| Article | 43,256 | 36,417 | 36,600 |
 
 These counts exclude native allocations. The baseline comes from the
 [previous CI run](https://github.com/relationalproof/rattle-nokogiri/actions/runs/51533615576).

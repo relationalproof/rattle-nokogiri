@@ -775,3 +775,12 @@ doc.decorators(Nokogiri::XML::Element) << Module.new { def marker = :decorated }
 raise unless hits.first.marker == :decorated && hits.last.parent.marker == :decorated
 raise unless Nokogiri.XML(source).xpath("/r/g/i").first.parent.name == "g"
 puts "packed absolute paths span parents without eager wrappers and retain snapshots after edits"
+
+fragment = Nokogiri::HTML4::DocumentFragment.new(Nokogiri::HTML4::Document.new, "<p>a<b>b</b> <i>c</i> <u>d</u> 茶</p>")
+left, right, tail = fragment.children.first.children.to_a.values_at(2, 4, 6)
+raise unless left.instance_variable_get(:@value).equal?(right.instance_variable_get(:@value))
+left.content.replace("outside")
+raise unless left.content == " " && left.content.encoding == Encoding::UTF_8
+left.content = "edited"
+raise unless right.content == " " && tail.content == " 茶"
+puts "shared HTML separators retain independent public text values and edits"

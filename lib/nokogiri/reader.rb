@@ -63,6 +63,9 @@ module Nokogiri
           end
           value = if kind == 1 && tape.getbyte(i + 2) == 0
             SHORT_TAGS.fetch(tape.getbyte(i + 1) - 97)
+          # Inline separators share storage. Text#content returns a mutable copy.
+          elsif kind == 3 && tape.getbyte(i + 1) == 32 && tape.getbyte(i + 2) == 0
+            " "
           else
             tape.unpack1("Z*", offset: i + 1).force_encoding(Encoding::UTF_8)
           end
