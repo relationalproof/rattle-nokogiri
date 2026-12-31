@@ -44,3 +44,40 @@ fields _ _ _ _ (done xs seen _) h = h
 fields _ _ out rest (more xs seen k v left _ _ found _ next) h =
   let ok = attr (skip_space xs) k v left found in
   fields left (seen ++ [ (k, v) ]) out rest next (snoc seen k v h ok.0 ok.1 ok.2)
+
+abbrev Tag : Type 0
+Tag = TagKind × List ℕ × Fields × List ℕ
+
+ending : (closing : Bool) (name tail : List ℕ) (attrs : Fields) (t : Tag) →
+  Some t ≡ with_fields attrs (tag_end closing name tail) → (name ≡ t.1) × (attrs ≡ t.2)
+ending closing name [] attrs t h = grind
+ending closing name (b ∷ []) attrs t h = (grind, grind)
+ending closing name (b ∷ c ∷ bs) attrs t h = (grind, grind)
+
+opened : (empty : Bool) (name rest : List ℕ) (t : Tag) → OpenFinish empty name rest (Some t) →
+  Clean name → Clean t.1 × CleanFields t.2
+opened true name rest t h ok = grind
+opened false name rest t h ok = finish h.0 h.1 h.2
+  where
+  finish : (r : xml.FieldsResult) → ReadFields rest [] r → Some t ≡ finish_start name r →
+    Clean t.1 × CleanFields t.2
+  finish None _ bad = grind
+  finish (Some pair) read result =
+    let eq = ending false name pair.1 pair.0 t result in
+    (grind (eq.0), grind (eq.1, fields rest [] pair.0 pair.1 read no_fields))
+
+branch : (bracket slash : Bool) (b : ℕ) (rest : List ℕ) (t : Tag) →
+  xml.detailed_branch bracket slash b rest (Some t) → Clean t.1 × CleanFields t.2
+branch false _ b rest t h = grind
+branch true false b rest t h =
+  opened (eqb (length h.0) 0) h.0 h.1 t h.3 (scanned_name (b ∷ rest) h.0 h.1 h.2)
+branch true true b rest t h =
+  let body = h.1 in
+  let end_eq : Some t ≡ with_fields [] (tag_end true body.0 (skip_space body.1)) = grind (h.2, body.3) in
+  let eq = ending true body.0 (skip_space body.1) [] t end_eq in
+  (grind (eq.0, scanned_name rest body.0 body.1 body.2), grind (eq.1, no_fields))
+
+tag : (xs : List ℕ) (t : Tag) → DetailedScan xs (Some t) → Clean t.1 × CleanFields t.2
+tag [] _ h = grind
+tag (_ ∷ []) _ h = grind
+tag (a ∷ b ∷ rest) t h = branch (eqb a 60) (eqb b 47) b rest t h
