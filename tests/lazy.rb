@@ -794,3 +794,21 @@ raise unless rows.map(&:text) == ["", "", "", "", "茶"]
 raise unless rows.map { |n| n.children.size } == [0, 0, 0, 0, 1]
 raise unless rows.all? { |n| n.parent.equal?(doc.root) }
 puts "namespace offsets decode empty spans at the one-byte boundary and preserve nonempty elements"
+
+labels = "<text/><text>茶</text><text>a<tspan>b</tspan><![CDATA[c]]></text>"
+doc = Nokogiri.XML("<svg xmlns='urn:s'>#{labels * 80}</svg>")
+rows = doc.xpath("//s:text", "s" => "urn:s")
+nodes = doc.instance_variable_get(:@namespace_arena).instance_variable_get(:@nodes)
+raise unless rows.map(&:text) == ["", "茶", "abc"] * 80 && nodes.size == 2
+rows.map(&:content).first.replace("local")
+raise unless rows.map(&:inner_text) == ["", "茶", "abc"] * 80 && nodes.size == 2
+rows.last.define_singleton_method(:text) { "override" }
+raise unless rows.map(&:text).last == "override"
+doc = Nokogiri.XML("<svg xmlns='urn:s'>#{labels * 80}</svg>")
+rows = doc.xpath("//s:text", "s" => "urn:s")
+rows.first.content = "edited"
+raise unless rows.map(&:text).first == "edited"
+doc = Nokogiri.XML("<r>#{labels * 400}</r>")
+rows = doc.xpath("/r/text")
+raise unless rows.map(&:text) == ["", "茶", "abc"] * 400 && wrappers(doc) == 1
+puts "packed path and namespace text projections honor overrides, UTF-8, CDATA and edits"

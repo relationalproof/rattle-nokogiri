@@ -58,9 +58,14 @@ module RattleNokogiri
         elsif block.equal?(:inner_text.to_proc)
           :inner_text
         end
-        if reader && Nokogiri::XML::Node === @pending && @document.send(:arena) && !@document.instance_variable_get(:@decorators) &&
+        if reader && !@document.instance_variable_get(:@decorators) &&
             Nokogiri::XML::Element.instance_method(reader) == ORIGINAL_TEXT
-          values = @pending.send(:original_texts)
+          values = if Arena::PackedResults === @pending
+            arena = @document.send(:arena) || @document.instance_variable_get(:@namespace_arena)
+            arena&.projected_texts(@pending)
+          elsif @document.send(:arena)
+            @pending.send(:original_texts)
+          end
           return values if values
         end
         materialize

@@ -212,6 +212,24 @@ module RattleNokogiri
       list
     end
 
+    # A prior lookup may have installed a singleton reader on any hit.
+    # Revert to normal iteration before calling a customized method.
+    def projected_texts(hits)
+      qualified = Locations === hits
+      mask = qualified ? 0xff_ffff : 0xfffff
+      hits.rows.map do |word|
+        offset = word & mask
+        return if @nodes[offset]
+        if qualified
+          next +"" unless (word & 0xff00_0000).zero?
+          bounds = @bytes.unpack1("Q<", offset: offset + 5)
+          text(bounds >> 32, bounds & 0xffff_ffff, true)
+        else
+          text((word >> 20) & 0xfffff, word >> 40, true)
+        end
+      end
+    end
+
     # Existing wrappers may have custom text methods. Let ordinary
     # iteration dispatch to them before invoking any user code.
     def child_texts(start, limit)
@@ -235,7 +253,7 @@ module RattleNokogiri
     end
 
     # Avoid creating a Text wrapper just to read a single text-only child.
-    def text(start, limit)
+    def text(start, limit, pristine = false)
       return +"" if start == limit
       kind = @bytes.getbyte(start)
       if kind == 3 || kind == 4
@@ -245,15 +263,18 @@ module RattleNokogiri
         single = size < 256 ? @bytes.getbyte(start + 5) == (limit & 255) : @bytes.unpack1("V", offset: start + 5) == limit
         return (@utf8 || utf8).byteslice(start + 9, size - 10) if single
       end
-      return unless @document.send(:search_arena).equal?(self)
-      return if @document.instance_variable_get(:@decorators) || (@cuts && cut_inside?(start, limit))
+      # Packed projections check the original arena and decorators once.
+      unless pristine
+        return unless @document.send(:search_arena).equal?(self)
+        return if @document.instance_variable_get(:@decorators) || (@cuts && cut_inside?(start, limit))
+      end
       # Amortize the native call over large mixed subtrees only.
       if limit - start >= 4096
         return Native.texts(@bytes, [start, limit].pack("V2"), limit - start)
       end
       # Read the immutable preorder stream without allocating child
       # wrappers. Descend through elements and skip comments.
-      buffer = String.new(encoding: Encoding::BINARY)
+      buffer = "".b
       while start < limit
         kind = @bytes.getbyte(start)
         if kind == 1
