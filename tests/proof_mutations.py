@@ -178,3 +178,9 @@ check("qualified", "qualified", [
 check("qualified", "qualified", [
     ("(name ≡ t.1) × (attrs ≡ t.2)", "(name ≡ t.3) × (attrs ≡ t.2)", "ending", "layout"),
 ], source_file="proofs/Parsed.antt")
+
+# Location packing and the reader's projection are independent obligations.
+check("qualified", "qualified", [
+    ("packed % 16777216 ≡ at", "packed % 8388608 ≡ at", "unpack_location", "layout"),
+    ("packed / 16777216 % 256", "packed / 16777216 % 255", "unpack_location", "layout"),
+], source_file="proofs/Lib.antt")
