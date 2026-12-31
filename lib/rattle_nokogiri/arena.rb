@@ -80,11 +80,14 @@ module RattleNokogiri
 
     # Shared-scope hits can only have an element or the cached document
     # as parent. Keep its own ancestors lazy until the next navigation.
+    # A negative reference points back at the child record. Decode its
+    # parent word only if navigation actually continues up another level.
     def parent_at(offset)
+      offset = word(1 - offset) if offset < 0
       @nodes[offset] ||= begin
         return node(offset) if @document.instance_variable_get(:@decorators)
         bounds = @bytes.unpack1("Q<", offset: offset + 5)
-        element(offset, word(offset + 1), bounds >> 32, bounds & 0xffff_ffff)
+        element(offset, -offset, bounds >> 32, bounds & 0xffff_ffff)
       end
     end
 
@@ -378,7 +381,7 @@ module RattleNokogiri
       end
       nodes.map do |node|
         owner = node.instance_variable_get(:@parent)
-        return unless Integer === owner && !@nodes[owner] &&
+        return unless Integer === owner && owner >= 0 && !@nodes[owner] &&
           node.instance_variable_get(:@storage).equal?(self)
         [get(owner + 13, key), get(node.instance_variable_get(:@record), qualified)]
       end

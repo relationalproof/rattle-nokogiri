@@ -812,3 +812,19 @@ doc = Nokogiri.XML("<r>#{labels * 400}</r>")
 rows = doc.xpath("/r/text")
 raise unless rows.map(&:text) == ["", "茶", "abc"] * 400 && wrappers(doc) == 1
 puts "packed path and namespace text projections honor overrides, UTF-8, CDATA and edits"
+
+source = "<svg xmlns='urn:s' xmlns:x='urn:x'><outer id='O'><g x:k='G'><use/></g></outer></svg>"
+doc = Nokogiri.XML(source)
+hit = doc.at_xpath("//s:use", "s" => "urn:s")
+group = hit.parent
+raise unless group.instance_variable_get(:@parent).negative?
+raise unless group["x:k"] == "G" && hit.parent.equal?(group)
+groups = doc.xpath("//s:g", "s" => "urn:s")
+raise unless groups.parent_attribute_rows("id", "k", "urn:x") == [["O", "G"]]
+outer = group.parent
+raise unless outer.equal?(doc.root.children.first) && outer.parent.equal?(doc.root)
+group.unlink
+raise unless hit.parent.equal?(group) && group.parent.nil? && outer.children.empty?
+doc.root.add_child(group)
+raise unless group.parent.equal?(doc.root) && hit.parent.parent.equal?(doc.root)
+puts "deferred ancestor words survive indexed reuse, batch reads, unlink and reparenting"
