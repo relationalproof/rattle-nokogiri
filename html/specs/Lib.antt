@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use Bool, leb, List, None, Option, Some, [], cond, eqb, ℕ, ◌&&◌, ◌||◌, ◌+◌, ◌∷◌
+from RattleGenerated.Prelude use true, false, Bool, leb, List, None, Option, Some, [], cond, eqb, ℕ, ◌&&◌, ◌||◌, ◌+◌, ◌∷◌
 
 abbrev pub next : ℕ → ℕ → ℕ
 next q c = cond (eqb q 0) (cond (eqb c 34 || eqb c 39) c 0) (cond (eqb q c) 0 q)
@@ -15,3 +15,7 @@ closing i lt (c ∷ cs) = cond (lt && eqb c 47) (Some i) (closing (i + 1) (eqb c
 abbrev pub fold : List ℕ → List ℕ
 fold [] = []
 fold (c ∷ cs) = cond (leb 65 c && leb c 90) (c + 32) c ∷ fold cs
+
+abbrev pub unchanged : List ℕ → Bool
+unchanged [] = true
+unchanged (c ∷ cs) = cond (leb 65 c && leb c 90) false (unchanged cs)

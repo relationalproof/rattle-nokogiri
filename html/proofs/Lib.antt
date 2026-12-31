@@ -2,5 +2,11 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
+from RattleGenerated.Prelude use List, ℕ, true, [], ◌∷◌, ◌≡◌, refl
+from Rattle.htmlscan.specs use fold, unchanged
 
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+pub borrow : (xs : List ℕ) → unchanged xs ≡ true → fold xs ≡ xs
+borrow [] _ = refl
+borrow (c ∷ cs) h = grind (borrow cs (grind))

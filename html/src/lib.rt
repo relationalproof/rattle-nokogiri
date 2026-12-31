@@ -55,3 +55,14 @@ pub fn ascii_lower(bytes: &[u8]) -> Vec<u8>
 
 #[cfg(test)]
 mod tests;
+
+/// A true result permits borrowing the original HTML name.
+#[total]
+pub fn already_lower(bytes: &[u8]) -> bool
+    ensures { result ≡ specs.unchanged bytes.now }
+{
+    for &byte in bytes {
+        if byte >= b'A' && byte <= b'Z' { return false; }
+    }
+    true
+}

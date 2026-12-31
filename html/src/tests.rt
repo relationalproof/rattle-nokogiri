@@ -19,3 +19,12 @@ fn close_candidates() {
 fn ascii_boundaries() {
     assert_eq!(super::ascii_lower(b"@AZ[az\xff").as_slice(), b"@az[az\xff");
 }
+
+#[test]
+fn borrowing_names() {
+    assert!(super::already_lower(b""));
+    assert!(super::already_lower(b"@[_az-09\xff"));
+    assert!(!super::already_lower(b"A"));
+    assert!(!super::already_lower(b"data-Z"));
+    assert!(!super::already_lower(b"aMb"));
+}

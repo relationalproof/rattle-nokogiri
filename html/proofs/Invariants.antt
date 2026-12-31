@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.htmlscan.crate.given use tag_end-given, closing_slash-given, ascii_lower-given
+from Rattle.htmlscan.crate.given use tag_end-given, closing_slash-given, ascii_lower-given, already_lower-given
 from RattleGenerated.Prelude use false, true, ◌<◌, ◌++◌, length, ◌+◌, ◌≡◌
-from Rattle.htmlscan.specs use scan, closing, fold
+from Rattle.htmlscan.specs use scan, closing, fold, unchanged
 
 abbrev pub tag_end {𝓁} : tag_end-given {𝓁, _}
 tag_end = record {
@@ -21,4 +21,9 @@ abbrev pub ascii_lower {𝓁} : ascii_lower-given {𝓁, _}
 ascii_lower = record {
   loop-byte = λ now. (length now.out + length now.byte-iterator ≡ length now.bytes.now) ×
     (now.out ++ fold now.byte-iterator ≡ fold now.bytes.now);
+}
+
+abbrev pub already_lower {𝓁} : already_lower-given {𝓁, _}
+already_lower = record {
+  loop-byte = λ now. unchanged now.byte-iterator ≡ unchanged now.bytes.now;
 }

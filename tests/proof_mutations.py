@@ -78,6 +78,7 @@ check("html", "htmlscan", [
     ("quote == byte", "quote != byte", "tag_end"),
     ("lt && byte", "!lt && byte", "closing_slash"),
     ("byte >= 65", "byte > 65", "ascii_lower"),
+    ("byte <= b'Z'", "byte < b'Z'", "already_lower"),
 ])
 check("records", "records", [
     ("prior >= row", "prior > row", "open_element", "returns"),
